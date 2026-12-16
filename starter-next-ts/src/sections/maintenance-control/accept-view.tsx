@@ -19,6 +19,17 @@ import { TicketDetailModal } from './components/ticket-detail-modal';
 
 // ----------------------------------------------------------------------
 
+const STATUS_FILTER_ORDER: TicketStatus[] = [
+  'waiting',
+  'accepted',
+  'repairing',
+  'waiting_parts',
+  'waiting_vendor',
+  'done',
+  'closed',
+  'cancelled',
+];
+
 export function AcceptJobView() {
   const [tickets, setTickets] = useState<RepairTicket[]>(INITIAL_TICKETS);
   const [search, setSearch] = useState('');
@@ -34,8 +45,11 @@ export function AcceptJobView() {
 
   const filtered = useMemo(
     () =>
-      activeTickets.filter((t) => {
-        const matchStatus = statusFilter === 'all' || t.status === statusFilter;
+      tickets.filter((t) => {
+        const matchStatus =
+          statusFilter === 'all'
+            ? t.status !== 'closed' && t.status !== 'cancelled'
+            : t.status === statusFilter;
         const matchSection = sectionFilter === 'all' || t.section === sectionFilter;
         const matchCat = categoryFilter === 'all' || t.category === categoryFilter;
         const q = search.trim().toLowerCase();
@@ -46,7 +60,7 @@ export function AcceptJobView() {
           t.reporterName.toLowerCase().includes(q);
         return matchStatus && matchSection && matchCat && matchQ;
       }),
-    [activeTickets, search, statusFilter, sectionFilter, categoryFilter]
+    [tickets, search, statusFilter, sectionFilter, categoryFilter]
   );
 
   const kpis = [
@@ -121,7 +135,7 @@ export function AcceptJobView() {
               sx={{ minWidth: 140, borderRadius: '12px' }}
             >
               <MenuItem value="all">ทุกสถานะ</MenuItem>
-              {(['waiting', 'accepted', 'repairing', 'waiting_parts'] as TicketStatus[]).map((s) => (
+              {STATUS_FILTER_ORDER.map((s) => (
                 <MenuItem key={s} value={s}>
                   {TICKET_STATUS_META[s].label}
                 </MenuItem>
@@ -134,8 +148,8 @@ export function AcceptJobView() {
               sx={{ minWidth: 185, borderRadius: '12px' }}
             >
               <MenuItem value="all">รวมทั้งแผนกเทคนิค</MenuItem>
-              <MenuItem value="ส่วนงานซ่อมบำรุงเทคนิค">ส่วนงานซ่อมบำรุงเทคนิค</MenuItem>
-              <MenuItem value="ส่วนงาน Support ASRS">ส่วนงาน Support ASRS</MenuItem>
+              <MenuItem value="งานซ่อมบำรุงเทคนิค">งานซ่อมบำรุงเทคนิค</MenuItem>
+              <MenuItem value="งานซ่อมบำรุง ASRS">งานซ่อมบำรุง ASRS</MenuItem>
             </Select>
             <Select
               size="small"
@@ -145,10 +159,11 @@ export function AcceptJobView() {
             >
               <MenuItem value="all">ทุกประเภทงาน</MenuItem>
               <MenuItem value="งานซ่อมบำรุงทั่วไป">งานซ่อมบำรุงทั่วไป</MenuItem>
-              <MenuItem value="งานไฟฟ้า">งานไฟฟ้า</MenuItem>
               <MenuItem value="งานไอที">งานไอที</MenuItem>
               <MenuItem value="งานสาธารณูปโภค">งานสาธารณูปโภค</MenuItem>
+              <MenuItem value="งานไฟฟ้า">งานไฟฟ้า</MenuItem>
               <MenuItem value="งานซ่อม ASRS">งานซ่อม ASRS</MenuItem>
+              <MenuItem value="งานซ่อม ASRS">งาน PM ASRS</MenuItem>
             </Select>
             <Typography
               variant="caption"

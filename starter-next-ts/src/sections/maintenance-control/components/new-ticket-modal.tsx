@@ -332,19 +332,7 @@ export function NewTicketModal({ open, onClose, onSubmit }: NewTicketModalProps)
             />
           </Box>
 
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-              สถานที่ / อุปกรณ์ (ถ้ามี)
-            </Typography>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="เช่น คลัง B · เลน 4 หรือ รหัสเครื่องจักร"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
-            />
-          </Box>
+          
         </Stack>
       </DialogContent>
     </Dialog>

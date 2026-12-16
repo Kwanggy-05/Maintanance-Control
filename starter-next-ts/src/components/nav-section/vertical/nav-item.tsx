@@ -29,6 +29,7 @@ export function NavItem({
   depth,
   render,
   hasChild,
+  hasAction,
   slotProps,
   className,
   externalLink,
@@ -42,6 +43,7 @@ export function NavItem({
     depth,
     render,
     hasChild,
+    hasAction,
     externalLink,
     enabledRootRedirect,
   });

@@ -79,7 +79,7 @@ export const TICKET_STATUS_META: Record<
     borderColor: '#bfdbfe',
   },
   repairing: {
-    label: 'กำลังซ่อม',
+    label: 'อยู่ระหว่างการดำเนินการซ่อม',
     dotColor: '#0ea5e9',
     bgColor: '#e0f2fe',
     textColor: '#0369a1',
@@ -93,14 +93,14 @@ export const TICKET_STATUS_META: Record<
     borderColor: '#fed7aa',
   },
   waiting_vendor: {
-    label: 'รอผู้รับเหมา',
+    label: 'ประสานงานผู้รับเหมาภายนอก',
     dotColor: '#8b5cf6',
     bgColor: '#ede9fe',
     textColor: '#6d28d9',
     borderColor: '#ddd6fe',
   },
   done: {
-    label: 'ซ่อมเสร็จ',
+    label: 'ดำเนินการซ่อมเรียบร้อย',
     dotColor: '#10b981',
     bgColor: '#d1fae5',
     textColor: '#047857',

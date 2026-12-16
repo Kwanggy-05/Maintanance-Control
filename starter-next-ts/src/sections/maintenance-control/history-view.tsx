@@ -95,11 +95,13 @@ export function HistoryView() {
               sx={{ borderRadius: '10px' }}
             >
               <MenuItem value="all">ทั้งหมด</MenuItem>
-              <MenuItem value="งานซ่อมบำรุงทั่วไป">งานซ่อมบำรุงทั่วไป</MenuItem>
-              <MenuItem value="งานไฟฟ้า">งานไฟฟ้า</MenuItem>
               <MenuItem value="งานไอที">งานไอที</MenuItem>
+              <MenuItem value="งานซ่อมบำรุงทั่วไป">งานซ่อมบำรุงทั่วไป</MenuItem>
               <MenuItem value="งานสาธารณูปโภค">งานสาธารณูปโภค</MenuItem>
+              <MenuItem value="งานไฟฟ้า">งานไฟฟ้า</MenuItem>
               <MenuItem value="งานซ่อม ASRS">งานซ่อม ASRS</MenuItem>
+              <MenuItem value="งานไฟฟ้า">งานไฟฟ้า</MenuItem>
+              <MenuItem value="งาน PM ASRS">งาน PM ASRS</MenuItem>
             </Select>
           </Grid>
         </Grid>

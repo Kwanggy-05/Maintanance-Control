@@ -39,6 +39,7 @@ export type NavSlotProps = {
 export type NavItemOptionsProps = {
   depth?: number;
   hasChild?: boolean;
+  hasAction?: boolean;
   externalLink?: boolean;
   enabledRootRedirect?: boolean;
   render?: NavItemRenderProps;
@@ -53,11 +54,13 @@ export type NavItemDataProps = Pick<NavItemStateProps, 'disabled'> & {
   caption?: string;
   deepMatch?: boolean;
   allowedRoles?: string | string[];
+  onAction?: () => void;
+  sx?: SxProps<Theme>;
   children?: NavItemDataProps[];
 };
 
 export type NavItemProps = ButtonBaseProps &
-  NavItemDataProps &
+  Omit<NavItemDataProps, 'sx'> &
   NavItemStateProps &
   NavItemOptionsProps;
 

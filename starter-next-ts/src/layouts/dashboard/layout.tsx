@@ -4,11 +4,13 @@ import type { Breakpoint } from '@mui/material/styles';
 import type { NavItemProps, NavSectionProps } from 'src/components/nav-section';
 import type { MainSectionProps, LayoutSectionProps, HeaderSectionProps } from '../core';
 
+import { useMemo, useState } from 'react';
 import { merge } from 'es-toolkit';
 import { useBoolean } from 'minimal-shared/hooks';
 
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
 import { useTheme } from '@mui/material/styles';
 import { iconButtonClasses } from '@mui/material/IconButton';
 
@@ -18,6 +20,8 @@ import { Logo } from 'src/components/logo';
 import { useSettingsContext } from 'src/components/settings';
 
 import { useMockedUser } from 'src/auth/hooks';
+
+import { NewTicketModal } from 'src/sections/maintenance-control/components/new-ticket-modal';
 
 import { NavMobile } from './nav-mobile';
 import { VerticalDivider } from './content';
@@ -68,8 +72,27 @@ export function DashboardLayout({
   const navVars = dashboardNavColorVars(theme, settings.state.navColor, settings.state.navLayout);
 
   const { value: open, onFalse: onClose, onTrue: onOpen } = useBoolean();
+  const {
+    value: newTicketOpen,
+    onFalse: onCloseNewTicket,
+    onTrue: onOpenNewTicket,
+  } = useBoolean();
+  const [ticketToast, setTicketToast] = useState<string | null>(null);
 
-  const navData = slotProps?.nav?.data ?? dashboardNavData;
+  const rawNavData = slotProps?.nav?.data ?? dashboardNavData;
+  const navData = useMemo(
+    () =>
+      rawNavData.map((section) => ({
+        ...section,
+        items: section.items.map((item) => ({
+          ...item,
+          children: item.children?.map((child) =>
+            child.path === '#new-ticket' ? { ...child, onAction: onOpenNewTicket } : child
+          ),
+        })),
+      })),
+    [rawNavData, onOpenNewTicket]
+  );
 
   const isNavMini = settings.state.navLayout === 'mini';
   const isNavHorizontal = settings.state.navLayout === 'horizontal';
@@ -241,6 +264,23 @@ export function DashboardLayout({
       ]}
     >
       {renderMain()}
+
+      <NewTicketModal
+        open={newTicketOpen}
+        onClose={onCloseNewTicket}
+        onSubmit={(payload) => {
+          onCloseNewTicket();
+          setTicketToast(`ส่งใบแจ้งซ่อมจำลองเรียบร้อยแล้ว: ${payload.issue}`);
+        }}
+      />
+
+      <Snackbar
+        open={Boolean(ticketToast)}
+        autoHideDuration={3000}
+        onClose={() => setTicketToast(null)}
+        message={ticketToast}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+      />
     </LayoutSection>
   );
 }

@@ -24,6 +24,7 @@ export function createNavItem({
   depth,
   render,
   hasChild,
+  hasAction,
   externalLink,
   enabledRootRedirect,
 }: CreateNavItemProps): CreateNavItemReturn {
@@ -35,7 +36,12 @@ export function createNavItem({
     ? { href: path, target: '_blank', rel: 'noopener noreferrer' }
     : { component: RouterLink, href: path };
 
-  const baseProps = hasChild && !enabledRootRedirect ? { component: 'div' } : linkProps;
+  const baseProps =
+    hasChild && !enabledRootRedirect
+      ? { component: 'div' }
+      : hasAction
+        ? { component: 'button', type: 'button' }
+        : linkProps;
 
   /**
    * Render @icon

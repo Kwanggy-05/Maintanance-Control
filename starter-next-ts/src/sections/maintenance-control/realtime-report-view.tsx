@@ -24,7 +24,7 @@ import {
   mcOutlinedBtnSx,
   mcPrimaryBtnSx,
 } from './theme';
-import { McBrandBadge, McPageShell } from './components/mc-shell';
+import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
 
 // ----------------------------------------------------------------------
@@ -342,7 +342,12 @@ export function RealtimeReportView() {
         <Box sx={{ mt: 2.5, p: 2.5, borderRadius: '16px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}` }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
-              <McBrandBadge />
+              <Box
+                component="img"
+                src="/logo/global-logo.png"
+                alt="Global House"
+                sx={{ width: 100, height: 'auto', display: 'block', flexShrink: 0 }}
+              />
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>รายงานใบแจ้งซ่อมพร้อมรูปภาพ</Typography>
                 <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>

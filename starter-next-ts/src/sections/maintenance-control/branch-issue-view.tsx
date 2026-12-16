@@ -24,6 +24,9 @@ export function BranchIssueView() {
   const [issueMode, setIssueMode] = useState<'branch' | 'loan' | 'assembly'>('branch');
   const [returnTab, setReturnTab] = useState<'return' | 'receive' | 'cancel'>('return');
   const [reportTab, setReportTab] = useState<'stock' | 'in' | 'out' | 'move'>('stock');
+  const [reportPeriod, setReportPeriod] = useState('monthly');
+  const [dateFrom, setDateFrom] = useState('2026-12-01');
+  const [dateTo, setDateTo] = useState('2026-12-16');
   const [toast, setToast] = useState<string | null>(null);
 
   return (
@@ -271,11 +274,48 @@ export function BranchIssueView() {
         </Stack>
 
         <Box sx={{ p: 2.5 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
-            <Select size="small" defaultValue="monthly" sx={{ minWidth: 120, borderRadius: '10px' }}>
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>
+            <Select
+              size="small"
+              value={reportPeriod}
+              onChange={(e) => setReportPeriod(e.target.value)}
+              sx={{ minWidth: 150, borderRadius: '10px' }}
+            >
+              <MenuItem value="day">รายวัน</MenuItem>
               <MenuItem value="monthly">รายเดือน</MenuItem>
+              <MenuItem value="years">รายปี</MenuItem>
+              <MenuItem value="custom">กำหนดช่วงวันที่</MenuItem>
             </Select>
-            <TextField size="small" type="month" defaultValue="2026-12" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            {reportPeriod === 'custom' ? (
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'center' }}>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
+                    จาก
+                  </Typography>
+                  <TextField
+                    size="small"
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', fontWeight: 700 } }}
+                  />
+                </Stack>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
+                    ถึง
+                  </Typography>
+                  <TextField
+                    size="small"
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', fontWeight: 700 } }}
+                  />
+                </Stack>
+              </Stack>
+            ) : (
+              <TextField size="small" type="month" defaultValue="2026-12" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            )}
             <TextField size="small" fullWidth placeholder="ค้นหารหัส บาร์โค้ด หรือชื่อสินค้า" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
           </Stack>
 

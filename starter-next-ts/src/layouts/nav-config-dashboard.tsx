@@ -5,7 +5,11 @@ import { paths } from 'src/routes/paths';
 import { CONFIG } from 'src/global-config';
 
 import { Label } from 'src/components/label';
+import { Iconify } from 'src/components/iconify';
 import { SvgColor } from 'src/components/svg-color';
+import { navSectionClasses } from 'src/components/nav-section';
+
+import { MC_COLORS } from 'src/sections/maintenance-control/theme';
 
 // ----------------------------------------------------------------------
 
@@ -83,6 +87,22 @@ export const navData: NavSectionProps['data'] = [
         path: paths.dashboard.maintenanceControl.root,
         icon: ICONS.params,
         children: [
+          {
+            title: 'แจ้งซ่อมใหม่',
+            path: '#new-ticket',
+            icon: <Iconify icon="mingcute:add-line" width={18} />,
+            sx: {
+              bgcolor: MC_COLORS.yellowPrimary,
+              color: '#1b1600',
+              borderRadius: '12px',
+              minHeight: 42,
+              px: 1.5,
+              my: 0.75,
+              '&::before': { display: 'none' },
+              '&:hover': { bgcolor: MC_COLORS.yellowHover },
+              [`& .${navSectionClasses.item.title}`]: { fontWeight: 700 },
+            },
+          },
           { title: 'ติดตามใบแจ้งซ่อม', path: paths.dashboard.maintenanceControl.root },
           { title: 'รับงานซ่อม', path: paths.dashboard.maintenanceControl.accept },
           { title: 'ภาพรวมงานซ่อม', path: paths.dashboard.maintenanceControl.overview },

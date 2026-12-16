@@ -25,7 +25,8 @@ export function NavList({
   const pathname = usePathname();
   const navItemRef = useRef<HTMLButtonElement>(null);
 
-  const isActive = isActiveLink(pathname, data.path, data.deepMatch ?? !!data.children);
+  const isActive =
+    !data.onAction && isActiveLink(pathname, data.path, data.deepMatch ?? !!data.children);
 
   const { value: open, onFalse: onClose, onToggle } = useBoolean(isActive);
 
@@ -37,10 +38,29 @@ export function NavList({
   }, [pathname]);
 
   const handleToggleMenu = useCallback(() => {
+    if (data.onAction) {
+      data.onAction();
+      return;
+    }
     if (data.children) {
       onToggle();
     }
-  }, [data.children, onToggle]);
+  }, [data, onToggle]);
+
+  const baseSlotProps = depth === 1 ? slotProps?.rootItem : slotProps?.subItem;
+  const mergedSlotProps = data.sx
+    ? {
+        ...baseSlotProps,
+        sx: [
+          ...(Array.isArray(baseSlotProps?.sx)
+            ? baseSlotProps.sx
+            : baseSlotProps?.sx
+              ? [baseSlotProps.sx]
+              : []),
+          ...(Array.isArray(data.sx) ? data.sx : [data.sx]),
+        ],
+      }
+    : baseSlotProps;
 
   const renderNavItem = () => (
     <NavItem
@@ -59,10 +79,11 @@ export function NavList({
       depth={depth}
       render={render}
       hasChild={!!data.children}
+      hasAction={!!data.onAction}
       externalLink={isExternalLink(data.path)}
       enabledRootRedirect={enabledRootRedirect}
       // styles
-      slotProps={depth === 1 ? slotProps?.rootItem : slotProps?.subItem}
+      slotProps={mergedSlotProps}
       // actions
       onClick={handleToggleMenu}
     />
