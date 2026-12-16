@@ -80,7 +80,7 @@ export function NavList({
       render={render}
       hasChild={!!data.children}
       hasAction={!!data.onAction}
-      externalLink={isExternalLink(data.path)}
+      externalLink={isExternalLink(data.path) || data.newTab}
       enabledRootRedirect={enabledRootRedirect}
       // styles
       slotProps={mergedSlotProps}

@@ -17,6 +17,7 @@ import { Iconify } from 'src/components/iconify';
 import {
   FREQUENT_ISSUES,
   INITIAL_TICKETS,
+  INITIAL_MATERIAL_REQUESTS,
   MONTHLY_COST_SUMMARY,
 } from './mock-data';
 import {
@@ -357,25 +358,119 @@ export function HistoryView() {
                 </Box>
 
                 <Collapse in={isOpen}>
-                  <Box sx={{ px: 3, py: 2, bgcolor: '#f8fbf9', borderTop: `1px dashed ${MC_COLORS.greenBorder}` }}>
-                    <Grid container spacing={2}>
-                      <Grid size={{ xs: 6, sm: 3 }}>
-                        <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ช่างผู้รับงาน</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.technicianName}</Typography>
-                      </Grid>
-                      <Grid size={{ xs: 6, sm: 3 }}>
-                        <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ค่าอะไหล่ก่อน VAT</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatBaht(row.partsCost)}</Typography>
-                      </Grid>
-                      <Grid size={{ xs: 6, sm: 3 }}>
-                        <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>VAT 7%</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatBaht(row.vatCost)}</Typography>
-                      </Grid>
-                      <Grid size={{ xs: 6, sm: 3 }}>
-                        <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ค่าใช้จ่ายเพิ่มเติม</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatBaht(row.extraCost)}</Typography>
-                      </Grid>
+                  <Box sx={{ px: { xs: 2, md: 2.5 }, py: 2.5, bgcolor: '#f3f9f5', borderTop: `1px solid ${MC_COLORS.greenBorder}` }}>
+                    <Grid container spacing={1.5}>
+                      {[
+                        { label: 'อาการที่พบ', value: row.issue },
+                        { label: 'ช่างผู้รับผิดชอบหลัก', value: row.technicianName },
+                        { label: 'ผู้ปฏิบัติงานร่วม', value: 'ไม่มี' },
+                        { label: 'ระดับความเร่งด่วน', value: row.critical ? 'เร่งด่วน' : 'ปกติ' },
+                        { label: 'วันที่ปิดงาน', value: row.closedAt || '-' },
+                      ].map((info) => (
+                        <Grid key={info.label} size={{ xs: 12, sm: 6, md: 2.4 }}>
+                          <Box sx={{ height: '100%', p: 1.5, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}>
+                            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 700, display: 'block' }}>
+                              {info.label}
+                            </Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, color: MC_COLORS.textPrimary, mt: 0.25, wordBreak: 'break-word' }}>
+                              {info.value}
+                            </Typography>
+                          </Box>
+                        </Grid>
+                      ))}
                     </Grid>
+
+                    <Box
+                      sx={{
+                        mt: 2,
+                        display: 'grid',
+                        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(3, 1fr)' },
+                        gap: 1.25,
+                      }}
+                    >
+                      {[
+                        { label: 'ค่าอะไหล่ก่อน VAT', value: row.partsCost },
+                        { label: 'VAT อะไหล่', value: row.vatCost },
+                        { label: 'ค่าอะไหล่รวมซ่อม', value: row.partsCost + row.vatCost },
+                        { label: 'ค่าแรง', value: 0 },
+                        { label: 'ค่า Service ภายนอก', value: 0 },
+                        { label: 'ค่าเดินทาง', value: 0 },
+                        { label: 'ค่าใช้จ่ายอื่น', value: row.extraCost },
+                      ].map((cost) => (
+                        <Stack
+                          key={cost.label}
+                          direction="row"
+                          justifyContent="space-between"
+                          alignItems="center"
+                          sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fbfcfb' }}
+                        >
+                          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{cost.label}</Typography>
+                          <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
+                            {formatBaht(cost.value)}
+                          </Typography>
+                        </Stack>
+                      ))}
+                      <Stack
+                        direction="row"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        sx={{
+                          gridColumn: { xs: 'auto', md: '1 / -1' },
+                          px: 2,
+                          py: 1.5,
+                          borderRadius: '12px',
+                          bgcolor: MC_COLORS.yellowSoft,
+                          border: `1px solid ${MC_COLORS.yellowBorder}`,
+                        }}
+                      >
+                        <Typography variant="body2" sx={{ fontWeight: 700, color: MC_COLORS.yellowText }}>ค่าใช้จ่ายรวมทั้งสิ้น</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.yellowText }}>
+                          {formatBaht(rowTotal)}
+                        </Typography>
+                      </Stack>
+                    </Box>
+
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, mt: 2.5, mb: 1 }}>
+                      อะไหล่ที่เปลี่ยนในรอบนี้
+                    </Typography>
+                    {(() => {
+                      const parts = INITIAL_MATERIAL_REQUESTS.filter((m) => m.jobId === row.id);
+                      if (!parts.length) {
+                        return (
+                          <Box sx={{ py: 2, px: 2, borderRadius: '12px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}`, textAlign: 'center' }}>
+                            <Typography variant="body2" sx={{ color: MC_COLORS.textMuted }}>ไม่มีการบันทึกอะไหล่ในงานนี้</Typography>
+                          </Box>
+                        );
+                      }
+                      return (
+                        <Stack spacing={1}>
+                          {parts.map((p) => (
+                            <Stack
+                              key={p.id}
+                              direction="row"
+                              justifyContent="space-between"
+                              alignItems="center"
+                              sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}
+                            >
+                              <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 700 }}>{p.partName}</Typography>
+                                <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{p.partCode} · {p.id}</Typography>
+                              </Box>
+                              <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
+                                {p.qty} {p.unit}
+                              </Typography>
+                            </Stack>
+                          ))}
+                        </Stack>
+                      );
+                    })()}
+
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, mt: 2.5, mb: 1 }}>
+                      ประวัติการตรวจสอบและแก้ไข
+                    </Typography>
+                    <Box sx={{ py: 2, px: 2, borderRadius: '12px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}`, textAlign: 'center' }}>
+                      <Typography variant="body2" sx={{ color: MC_COLORS.textMuted }}>ยังไม่มีบันทึกการตรวจสอบ</Typography>
+                    </Box>
                   </Box>
                 </Collapse>
               </Box>

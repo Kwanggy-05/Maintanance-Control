@@ -15,7 +15,7 @@ import LinearProgress from '@mui/material/LinearProgress';
 
 import { Iconify } from 'src/components/iconify';
 
-import { CATEGORY_SUMMARY, INITIAL_TICKETS, LINE_REPORT_TEMPLATE } from './mock-data';
+import { CATEGORY_SUMMARY, INITIAL_TICKETS, LINE_REPORT_TEMPLATE, type RepairTicket } from './mock-data';
 import {
   MC_COLORS,
   TICKET_STATUS_META,
@@ -26,6 +26,7 @@ import {
 } from './theme';
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
+import { TicketDetailModal } from './components/ticket-detail-modal';
 
 // ----------------------------------------------------------------------
 
@@ -37,6 +38,7 @@ export function RealtimeReportView() {
   const [asrsCount, setAsrsCount] = useState(2);
   const [lineText, setLineText] = useState(LINE_REPORT_TEMPLATE);
   const [toast, setToast] = useState<string | null>(null);
+  const [selected, setSelected] = useState<RepairTicket | null>(null);
 
   const previewTicket = INITIAL_TICKETS[4];
   const totalCategoryCount = CATEGORY_SUMMARY.reduce((acc, c) => acc + c.count, 0);
@@ -594,7 +596,8 @@ export function RealtimeReportView() {
                 alignItems={{ sm: 'center' }}
                 justifyContent="space-between"
                 spacing={1.5}
-                sx={{ px: 2.5, py: 1.75, '&:hover': { bgcolor: '#f8fbf9' } }}
+                onClick={() => setSelected(t)}
+                sx={{ px: 2.5, py: 1.75, cursor: 'pointer', '&:hover': { bgcolor: '#f8fbf9' } }}
               >
                 <Stack direction="row" spacing={1.75} alignItems="center">
                   <Box
@@ -660,6 +663,8 @@ export function RealtimeReportView() {
           })}
         </Stack>
       </Box>
+
+      <TicketDetailModal ticket={selected} onClose={() => setSelected(null)} />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

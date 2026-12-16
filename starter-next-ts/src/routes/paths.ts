@@ -10,6 +10,29 @@ const ROOTS = {
 export const paths = {
   faqs: '/faqs',
   minimalStore: 'https://mui.com/store/items/minimal-dashboard/',
+  // MAINTENANCE SERVICE
+  maintenanceService: {
+    root: '/maintenance-service',
+    tracking: '/maintenance-service/tracking',
+    signIn: '/maintenance-service/sign-in',
+    signUp: '/maintenance-service/sign-up',
+    control: {
+      root: '/maintenance-service/control',
+      accept: '/maintenance-service/control/accept',
+      overview: '/maintenance-service/control/overview',
+      closed: '/maintenance-service/control/closed',
+      realtimeReport: '/maintenance-service/control/realtime-report',
+      history: '/maintenance-service/control/history',
+      tvRealtime: '/maintenance-service/control/tv-realtime',
+      materialRequest: '/maintenance-service/control/material-request',
+      intelligence: '/maintenance-service/control/intelligence',
+      branchIssue: '/maintenance-service/control/branch-issue',
+      spareParts: '/maintenance-service/control/spare-parts',
+      members: '/maintenance-service/control/members',
+      settings: '/maintenance-service/control/settings',
+      backup: '/maintenance-service/control/backup',
+    },
+  },
   // AUTH
   auth: {
     amplify: {
@@ -49,22 +72,6 @@ export const paths = {
       root: `${ROOTS.DASHBOARD}/group`,
       five: `${ROOTS.DASHBOARD}/group/five`,
       six: `${ROOTS.DASHBOARD}/group/six`,
-    },
-    maintenanceControl: {
-      root: `${ROOTS.DASHBOARD}/maintenance-control`,
-      accept: `${ROOTS.DASHBOARD}/maintenance-control/accept`,
-      overview: `${ROOTS.DASHBOARD}/maintenance-control/overview`,
-      closed: `${ROOTS.DASHBOARD}/maintenance-control/closed`,
-      realtimeReport: `${ROOTS.DASHBOARD}/maintenance-control/realtime-report`,
-      history: `${ROOTS.DASHBOARD}/maintenance-control/history`,
-      tvRealtime: `${ROOTS.DASHBOARD}/maintenance-control/tv-realtime`,
-      materialRequest: `${ROOTS.DASHBOARD}/maintenance-control/material-request`,
-      intelligence: `${ROOTS.DASHBOARD}/maintenance-control/intelligence`,
-      branchIssue: `${ROOTS.DASHBOARD}/maintenance-control/branch-issue`,
-      spareParts: `${ROOTS.DASHBOARD}/maintenance-control/spare-parts`,
-      members: `${ROOTS.DASHBOARD}/maintenance-control/members`,
-      settings: `${ROOTS.DASHBOARD}/maintenance-control/settings`,
-      backup: `${ROOTS.DASHBOARD}/maintenance-control/backup`,
     },
   },
 };

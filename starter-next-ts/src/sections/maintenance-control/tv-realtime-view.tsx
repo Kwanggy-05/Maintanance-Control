@@ -9,12 +9,12 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
 
-import { RouterLink } from 'src/routes/components';
 import { paths } from 'src/routes/paths';
+import { RouterLink } from 'src/routes/components';
 
 import { INITIAL_TICKETS } from './mock-data';
-import { MC_COLORS, TICKET_STATUS_META } from './theme';
 import { McBrandBadge } from './components/mc-shell';
+import { MC_COLORS, TICKET_STATUS_META } from './theme';
 import { McDonutChart, McTvLineChart } from './components/mc-charts';
 
 // ----------------------------------------------------------------------
@@ -55,7 +55,7 @@ export function TvRealtimeView() {
     <Box
       sx={{
         bgcolor: MC_COLORS.tvBg,
-        minHeight: 'calc(100vh - 64px)',
+        minHeight: '100vh',
         color: '#ffffff',
         p: { xs: 2, md: 2.5 },
       }}
@@ -124,7 +124,7 @@ export function TvRealtimeView() {
             </Button>
             <Button
               component={RouterLink}
-              href={paths.dashboard.maintenanceControl.overview}
+              href={paths.maintenanceService.control.overview}
               size="small"
               sx={{
                 bgcolor: 'rgba(255,255,255,0.12)',

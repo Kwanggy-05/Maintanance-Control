@@ -10,6 +10,13 @@ export type JobCategory =
   | 'งานซ่อม ASRS'
   | 'งาน PM ASRS';
 
+export type RepairLog = {
+  id: string;
+  by: string;
+  at: string;
+  detail: string;
+};
+
 export type RepairTicket = {
   id: string;
   queueNo: number | null;
@@ -19,6 +26,16 @@ export type RepairTicket = {
   reporterDept: string;
   technicianName: string;
   closerName?: string;
+  reporterPhone?: string;
+  technicianPhone?: string;
+  deviceName?: string;
+  zone?: string;
+  assetCode?: string;
+  breakdownGroup?: string;
+  urgency?: 'ปกติ' | 'เร่งด่วน' | 'วิกฤต';
+  workingWith?: string;
+  serviceReceiver?: string;
+  repairLogs?: RepairLog[];
   section: 'ส่วนงานซ่อมบำรุงเทคนิค' | 'ส่วนงาน Support ASRS';
   category: JobCategory;
   categoryShort: string;

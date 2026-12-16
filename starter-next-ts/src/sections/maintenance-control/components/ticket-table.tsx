@@ -73,7 +73,9 @@ export function McTicketTable({
               return (
                 <TableRow
                   key={row.id}
+                  onClick={() => onAction(row)}
                   sx={{
+                    cursor: 'pointer',
                     bgcolor: isOverdueRow ? MC_COLORS.overdueBg : '#ffffff',
                     '&:hover': {
                       bgcolor: isOverdueRow ? '#fce4e4' : '#f7fbf8',

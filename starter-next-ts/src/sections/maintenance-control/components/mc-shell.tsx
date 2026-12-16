@@ -4,17 +4,17 @@ import { useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
+import Badge from '@mui/material/Badge';
 import Button from '@mui/material/Button';
 import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
-import Badge from '@mui/material/Badge';
 
 import { Iconify } from 'src/components/iconify';
 
 import { CURRENT_USER } from '../mock-data';
-import { MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
 import { NewTicketModal } from './new-ticket-modal';
+import { MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
 
 // ----------------------------------------------------------------------
 
@@ -61,7 +61,7 @@ export function McPageShell({
     <Box
       sx={{
         bgcolor: MC_COLORS.pageBg,
-        minHeight: 'calc(100vh - 64px)',
+        minHeight: '100vh',
         px: { xs: 2, md: 3.5 },
         py: { xs: 2, md: 3 },
       }}
