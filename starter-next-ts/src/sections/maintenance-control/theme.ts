@@ -1,0 +1,186 @@
+import type { SxProps, Theme } from '@mui/material/styles';
+
+// ----------------------------------------------------------------------
+
+export const MC_COLORS = {
+  greenDark: '#063d22',
+  greenPrimary: '#0b4f2d',
+  greenHover: '#083f23',
+  greenMid: '#136b3f',
+  greenSoft: '#eaf2ed',
+  greenTableHead: '#e5efe9',
+  greenBorder: '#cfe0d6',
+  greenText: '#145234',
+
+  yellowPrimary: '#f7be16',
+  yellowHover: '#e5ae09',
+  yellowSoft: '#fff7d6',
+  yellowBorder: '#f0cf5b',
+  yellowText: '#6f5100',
+
+  purpleSoft: '#f4f0fd',
+  purpleBorder: '#ddd0fa',
+  purpleText: '#5b36a8',
+
+  pageBg: '#f6f8f6',
+  cardBg: '#ffffff',
+  cardBorder: '#e2e8e4',
+  textPrimary: '#102419',
+  textSecondary: '#5b6f64',
+  textMuted: '#7f9288',
+
+  overdueBg: '#fdeeee',
+  overdueBorder: '#f5cdcd',
+  overdueBadge: '#b91c1c',
+
+  tvBg: '#0b1411',
+  tvCard: '#121d18',
+  tvBorder: '#23382e',
+  tvRed: '#f87171',
+  tvGreen: '#4ade80',
+  tvBlue: '#60a5fa',
+  tvYellow: '#fbbf24',
+} as const;
+
+export type TicketStatus =
+  | 'waiting'
+  | 'accepted'
+  | 'repairing'
+  | 'waiting_parts'
+  | 'waiting_vendor'
+  | 'done'
+  | 'need_replace'
+  | 'waiting_inspect'
+  | 'closed'
+  | 'cancelled';
+
+export const TICKET_STATUS_META: Record<
+  TicketStatus,
+  {
+    label: string;
+    dotColor: string;
+    bgColor: string;
+    textColor: string;
+    borderColor: string;
+  }
+> = {
+  waiting: {
+    label: 'รอช่างรับ',
+    dotColor: '#f59e0b',
+    bgColor: '#fef3c7',
+    textColor: '#92400e',
+    borderColor: '#fde68a',
+  },
+  accepted: {
+    label: 'รับงาน',
+    dotColor: '#3b82f6',
+    bgColor: '#dbeafe',
+    textColor: '#1d4ed8',
+    borderColor: '#bfdbfe',
+  },
+  repairing: {
+    label: 'กำลังซ่อม',
+    dotColor: '#0ea5e9',
+    bgColor: '#e0f2fe',
+    textColor: '#0369a1',
+    borderColor: '#bae6fd',
+  },
+  waiting_parts: {
+    label: 'รออะไหล่',
+    dotColor: '#ea580c',
+    bgColor: '#ffedd5',
+    textColor: '#c2410c',
+    borderColor: '#fed7aa',
+  },
+  waiting_vendor: {
+    label: 'รอผู้รับเหมา',
+    dotColor: '#8b5cf6',
+    bgColor: '#ede9fe',
+    textColor: '#6d28d9',
+    borderColor: '#ddd6fe',
+  },
+  done: {
+    label: 'ซ่อมเสร็จ',
+    dotColor: '#10b981',
+    bgColor: '#d1fae5',
+    textColor: '#047857',
+    borderColor: '#a7f3d0',
+  },
+  need_replace: {
+    label: 'ต้องเปลี่ยนใหม่',
+    dotColor: '#e11d48',
+    bgColor: '#ffe4e6',
+    textColor: '#be123c',
+    borderColor: '#fecdd3',
+  },
+  waiting_inspect: {
+    label: 'รอตรวจรับ',
+    dotColor: '#14b8a6',
+    bgColor: '#ccfbf1',
+    textColor: '#0f766e',
+    borderColor: '#99f6e4',
+  },
+  closed: {
+    label: 'ปิดงาน',
+    dotColor: '#16a34a',
+    bgColor: '#dcfce7',
+    textColor: '#15803d',
+    borderColor: '#bbf7d0',
+  },
+  cancelled: {
+    label: 'ยกเลิกงาน',
+    dotColor: '#64748b',
+    bgColor: '#f1f5f9',
+    textColor: '#475569',
+    borderColor: '#e2e8f0',
+  },
+};
+
+export const mcCardSx: SxProps<Theme> = {
+  bgcolor: MC_COLORS.cardBg,
+  borderRadius: '18px',
+  border: `1px solid ${MC_COLORS.cardBorder}`,
+  boxShadow: '0 4px 16px rgba(10, 48, 28, 0.04)',
+};
+
+export const mcPrimaryBtnSx: SxProps<Theme> = {
+  bgcolor: MC_COLORS.yellowPrimary,
+  color: '#1b1600',
+  fontWeight: 700,
+  borderRadius: '12px',
+  boxShadow: 'none',
+  px: 2.5,
+  py: 1,
+  '&:hover': {
+    bgcolor: MC_COLORS.yellowHover,
+    boxShadow: '0 4px 12px rgba(247, 190, 22, 0.28)',
+  },
+};
+
+export const mcDarkBtnSx: SxProps<Theme> = {
+  bgcolor: MC_COLORS.greenPrimary,
+  color: '#ffffff',
+  fontWeight: 700,
+  borderRadius: '12px',
+  boxShadow: 'none',
+  px: 2.5,
+  py: 1,
+  '&:hover': {
+    bgcolor: MC_COLORS.greenHover,
+    boxShadow: 'none',
+  },
+};
+
+export const mcOutlinedBtnSx: SxProps<Theme> = {
+  bgcolor: '#ffffff',
+  color: MC_COLORS.textPrimary,
+  fontWeight: 600,
+  borderRadius: '12px',
+  border: `1px solid ${MC_COLORS.cardBorder}`,
+  px: 2,
+  py: 0.9,
+  '&:hover': {
+    bgcolor: MC_COLORS.greenSoft,
+    borderColor: MC_COLORS.greenBorder,
+  },
+};

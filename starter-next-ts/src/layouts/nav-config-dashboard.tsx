@@ -1,0 +1,107 @@
+import type { NavSectionProps } from 'src/components/nav-section';
+
+import { paths } from 'src/routes/paths';
+
+import { CONFIG } from 'src/global-config';
+
+import { Label } from 'src/components/label';
+import { SvgColor } from 'src/components/svg-color';
+
+// ----------------------------------------------------------------------
+
+const icon = (name: string) => (
+  <SvgColor src={`${CONFIG.assetsDir}/assets/icons/navbar/${name}.svg`} />
+);
+
+const ICONS = {
+  job: icon('ic-job'),
+  blog: icon('ic-blog'),
+  chat: icon('ic-chat'),
+  mail: icon('ic-mail'),
+  user: icon('ic-user'),
+  file: icon('ic-file'),
+  lock: icon('ic-lock'),
+  tour: icon('ic-tour'),
+  order: icon('ic-order'),
+  label: icon('ic-label'),
+  blank: icon('ic-blank'),
+  kanban: icon('ic-kanban'),
+  folder: icon('ic-folder'),
+  course: icon('ic-course'),
+  params: icon('ic-params'),
+  banking: icon('ic-banking'),
+  booking: icon('ic-booking'),
+  invoice: icon('ic-invoice'),
+  product: icon('ic-product'),
+  calendar: icon('ic-calendar'),
+  disabled: icon('ic-disabled'),
+  external: icon('ic-external'),
+  subpaths: icon('ic-subpaths'),
+  menuItem: icon('ic-menu-item'),
+  ecommerce: icon('ic-ecommerce'),
+  analytics: icon('ic-analytics'),
+  dashboard: icon('ic-dashboard'),
+};
+
+// ----------------------------------------------------------------------
+
+export const navData: NavSectionProps['data'] = [
+  /**
+   * Overview
+   */
+  {
+    subheader: 'Overview',
+    items: [
+      {
+        title: 'One',
+        path: paths.dashboard.root,
+        icon: ICONS.dashboard,
+        info: <Label>v{CONFIG.appVersion}</Label>,
+      },
+      { title: 'Two', path: paths.dashboard.two, icon: ICONS.ecommerce },
+      { title: 'Three', path: paths.dashboard.three, icon: ICONS.analytics },
+    ],
+  },
+  /**
+   * Management
+   */
+  {
+    subheader: 'Management',
+    items: [
+      {
+        title: 'Group',
+        path: paths.dashboard.group.root,
+        icon: ICONS.user,
+        children: [
+          { title: 'Four', path: paths.dashboard.group.root },
+          { title: 'Five', path: paths.dashboard.group.five },
+          { title: 'Six', path: paths.dashboard.group.six },
+        ],
+      },
+      {
+        title: 'Maintenance Control',
+        path: paths.dashboard.maintenanceControl.root,
+        icon: ICONS.params,
+        children: [
+          { title: 'ติดตามใบแจ้งซ่อม', path: paths.dashboard.maintenanceControl.root },
+          { title: 'รับงานซ่อม', path: paths.dashboard.maintenanceControl.accept },
+          { title: 'ภาพรวมงานซ่อม', path: paths.dashboard.maintenanceControl.overview },
+          { title: 'ปิดงานแล้ว', path: paths.dashboard.maintenanceControl.closed },
+          { title: 'รายงาน Real-time', path: paths.dashboard.maintenanceControl.realtimeReport },
+          { title: 'ประวัติการซ่อม', path: paths.dashboard.maintenanceControl.history },
+          { title: 'TV Real-time', path: paths.dashboard.maintenanceControl.tvRealtime },
+          { title: 'Material Request', path: paths.dashboard.maintenanceControl.materialRequest },
+          {
+            title: 'Maintenance Intelligence',
+            path: paths.dashboard.maintenanceControl.intelligence,
+          },
+          { title: 'เบิกอะไหล่จ่ายสาขา', path: paths.dashboard.maintenanceControl.branchIssue },
+          { title: 'คลังอะไหล่', path: paths.dashboard.maintenanceControl.spareParts },
+          { title: 'บัญชีสมาชิก', path: paths.dashboard.maintenanceControl.members },
+          { title: 'ตั้งค่าระบบ', path: paths.dashboard.maintenanceControl.settings },
+          { title: 'สำรองข้อมูล', path: paths.dashboard.maintenanceControl.backup },
+        ],
+      },
+    ],
+  },
+];
