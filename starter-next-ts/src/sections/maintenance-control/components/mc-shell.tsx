@@ -61,7 +61,7 @@ export function McPageShell({
     <Box
       sx={{
         bgcolor: MC_COLORS.pageBg,
-        minHeight: '100vh',
+        minHeight: 'calc(100vh - 64px)',
         px: { xs: 2, md: 3.5 },
         py: { xs: 2, md: 3 },
       }}

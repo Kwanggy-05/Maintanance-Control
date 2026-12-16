@@ -5,7 +5,11 @@ import { paths } from 'src/routes/paths';
 import { CONFIG } from 'src/global-config';
 
 import { Label } from 'src/components/label';
+import { Iconify } from 'src/components/iconify';
 import { SvgColor } from 'src/components/svg-color';
+import { navSectionClasses } from 'src/components/nav-section';
+
+import { MC_COLORS } from 'src/sections/maintenance-control/theme';
 
 // ----------------------------------------------------------------------
 
@@ -80,9 +84,43 @@ export const navData: NavSectionProps['data'] = [
       },
       {
         title: 'Maintenance Control',
-        path: paths.maintenanceService.root,
+        path: paths.dashboard.maintenanceControl.root,
         icon: ICONS.params,
-        newTab: true,
+        children: [
+          {
+            title: 'แจ้งซ่อมใหม่',
+            path: '#new-ticket',
+            icon: <Iconify icon="mingcute:add-line" width={18} />,
+            sx: {
+              bgcolor: MC_COLORS.yellowPrimary,
+              color: '#1b1600',
+              borderRadius: '12px',
+              minHeight: 42,
+              px: 1.5,
+              my: 0.75,
+              '&::before': { display: 'none' },
+              '&:hover': { bgcolor: MC_COLORS.yellowHover },
+              [`& .${navSectionClasses.item.title}`]: { fontWeight: 700 },
+            },
+          },
+          { title: 'ติดตามใบแจ้งซ่อม', path: paths.dashboard.maintenanceControl.root },
+          { title: 'รับงานซ่อม', path: paths.dashboard.maintenanceControl.accept },
+          { title: 'ภาพรวมงานซ่อม', path: paths.dashboard.maintenanceControl.overview },
+          { title: 'ปิดงานแล้ว', path: paths.dashboard.maintenanceControl.closed },
+          { title: 'รายงาน Real-time', path: paths.dashboard.maintenanceControl.realtimeReport },
+          { title: 'ประวัติการซ่อม', path: paths.dashboard.maintenanceControl.history },
+          { title: 'TV Real-time', path: paths.dashboard.maintenanceControl.tvRealtime },
+          { title: 'Material Request', path: paths.dashboard.maintenanceControl.materialRequest },
+          {
+            title: 'Maintenance Intelligence',
+            path: paths.dashboard.maintenanceControl.intelligence,
+          },
+          { title: 'เบิกอะไหล่จ่ายสาขา', path: paths.dashboard.maintenanceControl.branchIssue },
+          { title: 'คลังอะไหล่', path: paths.dashboard.maintenanceControl.spareParts },
+          { title: 'บัญชีสมาชิก', path: paths.dashboard.maintenanceControl.members },
+          { title: 'ตั้งค่าระบบ', path: paths.dashboard.maintenanceControl.settings },
+          { title: 'สำรองข้อมูล', path: paths.dashboard.maintenanceControl.backup },
+        ],
       },
     ],
   },

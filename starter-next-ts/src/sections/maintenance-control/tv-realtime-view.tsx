@@ -55,7 +55,7 @@ export function TvRealtimeView() {
     <Box
       sx={{
         bgcolor: MC_COLORS.tvBg,
-        minHeight: '100vh',
+        minHeight: 'calc(100vh - 64px)',
         color: '#ffffff',
         p: { xs: 2, md: 2.5 },
       }}
@@ -124,7 +124,7 @@ export function TvRealtimeView() {
             </Button>
             <Button
               component={RouterLink}
-              href={paths.maintenanceService.control.overview}
+              href={paths.dashboard.maintenanceControl.overview}
               size="small"
               sx={{
                 bgcolor: 'rgba(255,255,255,0.12)',

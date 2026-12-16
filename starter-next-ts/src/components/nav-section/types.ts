@@ -52,7 +52,6 @@ export type NavItemDataProps = Pick<NavItemStateProps, 'disabled'> & {
   icon?: string | React.ReactNode;
   info?: string[] | React.ReactNode;
   caption?: string;
-  newTab?: boolean;
   deepMatch?: boolean;
   allowedRoles?: string | string[];
   onAction?: () => void;
