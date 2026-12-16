@@ -21,49 +21,19 @@ import { NewTicketModal } from './new-ticket-modal';
 export function McBrandBadge({ compact = false }: { compact?: boolean }) {
   return (
     <Box
+      component="img"
+      src="/logo/global-logo.png"
+      alt="Global House"
       sx={{
-        display: 'inline-flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: MC_COLORS.greenDark,
-        border: `1.5px solid ${MC_COLORS.yellowPrimary}`,
+        width: compact ? 96 : 120,
+        height: 'auto',
+        display: 'block',
         borderRadius: '8px',
-        px: compact ? 1 : 1.25,
-        py: compact ? 0.35 : 0.45,
-        lineHeight: 1,
+        flexShrink: 0,
         userSelect: 'none',
         boxShadow: '0 2px 6px rgba(6, 61, 34, 0.16)',
       }}
-    >
-      <Typography
-        sx={{
-          color: '#ffffff',
-          fontWeight: 900,
-          fontSize: compact ? 12 : 14,
-          letterSpacing: '-0.04em',
-          lineHeight: 1,
-        }}
-      >
-        Global
-      </Typography>
-      <Box
-        sx={{
-          bgcolor: MC_COLORS.yellowPrimary,
-          color: MC_COLORS.greenDark,
-          fontSize: compact ? 7 : 8,
-          fontWeight: 800,
-          px: 0.75,
-          py: 0.15,
-          borderRadius: '4px',
-          mt: 0.2,
-          letterSpacing: '0.02em',
-          lineHeight: 1,
-        }}
-      >
-        Control
-      </Box>
-    </Box>
+    />
   );
 }
 
