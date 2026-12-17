@@ -1,7 +1,7 @@
 import { CONFIG } from 'src/global-config';
 
-import { getMaterialRequests, getTickets } from 'src/sections/maintenance-control/server-data';
 import { HistoryView } from 'src/sections/maintenance-control/history-view';
+import { getTickets, getMaterialRequests } from 'src/sections/maintenance-control/server-data';
 
 // ----------------------------------------------------------------------
 

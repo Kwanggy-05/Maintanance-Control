@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 
 import crypto from 'node:crypto';
-import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 
 import { query } from 'src/lib/db';
 

@@ -4,8 +4,8 @@ import type { Breakpoint } from '@mui/material/styles';
 import type { NavItemProps, NavSectionProps } from 'src/components/nav-section';
 import type { MainSectionProps, LayoutSectionProps, HeaderSectionProps } from '../core';
 
-import { useMemo, useState } from 'react';
 import { merge } from 'es-toolkit';
+import { useMemo, useState } from 'react';
 import { useBoolean } from 'minimal-shared/hooks';
 
 import Box from '@mui/material/Box';
@@ -19,9 +19,9 @@ import { _contacts, _notifications } from 'src/_mock';
 import { Logo } from 'src/components/logo';
 import { useSettingsContext } from 'src/components/settings';
 
-import { useMockedUser } from 'src/auth/hooks';
-
 import { NewTicketModal } from 'src/sections/maintenance-control/components/new-ticket-modal';
+
+import { useMockedUser } from 'src/auth/hooks';
 
 import { NavMobile } from './nav-mobile';
 import { VerticalDivider } from './content';

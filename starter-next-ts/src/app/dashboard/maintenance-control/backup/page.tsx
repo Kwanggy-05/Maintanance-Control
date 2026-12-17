@@ -1,7 +1,7 @@
 import { CONFIG } from 'src/global-config';
 
-import { getBackupSummary, getNasTokens } from 'src/sections/maintenance-control/server-data';
 import { BackupView } from 'src/sections/maintenance-control/backup-view';
+import { getNasTokens, getBackupSummary } from 'src/sections/maintenance-control/server-data';
 
 // ----------------------------------------------------------------------
 

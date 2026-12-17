@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 
-import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 
 import { getCurrentUser } from 'src/lib/auth';
 

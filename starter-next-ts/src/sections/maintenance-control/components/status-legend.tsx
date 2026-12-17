@@ -9,7 +9,7 @@ import Typography from '@mui/material/Typography';
 
 import { Iconify } from 'src/components/iconify';
 
-import { MC_COLORS, TICKET_STATUS_META, type TicketStatus } from '../theme';
+import { MC_COLORS, type TicketStatus, TICKET_STATUS_META } from '../theme';
 
 // ----------------------------------------------------------------------
 

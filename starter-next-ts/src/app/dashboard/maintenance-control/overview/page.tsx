@@ -1,7 +1,7 @@
 import { CONFIG } from 'src/global-config';
 
-import { getSpareParts, getTickets } from 'src/sections/maintenance-control/server-data';
 import { OverviewView } from 'src/sections/maintenance-control/overview-view';
+import { getTickets, getSpareParts } from 'src/sections/maintenance-control/server-data';
 
 // ----------------------------------------------------------------------
 

@@ -1,12 +1,12 @@
 import { CONFIG } from 'src/global-config';
 
+import { SettingsView } from 'src/sections/maintenance-control/settings-view';
 import {
-  getAssetsForSettings,
+  getPmPlans,
   getAuditLogs,
   getMasterData,
-  getPmPlans,
+  getAssetsForSettings,
 } from 'src/sections/maintenance-control/server-data';
-import { SettingsView } from 'src/sections/maintenance-control/settings-view';
 
 // ----------------------------------------------------------------------
 

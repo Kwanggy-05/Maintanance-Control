@@ -1,7 +1,9 @@
 {
   "compilerOptions": {
     /* Bundler */
-    "baseUrl": ".",
+    "paths": {
+      "src/*": ["./src/*"]
+    },
     "module": "esnext",
     "jsx": "react-jsx",
     "allowJs": true,

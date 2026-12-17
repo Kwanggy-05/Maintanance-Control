@@ -1,5 +1,7 @@
 'use client';
 
+import type { RepairTicket } from '../mock-data';
+
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
@@ -11,9 +13,8 @@ import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 
-import type { RepairTicket } from '../mock-data';
-import { MC_COLORS, mcOutlinedBtnSx } from '../theme';
 import { StatusPill } from './status-legend';
+import { MC_COLORS, mcOutlinedBtnSx } from '../theme';
 
 // ----------------------------------------------------------------------
 
