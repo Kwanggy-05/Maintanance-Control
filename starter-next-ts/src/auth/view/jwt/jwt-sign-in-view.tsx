@@ -30,7 +30,7 @@ import { signInWithPassword } from '../../context/jwt';
 export type SignInSchemaType = z.infer<typeof SignInSchema>;
 
 export const SignInSchema = z.object({
-  employeeCode: z.string().trim().min(1, { message: 'กรุณากรอกรหัสพนักงาน' }),
+  employeeCode: z.string().trim().min(1, { message: 'กรุณากรอกอีเมล' }),
   password: z
     .string()
     .min(1, { message: 'กรุณากรอกรหัสผ่าน' })
@@ -49,8 +49,8 @@ export function JwtSignInView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const defaultValues: SignInSchemaType = {
-    employeeCode: '',
-    password: '',
+    employeeCode: 'demo@minimals.cc',
+    password: '@2Minimal',
   };
 
   const methods = useForm({
@@ -78,7 +78,11 @@ export function JwtSignInView() {
 
   const renderForm = () => (
     <Box sx={{ gap: 3, display: 'flex', flexDirection: 'column' }}>
-      <Field.Text name="employeeCode" label="รหัสพนักงาน" slotProps={{ inputLabel: { shrink: true } }} />
+      <Field.Text
+        name="employeeCode"
+        label="Email address"
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
 
       <Box sx={{ gap: 1.5, display: 'flex', flexDirection: 'column' }}>
         <Link
@@ -147,6 +151,17 @@ export function JwtSignInView() {
           {errorMessage}
         </Alert>
       )}
+
+      <Alert severity="info" sx={{ mb: 3 }}>
+        Use{' '}
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          demo@minimals.cc
+        </Box>{' '}
+        with password{' '}
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          @2Minimal
+        </Box>
+      </Alert>
 
       <Form methods={methods} onSubmit={onSubmit}>
         {renderForm()}
