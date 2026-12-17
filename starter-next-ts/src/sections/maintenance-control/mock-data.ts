@@ -17,14 +17,23 @@ export type RepairLog = {
   detail: string;
 };
 
+export type TicketPhoto = {
+  id: string;
+  type: 'reporter_photo' | 'closing_photo';
+  url: string;
+  fileName?: string;
+};
+
 export type RepairTicket = {
   id: string;
   queueNo: number | null;
   createdAt: string;
   createdShort: string;
+  reporterId?: string;
   reporterName: string;
   reporterDept: string;
   technicianName: string;
+  technicianId?: string;
   closerName?: string;
   reporterPhone?: string;
   technicianPhone?: string;
@@ -36,6 +45,7 @@ export type RepairTicket = {
   workingWith?: string;
   serviceReceiver?: string;
   repairLogs?: RepairLog[];
+  photos?: TicketPhoto[];
   section: 'ส่วนงานซ่อมบำรุงเทคนิค' | 'ส่วนงาน Support ASRS';
   category: JobCategory;
   categoryId?: string;
@@ -53,6 +63,26 @@ export type RepairTicket = {
   partsCost: number;
   extraCost: number;
   vatCost: number;
+  laborCost?: number;
+  externalServiceCost?: number;
+  travelCost?: number;
+  repairResult?: string;
+  inspectionResult?: string;
+  inspectionNote?: string;
+  reporterSignatureUrl?: string;
+  reporterSignatureName?: string;
+  reporterSignedAt?: string;
+  inspectedAt?: string;
+  vendorName?: string;
+  vendorPhone?: string;
+  vendorAppointmentAt?: string;
+  vendorQuoteNo?: string;
+  vendorCost?: number;
+  vendorNote?: string;
+  replacementReason?: string;
+  replacementItems?: string;
+  replacementBudget?: number;
+  replacementApprover?: string;
   acceptedAt?: string;
   closedAt?: string;
 };
@@ -69,6 +99,7 @@ export type MaterialRequestItem = {
   erpDocNo: string;
   createdAt: string;
   note: string;
+  amount?: number;
 };
 
 export type SparePartItem = {

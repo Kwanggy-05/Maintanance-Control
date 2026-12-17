@@ -99,7 +99,6 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
 
   const [returnTab, setReturnTab] = useState<ReturnTab>('return');
   const [returnRefDocNo, setReturnRefDocNo] = useState('');
-  const [returnAt, setReturnAt] = useState(defaultBangkokDateTime);
   const [returnNote, setReturnNote] = useState('');
   const [returnQty, setReturnQty] = useState<Record<string, string>>({});
   const [returnSubmitting, setReturnSubmitting] = useState(false);
@@ -147,10 +146,11 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
       return true;
     }), [data.docs, returnTab]);
 
-  const selectedReturnDoc = useMemo(
-    () => availableReturnDocs.find((doc) => doc.docNo === returnRefDocNo) ?? null,
-    [availableReturnDocs, returnRefDocNo]
-  );
+  const selectedReturnDoc = useMemo(() => {
+    const query = returnRefDocNo.trim().toLowerCase();
+    if (!query) return null;
+    return availableReturnDocs.find((doc) => doc.docNo.toLowerCase() === query) ?? null;
+  }, [availableReturnDocs, returnRefDocNo]);
 
   const filteredDocs = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
@@ -296,7 +296,10 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
 
   const selectReturnDoc = (docNo: string) => {
     setReturnRefDocNo(docNo);
-    const doc = availableReturnDocs.find((d) => d.docNo === docNo);
+    const query = docNo.trim().toLowerCase();
+    const doc = query
+      ? availableReturnDocs.find((d) => d.docNo.toLowerCase() === query)
+      : undefined;
     if (!doc) {
       setReturnQty({});
       return;
@@ -310,8 +313,12 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
 
   const handleReturnSubmit = async () => {
     if (returnSubmitting) return;
+    if (!returnRefDocNo.trim()) {
+      setToast('กรุณาระบุเลขที่เอกสาร');
+      return;
+    }
     if (!selectedReturnDoc) {
-      setToast('กรุณาเลือกเอกสารอ้างอิง');
+      setToast('ไม่พบเอกสารอ้างอิง');
       return;
     }
     const returnItems = Object.entries(returnQty)
@@ -327,7 +334,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
       const formData = new FormData();
       formData.append('returnType', RETURN_TYPE_BY_TAB[returnTab]);
       formData.append('refDocNo', selectedReturnDoc.docNo);
-      formData.append('returnedAt', returnAt);
+      formData.append('returnedAt', defaultBangkokDateTime());
       formData.append('note', returnNote);
       formData.append('items', JSON.stringify(returnItems));
 
@@ -771,32 +778,14 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
                 รองรับการคืนบางส่วนและคืนเพิ่มภายหลังจนกว่าจะครบ
               </Typography>
             </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลขที่เอกสารอ้างอิง</Typography>
-              <Select
-                fullWidth
-                size="small"
-                displayEmpty
-                value={returnRefDocNo}
-                onChange={(e) => selectReturnDoc(e.target.value)}
-                sx={{ borderRadius: '10px' }}
-              >
-                <MenuItem value="">เลือกเอกสาร</MenuItem>
-                {availableReturnDocs.map((doc) => (
-                  <MenuItem key={doc.id} value={doc.docNo}>
-                    {doc.docNo} · {doc.sourceBranchName} → {doc.destBranchName}
-                  </MenuItem>
-                ))}
-              </Select>
-            </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>วันที่คืน/รับกลับ</Typography>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลขที่เอกสาร</Typography>
               <TextField
                 fullWidth
                 size="small"
-                type="datetime-local"
-                value={returnAt}
-                onChange={(e) => setReturnAt(e.target.value)}
+                placeholder="เช่น BI-261009-081500-AB12"
+                value={returnRefDocNo}
+                onChange={(e) => selectReturnDoc(e.target.value)}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
               />
             </Grid>

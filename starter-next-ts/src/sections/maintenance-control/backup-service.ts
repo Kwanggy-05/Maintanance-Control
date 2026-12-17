@@ -4,7 +4,7 @@ import { query } from 'src/lib/db';
 
 type BackupMode = 'manual' | 'auto_pull';
 
-const BACKUP_TABLES = [
+export const BACKUP_TABLES = [
   'master_data',
   'assets',
   'pm_plans',

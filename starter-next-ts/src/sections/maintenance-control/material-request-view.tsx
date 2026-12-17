@@ -21,7 +21,7 @@ import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 
 import { McPageShell } from './components/mc-shell';
-import { mcCardSx, MC_COLORS, mcPrimaryBtnSx } from './theme';
+import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, TICKET_STATUS_META } from './theme';
 import {
   issueMaterialRequest,
   createMaterialRequest,
@@ -35,25 +35,49 @@ export function MaterialRequestView({
   initialRequests,
   tickets,
   parts,
+  initialTicketNo,
 }: {
   initialRequests: MaterialRequestItem[];
   tickets: RepairTicket[];
   parts: SparePartItem[];
+  initialTicketNo?: string;
 }) {
   const [requests, setRequests] = useState<MaterialRequestItem[]>(initialRequests);
-  const [jobId, setJobId] = useState('');
+  const preselectedTicket = tickets.find((t) => t.id === initialTicketNo);
+  const [jobId, setJobId] = useState(preselectedTicket?.id ?? '');
   const [partId, setPartId] = useState('');
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+
+  const ticketOptions = [...tickets].sort((a, b) => {
+    const aClosed = a.status === 'closed' || a.status === 'cancelled';
+    const bClosed = b.status === 'closed' || b.status === 'cancelled';
+    if (aClosed !== bClosed) return aClosed ? 1 : -1;
+    if (a.status === 'waiting_parts' && b.status !== 'waiting_parts') return -1;
+    if (b.status === 'waiting_parts' && a.status !== 'waiting_parts') return 1;
+    return 0;
+  });
 
   const handleCreate = async () => {
     if (!tickets.length || !parts.length) {
       setToast('ไม่มีข้อมูล Job หรืออะไหล่ในฐานข้อมูล');
       return;
     }
-    const part = parts.find((p) => p.id === partId) ?? parts[0];
-    const ticket = tickets.find((t) => t.id === jobId) ?? tickets[0];
+    if (!jobId) {
+      setToast('กรุณาเลือก Job');
+      return;
+    }
+    if (!partId) {
+      setToast('กรุณาเลือกอะไหล่');
+      return;
+    }
+    const part = parts.find((p) => p.id === partId);
+    const ticket = tickets.find((t) => t.id === jobId);
+    if (!part || !ticket) {
+      setToast('ไม่พบ Job หรืออะไหล่ที่เลือก');
+      return;
+    }
     const res = await createMaterialRequest({
       ticketNo: ticket.id,
       partId: part.id,
@@ -81,7 +105,12 @@ export function MaterialRequestView({
         item.id === requestNo ? { ...item, status: res.status, erpDocNo: res.erpDocNo } : item
       )
     );
-    setToast(`อนุมัติและเบิก ERP รายการ ${requestNo} เรียบร้อยแล้ว`);
+    setToast(
+      `อนุมัติและเบิก ERP ${requestNo} แล้ว · อัปเดต ${res.ticketNo} (+฿${res.partsCostAdded.toLocaleString(
+        'th-TH',
+        { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+      )}${res.ticketStatus === 'repairing' ? ' · กลับสู่กำลังซ่อม' : ''})`
+    );
   };
 
   const handleIssue = async (requestNo: string) => {
@@ -95,7 +124,12 @@ export function MaterialRequestView({
         item.id === requestNo ? { ...item, status: res.status, erpDocNo: res.erpDocNo } : item
       )
     );
-    setToast(`เบิก ERP รายการ ${requestNo} เรียบร้อยแล้ว`);
+    setToast(
+      `เบิก ERP ${requestNo} แล้ว · อัปเดต ${res.ticketNo} (+฿${res.partsCostAdded.toLocaleString(
+        'th-TH',
+        { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+      )}${res.ticketStatus === 'repairing' ? ' · กลับสู่กำลังซ่อม' : ''})`
+    );
   };
 
   const handleReject = async (requestNo: string) => {
@@ -141,8 +175,10 @@ export function MaterialRequestView({
               sx={{ borderRadius: '10px' }}
             >
               <MenuItem value="">เลือก Job</MenuItem>
-              {tickets.slice(0, 12).map((t) => (
-                <MenuItem key={t.id} value={t.id}>{t.id}</MenuItem>
+              {ticketOptions.map((t) => (
+                <MenuItem key={t.id} value={t.id}>
+                  {t.id} · {TICKET_STATUS_META[t.status].label}
+                </MenuItem>
               ))}
             </Select>
           </Grid>

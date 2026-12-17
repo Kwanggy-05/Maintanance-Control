@@ -1,5 +1,7 @@
 'use client';
 
+import type { RepairTicket, MaterialRequestItem } from './mock-data';
+
 import { useMemo, useState } from 'react';
 
 import Box from '@mui/material/Box';
@@ -14,15 +16,14 @@ import Typography from '@mui/material/Typography';
 
 import { Iconify } from 'src/components/iconify';
 
-import type { MaterialRequestItem, RepairTicket } from './mock-data';
+import { McPageShell } from './components/mc-shell';
 import {
-  MC_COLORS,
-  TICKET_STATUS_META,
   mcCardSx,
+  MC_COLORS,
   mcDarkBtnSx,
   mcOutlinedBtnSx,
+  TICKET_STATUS_META,
 } from './theme';
-import { McPageShell } from './components/mc-shell';
 
 // ----------------------------------------------------------------------
 
@@ -407,8 +408,8 @@ export function HistoryView({
                       {[
                         { label: 'อาการที่พบ', value: row.issue },
                         { label: 'ช่างผู้รับผิดชอบหลัก', value: row.technicianName },
-                        { label: 'ผู้ปฏิบัติงานร่วม', value: 'ไม่มี' },
-                        { label: 'ระดับความเร่งด่วน', value: row.critical ? 'เร่งด่วน' : 'ปกติ' },
+                        { label: 'ผู้ปฏิบัติงานร่วม', value: row.workingWith || 'ไม่มี' },
+                        { label: 'ระดับความเร่งด่วน', value: row.urgency ?? (row.critical ? 'วิกฤต' : 'ปกติ') },
                         { label: 'วันที่ปิดงาน', value: row.closedAt || '-' },
                       ].map((info) => (
                         <Grid key={info.label} size={{ xs: 12, sm: 6, md: 2.4 }}>
@@ -436,10 +437,21 @@ export function HistoryView({
                         { label: 'ค่าอะไหล่ก่อน VAT', value: row.partsCost },
                         { label: 'VAT อะไหล่', value: row.vatCost },
                         { label: 'ค่าอะไหล่รวมซ่อม', value: row.partsCost + row.vatCost },
-                        { label: 'ค่าแรง', value: 0 },
-                        { label: 'ค่า Service ภายนอก', value: 0 },
-                        { label: 'ค่าเดินทาง', value: 0 },
-                        { label: 'ค่าใช้จ่ายอื่น', value: row.extraCost },
+                        { label: 'ค่าแรง', value: row.laborCost ?? 0 },
+                        { label: 'ค่า Service ภายนอก', value: row.externalServiceCost ?? 0 },
+                        { label: 'ค่าเดินทาง', value: row.travelCost ?? 0 },
+                        { label: 'ค่าผู้รับเหมา', value: row.vendorCost ?? 0 },
+                        {
+                          label: 'ค่าใช้จ่ายอื่น',
+                          value: Math.max(
+                            row.extraCost -
+                              (row.laborCost ?? 0) -
+                              (row.externalServiceCost ?? 0) -
+                              (row.travelCost ?? 0) -
+                              (row.vendorCost ?? 0),
+                            0
+                          ),
+                        },
                       ].map((cost) => (
                         <Stack
                           key={cost.label}
@@ -512,9 +524,53 @@ export function HistoryView({
                     <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, mt: 2.5, mb: 1 }}>
                       ประวัติการตรวจสอบและแก้ไข
                     </Typography>
-                    <Box sx={{ py: 2, px: 2, borderRadius: '12px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}`, textAlign: 'center' }}>
-                      <Typography variant="body2" sx={{ color: MC_COLORS.textMuted }}>ยังไม่มีบันทึกการตรวจสอบ</Typography>
-                    </Box>
+                    {(row.repairLogs?.length ?? 0) === 0 ? (
+                      <Box sx={{ py: 2, px: 2, borderRadius: '12px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}`, textAlign: 'center' }}>
+                        <Typography variant="body2" sx={{ color: MC_COLORS.textMuted }}>ยังไม่มีบันทึกการตรวจสอบ</Typography>
+                      </Box>
+                    ) : (
+                      <Stack spacing={1}>
+                        {row.repairLogs?.map((log) => (
+                          <Box
+                            key={log.id}
+                            sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}
+                          >
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>{log.by}</Typography>
+                            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+                              {log.at}
+                            </Typography>
+                            <Typography variant="body2" sx={{ mt: 0.5 }}>{log.detail}</Typography>
+                          </Box>
+                        ))}
+                      </Stack>
+                    )}
+
+                    {(row.reporterSignatureUrl || row.inspectionResult) && (
+                      <>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, mt: 2.5, mb: 1 }}>
+                          ผลการตรวจรับของผู้แจ้ง
+                        </Typography>
+                        <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}>
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                            {row.inspectionResult === 'accepted' ? 'ตรวจรับผ่าน' : row.inspectionResult === 'rejected' ? 'ตรวจรับไม่ผ่าน' : '-'}
+                            {row.reporterSignatureName ? ` · ${row.reporterSignatureName}` : ''}
+                          </Typography>
+                          {row.inspectionNote && (
+                            <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textSecondary, mt: 0.5 }}>
+                              {row.inspectionNote}
+                            </Typography>
+                          )}
+                          {row.reporterSignatureUrl && (
+                            <Box
+                              component="img"
+                              src={row.reporterSignatureUrl}
+                              alt="ลายเซ็นผู้แจ้งตรวจรับ"
+                              sx={{ display: 'block', mt: 1, maxWidth: 240, maxHeight: 90, objectFit: 'contain', border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '8px', bgcolor: '#fff' }}
+                            />
+                          )}
+                        </Box>
+                      </>
+                    )}
                   </Box>
                 </Collapse>
               </Box>

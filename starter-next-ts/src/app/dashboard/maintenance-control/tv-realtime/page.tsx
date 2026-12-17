@@ -5,6 +5,8 @@ import { TvRealtimeView } from 'src/sections/maintenance-control/tv-realtime-vie
 
 // ----------------------------------------------------------------------
 
+export const dynamic = 'force-dynamic';
+
 export const metadata = { title: `TV Real-time | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page() {

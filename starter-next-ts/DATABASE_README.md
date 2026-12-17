@@ -26,7 +26,7 @@
 | แนวคิด | ชนิดที่แนะนำ (PostgreSQL) | หมายเหตุ |
 |---|---|---|
 | รหัสภายใน (surrogate key) | `BIGSERIAL` หรือ `BIGINT GENERATED ALWAYS AS IDENTITY` | ใช้เป็น PK |
-| เลขเอกสารที่แสดงผล | `VARCHAR(20–40)` + `UNIQUE` | เช่น `MC-2612-00348`, `MR-2612-012`, `BI-261201-0012-AB12` |
+| เลขเอกสารที่แสดงผล | `VARCHAR(20–40)` + `UNIQUE` | เช่น `MT-2612-00001`, `MR-2612-012`, `BI-261201-0012-AB12` |
 | ข้อความสั้น | `VARCHAR(n)` | ชื่อ, รหัส, เบอร์โทร |
 | ข้อความยาว | `TEXT` | อาการเสีย, บันทึกการซ่อม, Checklist |
 | วันที่อย่างเดียว | `DATE` | วันหมดประกัน, กำหนด PM, ช่วงรายงาน |
@@ -238,7 +238,7 @@ CREATE TYPE report_type AS ENUM ('line_summary', 'job_document');
 | Column | Type | Constraints | หมายเหตุ |
 |---|---|---|---|
 | id | BIGSERIAL | PK | |
-| ticket_no | VARCHAR(20) | NN, UQ | เลขใบงาน เช่น `MC-2612-00348` |
+| ticket_no | VARCHAR(20) | NN, UQ | เลขใบงานรูปแบบ `MT-YYMM-#####` เช่น `MT-2612-00001` (ข้อมูลเก่าที่ขึ้นต้น `MC-` คงไว้เป็นประวัติ) |
 | queue_no | INTEGER | | คิวปัจจุบัน (NULL เมื่อปิด/ยกเลิก) |
 | created_at | TIMESTAMPTZ | NN DEFAULT now() | วันที่แจ้ง (อัตโนมัติ) |
 | reporter_id | BIGINT | FK → users(id) ON DELETE SET NULL | ผู้แจ้ง |
@@ -273,8 +273,24 @@ CREATE TYPE report_type AS ENUM ('line_summary', 'job_document');
 | labor_cost | NUMERIC(12,2) | NN DEFAULT 0 CHECK (>=0) | ค่าแรง |
 | external_service_cost | NUMERIC(12,2) | NN DEFAULT 0 CHECK (>=0) | ค่า Service ภายนอก |
 | travel_cost | NUMERIC(12,2) | NN DEFAULT 0 CHECK (>=0) | ค่าเดินทาง |
-| inspection_result | VARCHAR(100) | | ผลตรวจสอบ เช่น `ใช้ได้แล้ว` |
-| repair_result | VARCHAR(100) | | ผลการแก้ไข |
+| inspection_result | VARCHAR(100) | | ผลตรวจสอบ/ผลตรวจรับ (`accepted` / `rejected`) |
+| repair_result | VARCHAR(100) | | ผลการแก้ไข (`ซ่อมสำเร็จ` / `ต้องเปลี่ยนใหม่`) |
+| reporter_signature_url | TEXT | | path รูปลายเซ็นผู้แจ้งตรวจรับ |
+| reporter_signature_name | VARCHAR(150) | | ชื่อผู้ลงลายเซ็นตรวจรับ |
+| reporter_signed_at | TIMESTAMPTZ | | เวลาที่ผู้แจ้งลงลายเซ็น |
+| inspected_by | BIGINT | FK → users(id) ON DELETE SET NULL | ผู้บันทึกผลตรวจรับ |
+| inspected_at | TIMESTAMPTZ | | เวลาตรวจรับ |
+| inspection_note | TEXT | | หมายเหตุผลตรวจรับ |
+| vendor_name | VARCHAR(150) | | ชื่อผู้รับเหมากายนอก |
+| vendor_phone | VARCHAR(30) | | เบอร์ติดต่อผู้รับเหมา |
+| vendor_appointment_at | TIMESTAMPTZ | | วันที่นัดหมายผู้รับเหมา |
+| vendor_quote_no | VARCHAR(100) | | เลขที่ใบเสนอราคา |
+| vendor_cost | NUMERIC(12,2) | NN DEFAULT 0 CHECK (>=0) | ค่าบริการผู้รับเหมา |
+| vendor_note | TEXT | | หมายเหตุการประสานงานผู้รับเหมา |
+| replacement_reason | TEXT | | สาเหตุที่ซ่อมไม่ได้ |
+| replacement_items | TEXT | | อุปกรณ์/อะไหล่ที่ต้องเปลี่ยน |
+| replacement_budget | NUMERIC(12,2) | NN DEFAULT 0 CHECK (>=0) | งบประมาณเปลี่ยนใหม่ |
+| replacement_approver | VARCHAR(150) | | ผู้อนุมัติเปลี่ยนใหม่ |
 | source | VARCHAR(20) | NN DEFAULT 'user' | `user` หรือ `pm` |
 | pm_plan_id | BIGINT | FK → pm_plans(id) ON DELETE SET NULL | ถ้าสร้างจากแผน PM |
 | accepted_at | TIMESTAMPTZ | | เวลารับงาน |
@@ -508,7 +524,7 @@ CREATE TYPE report_type AS ENUM ('line_summary', 'job_document');
 | actor_name | VARCHAR(150) | NN | snapshot |
 | action | VARCHAR(80) | NN | เช่น `account.login`, `ticket.status_change` |
 | entity_type | VARCHAR(50) | | เช่น `ticket`, `user`, `part` |
-| entity_id | VARCHAR(50) | | เช่น `MC-2612-00348` |
+| entity_id | VARCHAR(50) | | เช่น `MT-2612-00001` |
 | detail | JSONB | | รายละเอียดเพิ่มเติม |
 | ip_address | VARCHAR(45) | | |
 | user_agent | TEXT | | |
@@ -980,7 +996,7 @@ CREATE INDEX idx_tickets_open_queue ON tickets (queue_no)
 ## 7. หมายเหตุการออกแบบและความปลอดภัย
 
 1. **Stock ต้องทำใน Transaction:** ทุกครั้งที่รับเข้า/เบิกใช้/จ่ายสาขา/คืน/ปรับยอด ต้องอัปเดต `spare_parts.stock_qty` และ `INSERT stock_movements` ใน transaction เดียวกัน (ใช้ `SELECT ... FOR UPDATE` ล็อกแถว spare_parts)
-2. **Document Number Generation:** `ticket_no` (`MC-YYMM-NNNNN`), `request_no` (`MR-YYMM-NNN`), `doc_no` (`BI-...`) ควรสร้างจาก sequence ต่อเดือน/ปี ภายใน transaction และมี `UNIQUE` constraint กันชนกัน
+2. **Document Number Generation:** `ticket_no` (`MT-YYMM-#####`), `request_no` (`MR-YYMM-NNN`), `doc_no` (`BI-...`) ควรสร้างจาก sequence ต่อเดือน/ปี ภายใน transaction และมี `UNIQUE` constraint กันชนกัน
 3. **Password / Token:** เก็บเฉพาะ hash (`password_hash VARCHAR(255)`, `token_hash VARCHAR(255)`, `session_token_hash VARCHAR(255)`) ห้ามเก็บ plain text; `masked_token VARCHAR(80)` ใช้แสดงผลเท่านั้น
 4. **Audit:** ทุกการแก้ไข/อนุมัติ/ตัดสต๊อก/เปลี่ยนสิทธิ์/ตั้งค่า ต้อง `INSERT audit_logs` (`detail JSONB` เก็บ before/after)
 5. **Soft delete:** แนะนำเพิ่ม `deleted_at TIMESTAMPTZ` สำหรับ `users`, `spare_parts`, `assets` แทนการลบจริง และใช้ `is_active BOOLEAN` กับ master data

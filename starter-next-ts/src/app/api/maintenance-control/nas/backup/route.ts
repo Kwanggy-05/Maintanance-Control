@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import crypto from 'node:crypto';
+import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 
 import { query } from 'src/lib/db';
@@ -59,6 +60,7 @@ export async function GET(request: NextRequest) {
       triggeredBy: null,
       source: 'nas-auto-pull',
     });
+    revalidatePath('/dashboard/maintenance-control/backup');
 
     return new NextResponse(backup.json, {
       status: 200,

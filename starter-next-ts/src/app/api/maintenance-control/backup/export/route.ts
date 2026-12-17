@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 
+import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 
 import { getCurrentUser } from 'src/lib/auth';
@@ -23,6 +24,7 @@ export async function GET(_request: NextRequest) {
       triggeredBy: user.id,
       source: 'manual-download',
     });
+    revalidatePath('/dashboard/maintenance-control/backup');
 
     return new NextResponse(backup.json, {
       status: 200,

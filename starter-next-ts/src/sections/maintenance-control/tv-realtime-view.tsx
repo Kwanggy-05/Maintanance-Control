@@ -1,5 +1,8 @@
 'use client';
 
+import type { RepairTicket } from './mock-data';
+
+import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
@@ -12,7 +15,6 @@ import LinearProgress from '@mui/material/LinearProgress';
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
-import type { RepairTicket } from './mock-data';
 import { McBrandBadge } from './components/mc-shell';
 import { MC_COLORS, TICKET_STATUS_META } from './theme';
 import { McDonutChart, McTvLineChart } from './components/mc-charts';
@@ -42,10 +44,59 @@ function ticketDateKey(value?: string) {
   return Date.UTC(Number(y) - 543, Number(m) - 1, Number(d));
 }
 
+const REFRESH_INTERVAL_MS = 15_000;
+const SLIDE_INTERVAL_MS = 6_000;
+
+function TvTicketRow({
+  item,
+  accentColor,
+  footerPrefix,
+}: {
+  item: RepairTicket;
+  accentColor: string;
+  footerPrefix: string;
+}) {
+  const st = TICKET_STATUS_META[item.status];
+  return (
+    <Box sx={{ py: 1.5 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: 14 }}>{item.id}</Typography>
+        <Box
+          sx={{
+            px: 1.1,
+            py: 0.2,
+            borderRadius: 99,
+            fontSize: 10.5,
+            fontWeight: 700,
+            border: `1px solid ${st.dotColor}`,
+            color: st.dotColor,
+          }}
+        >
+          {st.label}
+        </Box>
+      </Stack>
+      <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,0.85)', mb: 0.75 }}>
+        {item.issue}
+      </Typography>
+      <Stack direction="row" justifyContent="space-between" sx={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
+        <span>{item.location}</span>
+        <span>ช่าง {item.technicianName}</span>
+        <Box component="span" sx={{ color: accentColor, fontWeight: 700 }}>
+          {footerPrefix} {item.durationText}
+        </Box>
+      </Stack>
+    </Box>
+  );
+}
+
 export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicket[] }) {
+  const router = useRouter();
   const tickets = initialTickets;
   const [paused, setPaused] = useState(false);
-  const [clock, setClock] = useState('22:56:48');
+  const [clock, setClock] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [slide, setSlide] = useState(0);
+  const [selectedStatus, setSelectedStatus] = useState<RepairTicket['status'] | null>(null);
 
   useEffect(() => {
     const updateClock = () => {
@@ -57,15 +108,34 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const refresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      router.refresh();
+      setLastUpdated(new Date());
+    };
+    setLastUpdated(new Date());
+    const timer = setInterval(refresh, REFRESH_INTERVAL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [router]);
+
   const overdueList = tickets.filter((t) => t.durationHours > 48 && t.status !== 'closed' && t.status !== 'cancelled');
   const closedList = tickets.filter((t) => t.status === 'closed');
   const waitingList = tickets.filter((t) => t.status === 'waiting' || t.status === 'accepted');
   const openList = tickets.filter((t) => t.status !== 'closed' && t.status !== 'cancelled');
   const cancelledList = tickets.filter((t) => t.status === 'cancelled');
-  const TV_STATUS_PILLS = STATUS_PILL_CONFIG.map((cfg, idx) => ({
+  const TV_STATUS_PILLS = STATUS_PILL_CONFIG.map((cfg) => ({
     label: cfg.label,
+    status: cfg.status,
     count: cfg.status ? tickets.filter((t) => t.status === cfg.status).length : tickets.length,
-    active: idx === 0,
+    active: selectedStatus === (cfg.status ?? null),
     color: cfg.color,
   }));
 
@@ -74,6 +144,17 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
     timeZone: 'Asia/Bangkok',
     day: 'numeric',
     month: 'short',
+  }).format(now);
+  const todayFullDisplay = new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(now);
+  const monthYearDisplay = new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    month: 'long',
+    year: 'numeric',
   }).format(now);
   const todayBE = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Bangkok',
@@ -127,6 +208,33 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
     return { labels, seriesA, seriesB };
   }, [tickets]);
 
+  const wallColumns = [
+    { title: 'งานค้าง', sub: 'งานเปิดที่แจ้งมาเกิน 2 วัน', count: overdueList.length, color: MC_COLORS.tvRed, items: overdueList, footerPrefix: 'ค้าง' },
+    { title: 'ซ่อมแล้ว', sub: 'ซ่อมเสร็จ รอตรวจรับ หรือปิดงาน', count: closedList.length, color: MC_COLORS.tvGreen, items: closedList, footerPrefix: 'ปิดแล้ว' },
+    { title: 'รอซ่อม', sub: 'รอช่างรับ หรือรับงานแล้วรอเริ่ม', count: waitingList.length, color: MC_COLORS.tvYellow, items: waitingList, footerPrefix: 'แจ้ง' },
+  ];
+
+  const selectedConfig = STATUS_PILL_CONFIG.find((cfg) => (cfg.status ?? null) === selectedStatus);
+  const filteredTickets = selectedStatus ? tickets.filter((t) => t.status === selectedStatus) : [];
+  const filteredPageCount = Math.max(1, Math.ceil(filteredTickets.length / 3));
+  const filteredPage = slide % filteredPageCount;
+  const visibleFilteredTickets = filteredTickets.slice(filteredPage * 3, filteredPage * 3 + 3);
+  const selectedFooterPrefix = selectedStatus === 'closed' ? 'ปิดแล้ว' : selectedStatus === 'cancelled' ? 'ยกเลิก' : 'แจ้ง';
+  const hasMorePages = selectedStatus
+    ? filteredPageCount > 1
+    : wallColumns.some((col) => Math.ceil(col.items.length / 3) > 1);
+
+  const handleSelectStatus = (status: RepairTicket['status'] | null) => {
+    setSelectedStatus(status);
+    setSlide(0);
+  };
+
+  useEffect(() => {
+    if (paused || !hasMorePages) return undefined;
+    const timer = setInterval(() => setSlide((s) => s + 1), SLIDE_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [paused, hasMorePages]);
+
   return (
     <Box
       sx={{
@@ -158,7 +266,7 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
               {clock}
             </Typography>
             <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
-              15 ธันวาคม 2569
+              {todayFullDisplay}
             </Typography>
           </Box>
           <Stack direction="row" spacing={1}>
@@ -276,7 +384,7 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Stack direction="row" justifyContent="space-between" sx={{ mb: 1.25 }}>
               <Typography sx={{ fontSize: 11.5, fontWeight: 700 }}>ประสิทธิภาพการปิดงาน</Typography>
-              <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>ธันวาคม 2569</Typography>
+              <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{monthYearDisplay}</Typography>
             </Stack>
             <Stack spacing={1.75}>
               {sectionStats.map((s) => (
@@ -328,15 +436,32 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
         {TV_STATUS_PILLS.map((pill) => (
           <Box
             key={pill.label}
+            component="button"
+            type="button"
+            aria-pressed={pill.active}
+            onClick={() => handleSelectStatus(pill.status ?? null)}
             sx={{
               px: 1.5,
               py: 0.5,
               borderRadius: 99,
               fontSize: 11.5,
               fontWeight: 700,
+              fontFamily: 'inherit',
+              lineHeight: 'inherit',
+              appearance: 'none',
+              cursor: 'pointer',
               bgcolor: pill.active ? MC_COLORS.yellowPrimary : '#16231d',
               color: pill.active ? MC_COLORS.greenDark : '#e2e8f0',
               border: `1px solid ${pill.active ? MC_COLORS.yellowPrimary : MC_COLORS.tvBorder}`,
+              transition: 'background-color 120ms ease, border-color 120ms ease',
+              '&:hover': {
+                bgcolor: pill.active ? MC_COLORS.yellowHover : '#1c2d25',
+                borderColor: pill.active ? MC_COLORS.yellowHover : 'rgba(255,255,255,0.24)',
+              },
+              '&:focus-visible': {
+                outline: `2px solid ${MC_COLORS.tvBlue}`,
+                outlineOffset: 1,
+              },
             }}
           >
             {!pill.active && (
@@ -350,78 +475,110 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
         ))}
       </Stack>
 
-      {/* 3 Bottom Wallboard Columns */}
-      <Grid container spacing={1.75}>
-        {[
-          { title: 'งานค้าง', sub: 'งานเปิดที่แจ้งมาเกิน 2 วัน', count: overdueList.length, color: MC_COLORS.tvRed, items: overdueList, footerPrefix: 'ค้าง' },
-          { title: 'ซ่อมแล้ว', sub: 'ซ่อมเสร็จ รอตรวจรับ หรือปิดงาน', count: closedList.length, color: MC_COLORS.tvGreen, items: closedList, footerPrefix: 'ปิดแล้ว' },
-          { title: 'รอซ่อม', sub: 'รอช่างรับ หรือรับงานแล้วรอเริ่ม', count: waitingList.length, color: MC_COLORS.tvYellow, items: waitingList, footerPrefix: 'แจ้ง' },
-        ].map((col) => (
-          <Grid key={col.title} size={{ xs: 12, lg: 4 }}>
-            <Box
-              sx={{
-                borderRadius: '16px',
-                bgcolor: MC_COLORS.tvCard,
-                border: `1px solid ${MC_COLORS.tvBorder}`,
-                borderTop: `3px solid ${col.color}`,
-                p: 2,
-                height: '100%',
-              }}
-            >
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.5 }}>
-                <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 800, color: col.color }}>{col.title}</Typography>
-                  <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{col.sub}</Typography>
-                </Box>
-                <Typography variant="h4" sx={{ fontWeight: 800, color: col.color }}>{col.count}</Typography>
-              </Stack>
-
-              <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.tvBorder}` }} />}>
-                {col.items.slice(0, 3).map((item) => {
-                  const st = TICKET_STATUS_META[item.status];
-                  return (
-                    <Box key={item.id} sx={{ py: 1.5 }}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
-                        <Typography sx={{ fontWeight: 800, fontSize: 14 }}>{item.id}</Typography>
-                        <Box
-                          sx={{
-                            px: 1.1,
-                            py: 0.2,
-                            borderRadius: 99,
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            border: `1px solid ${st.dotColor}`,
-                            color: st.dotColor,
-                          }}
-                        >
-                          {st.label}
-                        </Box>
-                      </Stack>
-                      <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,0.85)', mb: 0.75 }}>
-                        {item.issue}
-                      </Typography>
-                      <Stack direction="row" justifyContent="space-between" sx={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
-                        <span>{item.location}</span>
-                        <span>ช่าง {item.technicianName}</span>
-                        <Box component="span" sx={{ color: col.color, fontWeight: 700 }}>
-                          {col.footerPrefix} {item.durationText}
-                        </Box>
-                      </Stack>
-                    </Box>
-                  );
-                })}
-              </Stack>
-
-              <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', mt: 1.25 }}>
-                {paused ? 'หยุดเลื่อนชั่วคราว' : 'เลื่อนอัตโนมัติ'} · รายการ 1 จาก {col.count}
+      {/* Bottom Wallboard List (filtered card or 3 columns) */}
+      {selectedStatus ? (
+        <Box
+          sx={{
+            borderRadius: '16px',
+            bgcolor: MC_COLORS.tvCard,
+            border: `1px solid ${MC_COLORS.tvBorder}`,
+            borderTop: `3px solid ${selectedConfig?.color ?? MC_COLORS.tvYellow}`,
+            p: 2,
+          }}
+        >
+          <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.5 }}>
+            <Box>
+              <Typography
+                variant="h6"
+                sx={{ fontWeight: 800, color: selectedConfig?.color ?? MC_COLORS.tvYellow }}
+              >
+                {selectedConfig?.label}
+              </Typography>
+              <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
+                ใบงานสถานะ{selectedConfig?.label}
               </Typography>
             </Box>
-          </Grid>
-        ))}
-      </Grid>
+            <Typography
+              variant="h4"
+              sx={{ fontWeight: 800, color: selectedConfig?.color ?? MC_COLORS.tvYellow }}
+            >
+              {filteredTickets.length}
+            </Typography>
+          </Stack>
+
+          {visibleFilteredTickets.length > 0 ? (
+            <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.tvBorder}` }} />}>
+              {visibleFilteredTickets.map((item) => (
+                <TvTicketRow
+                  key={item.id}
+                  item={item}
+                  accentColor={selectedConfig?.color ?? MC_COLORS.tvYellow}
+                  footerPrefix={selectedFooterPrefix}
+                />
+              ))}
+            </Stack>
+          ) : (
+            <Typography sx={{ py: 4, textAlign: 'center', fontSize: 13, color: 'rgba(255,255,255,0.45)' }}>
+              ไม่มีรายการในสถานะนี้
+            </Typography>
+          )}
+
+          <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', mt: 1.25 }}>
+            {paused ? 'หยุดเลื่อนชั่วคราว' : 'เลื่อนอัตโนมัติ'} · หน้า {filteredPage + 1}/{filteredPageCount} จาก{' '}
+            {filteredTickets.length} รายการ
+          </Typography>
+        </Box>
+      ) : (
+        <Grid container spacing={1.75}>
+          {wallColumns.map((col) => {
+            const pageCount = Math.max(1, Math.ceil(col.items.length / 3));
+            const page = slide % pageCount;
+            const visibleItems = col.items.slice(page * 3, page * 3 + 3);
+            return (
+              <Grid key={col.title} size={{ xs: 12, lg: 4 }}>
+                <Box
+                  sx={{
+                    borderRadius: '16px',
+                    bgcolor: MC_COLORS.tvCard,
+                    border: `1px solid ${MC_COLORS.tvBorder}`,
+                    borderTop: `3px solid ${col.color}`,
+                    p: 2,
+                    height: '100%',
+                  }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.5 }}>
+                    <Box>
+                      <Typography variant="h6" sx={{ fontWeight: 800, color: col.color }}>{col.title}</Typography>
+                      <Typography sx={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{col.sub}</Typography>
+                    </Box>
+                    <Typography variant="h4" sx={{ fontWeight: 800, color: col.color }}>{col.count}</Typography>
+                  </Stack>
+
+                  <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.tvBorder}` }} />}>
+                    {visibleItems.map((item) => (
+                      <TvTicketRow
+                        key={item.id}
+                        item={item}
+                        accentColor={col.color}
+                        footerPrefix={col.footerPrefix}
+                      />
+                    ))}
+                  </Stack>
+
+                  <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.45)', mt: 1.25 }}>
+                    {paused ? 'หยุดเลื่อนชั่วคราว' : 'เลื่อนอัตโนมัติ'} · หน้า {page + 1}/{pageCount} จาก {col.count} รายการ
+                  </Typography>
+                </Box>
+              </Grid>
+            );
+          })}
+        </Grid>
+      )}
 
       <Stack direction="row" justifyContent="space-between" sx={{ mt: 1.5, fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
-        <span>อัปเดตล่าสุด {clock} น.</span>
+        <span>
+          อัปเดตล่าสุด {lastUpdated ? lastUpdated.toLocaleTimeString('th-TH', { hour12: false }) : '--:--:--'} น.
+        </span>
         <span>อัปเดตทุก 15 วินาที</span>
       </Stack>
     </Box>

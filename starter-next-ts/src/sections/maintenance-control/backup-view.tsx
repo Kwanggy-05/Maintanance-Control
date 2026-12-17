@@ -1,8 +1,10 @@
 'use client';
 
 import type { NasTokenItem } from './mock-data';
+import type { BackupSummary } from './server-data';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -32,7 +34,22 @@ const NAS_STEPS = [
   { num: 5, title: 'ทดสอบกู้คืน', desc: 'ตรวจไฟล์ JSON รูปภาพ และ logs/backup.log อย่างน้อยทุก 3 เดือน' },
 ];
 
-export function BackupView({ initialTokens }: { initialTokens: NasTokenItem[] }) {
+function formatBytes(bytes: number) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / 1024 ** index;
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} ${units[index]}`;
+}
+
+export function BackupView({
+  initialTokens,
+  summary,
+}: {
+  initialTokens: NasTokenItem[];
+  summary: BackupSummary;
+}) {
+  const router = useRouter();
   const [tokens, setTokens] = useState<NasTokenItem[]>(initialTokens);
   const [toast, setToast] = useState<string | null>(null);
   const [newToken, setNewToken] = useState<{ name: string; plaintext: string } | null>(null);
@@ -62,6 +79,7 @@ export function BackupView({ initialTokens }: { initialTokens: NasTokenItem[] })
       link.remove();
       URL.revokeObjectURL(url);
       setToast('ดาวน์โหลด Backup JSON เรียบร้อยแล้ว');
+      router.refresh();
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'ดาวน์โหลด Backup ไม่สำเร็จ');
     } finally {
@@ -118,9 +136,27 @@ export function BackupView({ initialTokens }: { initialTokens: NasTokenItem[] })
       {/* 3 Summary Cards matching 26.png */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
-          { label: 'ฐานข้อมูลธุรกิจ', value: 'ครบทุกตาราง', sub: 'จ๊อบ อะไหล่ สต๊อก รายงาน และ Audit' },
-          { label: 'ไฟล์รูปในระบบ', value: '0', sub: '0 B' },
-          { label: 'รอบสำรองแนะนำ', value: 'ทุกวัน 02:00', sub: 'เก็บย้อนหลังอัตโนมัติ 30 วัน' },
+          {
+            label: 'ฐานข้อมูลธุรกิจ',
+            value: `${summary.tableCount} ตาราง`,
+            sub: `รวม ${summary.totalRows.toLocaleString('th-TH')} รายการ · จ๊อบ อะไหล่ สต๊อก รายงาน และ Audit`,
+          },
+          {
+            label: 'ไฟล์รูปในระบบ',
+            value: `${summary.imageCount.toLocaleString('th-TH')} ไฟล์`,
+            sub: formatBytes(summary.imageSizeBytes),
+          },
+          summary.lastBackup
+            ? {
+                label: 'สำรองล่าสุด',
+                value: summary.lastBackup.finishedAt,
+                sub: `${summary.lastBackup.mode === 'auto_pull' ? 'NAS อัตโนมัติ' : 'ดาวน์โหลดด้วยมือ'} · ${formatBytes(summary.lastBackup.sizeBytes)}`,
+              }
+            : {
+                label: 'สำรองล่าสุด',
+                value: 'ยังไม่มีประวัติ',
+                sub: 'ยังไม่เคยสำรองข้อมูลสำเร็จ',
+              },
         ].map((k) => (
           <Grid key={k.label} size={{ xs: 12, md: 4 }}>
             <Box sx={{ ...mcCardSx, p: 2.75 }}>

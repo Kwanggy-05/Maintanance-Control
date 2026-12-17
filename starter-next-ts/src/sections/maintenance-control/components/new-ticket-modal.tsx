@@ -18,6 +18,7 @@ import DialogContent from '@mui/material/DialogContent';
 
 import { Iconify } from 'src/components/iconify';
 
+import { CameraCaptureModal } from './camera-capture-modal';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { MC_COLORS, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
 import { createTicket, getTicketFormOptions, type TicketFormOptions } from '../actions';
@@ -35,6 +36,7 @@ const EMPTY_OPTIONS: TicketFormOptions = {
   zones: [],
   sections: [],
   assets: [],
+  technicians: [],
 };
 
 function StepBadge({ number }: { number: number }) {
@@ -68,7 +70,6 @@ function formatBytes(bytes: number) {
 
 export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps) {
   const user = useMcCurrentUser();
-  const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [options, setOptions] = useState<TicketFormOptions>(EMPTY_OPTIONS);
@@ -79,9 +80,13 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [nowText, setNowText] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setCameraOpen(false);
+      return;
+    }
     setError(null);
     setOptionsLoading(true);
     getTicketFormOptions()
@@ -119,8 +124,12 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
     if (!picked || picked.length === 0) return;
     setError(null);
     setFiles((prev) => [...prev, ...Array.from(picked)]);
-    if (cameraInputRef.current) cameraInputRef.current.value = '';
     if (galleryInputRef.current) galleryInputRef.current.value = '';
+  };
+
+  const handleCameraCapture = (file: File) => {
+    setError(null);
+    setFiles((prev) => [...prev, file]);
   };
 
   const removeFile = (index: number) => {
@@ -166,6 +175,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   };
 
   return (
+    <>
     <Dialog
       open={open}
       onClose={onClose}
@@ -273,14 +283,6 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
             </Box>
 
             <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              style={{ display: 'none' }}
-              onChange={(e) => handleFilesPicked(e.target.files)}
-            />
-            <input
               ref={galleryInputRef}
               type="file"
               accept="image/*"
@@ -295,7 +297,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   fullWidth
                   variant="contained"
                   startIcon={<Iconify icon="solar:camera-add-bold" width={20} />}
-                  onClick={() => cameraInputRef.current?.click()}
+                  onClick={() => setCameraOpen(true)}
                   sx={{
                     ...mcDarkBtnSx,
                     justifyContent: 'flex-start',
@@ -491,5 +493,11 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
         </Stack>
       </DialogContent>
     </Dialog>
+    <CameraCaptureModal
+      open={cameraOpen}
+      onClose={() => setCameraOpen(false)}
+      onCapture={handleCameraCapture}
+    />
+    </>
   );
 }

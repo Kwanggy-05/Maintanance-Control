@@ -11,6 +11,8 @@ import type {
 
 import { query } from 'src/lib/db';
 
+import { BACKUP_TABLES } from './backup-service';
+
 // ----------------------------------------------------------------------
 // Types used by settings page
 // ----------------------------------------------------------------------
@@ -165,9 +167,11 @@ type TicketRow = {
   ticket_no: string;
   queue_no: number | null;
   created_at: Date;
+  reporter_id: number | null;
   reporter_name: string;
   reporter_dept: string | null;
   reporter_phone: string | null;
+  technician_id: number | null;
   technician_name: string | null;
   technician_phone: string | null;
   closer_name: string | null;
@@ -194,16 +198,36 @@ type TicketRow = {
   parts_cost: string | number;
   vat_cost: string | number;
   extra_cost: string | number;
+  labor_cost: string | number;
+  external_service_cost: string | number;
+  travel_cost: string | number;
+  repair_result: string | null;
+  inspection_result: string | null;
+  inspection_note: string | null;
+  reporter_signature_url: string | null;
+  reporter_signature_name: string | null;
+  reporter_signed_at: Date | null;
+  inspected_at: Date | null;
+  vendor_name: string | null;
+  vendor_phone: string | null;
+  vendor_appointment_at: Date | null;
+  vendor_quote_no: string | null;
+  vendor_cost: string | number;
+  vendor_note: string | null;
+  replacement_reason: string | null;
+  replacement_items: string | null;
+  replacement_budget: string | number;
+  replacement_approver: string | null;
   accepted_at: Date | null;
   closed_at: Date | null;
 };
 
 export async function getTickets(): Promise<RepairTicket[]> {
-  const [ticketsRes, logsRes] = await Promise.all([
+  const [ticketsRes, logsRes, attachmentsRes] = await Promise.all([
     query<TicketRow>(
       `SELECT t.id, t.ticket_no, t.queue_no, t.created_at,
-              t.reporter_name, t.reporter_dept, t.reporter_phone,
-              t.technician_name, t.technician_phone, t.closer_name,
+              t.reporter_id, t.reporter_name, t.reporter_dept, t.reporter_phone,
+              t.technician_id, t.technician_name, t.technician_phone, t.closer_name,
               t.working_with, t.service_receiver,
               c.name AS category_name, s.name AS section_name, z.name AS zone_name,
               t.category_id, t.section_id, t.zone_id, t.asset_id,
@@ -211,6 +235,13 @@ export async function getTickets(): Promise<RepairTicket[]> {
               t.asset_code, t.breakdown_group, t.urgency, t.status,
               t.carried_over, t.critical, t.duration_hours,
               t.parts_cost, t.vat_cost, t.extra_cost,
+              t.labor_cost, t.external_service_cost, t.travel_cost,
+              t.repair_result, t.inspection_result, t.inspection_note,
+              t.reporter_signature_url, t.reporter_signature_name, t.reporter_signed_at,
+              t.inspected_at, t.vendor_name, t.vendor_phone, t.vendor_appointment_at,
+              t.vendor_quote_no, t.vendor_cost, t.vendor_note,
+              t.replacement_reason, t.replacement_items, t.replacement_budget,
+              t.replacement_approver,
               t.accepted_at, t.closed_at
        FROM tickets t
        LEFT JOIN master_data c ON c.id = t.category_id
@@ -229,6 +260,17 @@ export async function getTickets(): Promise<RepairTicket[]> {
        FROM ticket_repair_logs
        ORDER BY logged_at ASC`
     ),
+    query<{
+      id: number;
+      ticket_id: number;
+      attachment_type: 'reporter_photo' | 'closing_photo';
+      file_path: string;
+      file_name: string | null;
+    }>(
+      `SELECT id, ticket_id, attachment_type::text AS attachment_type, file_path, file_name
+       FROM ticket_attachments
+       ORDER BY ticket_id, attachment_type, sort_order, id`
+    ),
   ]);
 
   const logsByTicket = new Map<number, RepairTicket['repairLogs']>();
@@ -243,14 +285,28 @@ export async function getTickets(): Promise<RepairTicket[]> {
     logsByTicket.set(log.ticket_id, list);
   }
 
+  const photosByTicket = new Map<number, RepairTicket['photos']>();
+  for (const photo of attachmentsRes.rows) {
+    const list = photosByTicket.get(photo.ticket_id) ?? [];
+    list.push({
+      id: String(photo.id),
+      type: photo.attachment_type,
+      url: photo.file_path,
+      fileName: photo.file_name ?? undefined,
+    });
+    photosByTicket.set(photo.ticket_id, list);
+  }
+
   return ticketsRes.rows.map((row) => ({
     id: row.ticket_no,
     queueNo: row.queue_no,
     createdAt: formatBuddhistFull(row.created_at) ?? '',
     createdShort: formatBuddhistShort(row.created_at) ?? '',
+    reporterId: row.reporter_id !== null ? String(row.reporter_id) : undefined,
     reporterName: row.reporter_name,
     reporterDept: row.reporter_dept ?? '',
     technicianName: row.technician_name ?? '-',
+    technicianId: row.technician_id !== null ? String(row.technician_id) : undefined,
     closerName: row.closer_name ?? undefined,
     reporterPhone: row.reporter_phone ?? undefined,
     technicianPhone: row.technician_phone ?? undefined,
@@ -262,6 +318,7 @@ export async function getTickets(): Promise<RepairTicket[]> {
     workingWith: row.working_with ?? undefined,
     serviceReceiver: row.service_receiver ?? undefined,
     repairLogs: logsByTicket.get(row.id),
+    photos: photosByTicket.get(row.id) ?? [],
     section: (row.section_name ?? '-') as RepairTicket['section'],
     category: (row.category_name ?? '-') as RepairTicket['category'],
     categoryId: row.category_id !== null ? String(row.category_id) : undefined,
@@ -279,9 +336,48 @@ export async function getTickets(): Promise<RepairTicket[]> {
     partsCost: Number(row.parts_cost),
     extraCost: Number(row.extra_cost),
     vatCost: Number(row.vat_cost),
+    laborCost: Number(row.labor_cost),
+    externalServiceCost: Number(row.external_service_cost),
+    travelCost: Number(row.travel_cost),
+    repairResult: row.repair_result ?? undefined,
+    inspectionResult: row.inspection_result ?? undefined,
+    inspectionNote: row.inspection_note ?? undefined,
+    reporterSignatureUrl: row.reporter_signature_url ?? undefined,
+    reporterSignatureName: row.reporter_signature_name ?? undefined,
+    reporterSignedAt: row.reporter_signed_at
+      ? (formatBuddhistFull(row.reporter_signed_at) ?? undefined)
+      : undefined,
+    inspectedAt: row.inspected_at ? (formatBuddhistFull(row.inspected_at) ?? undefined) : undefined,
+    vendorName: row.vendor_name ?? undefined,
+    vendorPhone: row.vendor_phone ?? undefined,
+    vendorAppointmentAt: row.vendor_appointment_at
+      ? (formatBuddhistFull(row.vendor_appointment_at) ?? undefined)
+      : undefined,
+    vendorQuoteNo: row.vendor_quote_no ?? undefined,
+    vendorCost: Number(row.vendor_cost),
+    vendorNote: row.vendor_note ?? undefined,
+    replacementReason: row.replacement_reason ?? undefined,
+    replacementItems: row.replacement_items ?? undefined,
+    replacementBudget: Number(row.replacement_budget),
+    replacementApprover: row.replacement_approver ?? undefined,
     acceptedAt: row.accepted_at ? (formatBuddhistFull(row.accepted_at) ?? undefined) : undefined,
     closedAt: row.closed_at ? (formatBuddhistFull(row.closed_at) ?? undefined) : undefined,
   }));
+}
+
+export type MemberSectionOption = {
+  id: string;
+  code: string;
+  name: string;
+};
+
+export async function getMemberSections(): Promise<MemberSectionOption[]> {
+  const res = await query<{ id: number; code: string; name: string }>(
+    `SELECT id, code, name FROM master_data
+     WHERE group_code = 'section' AND is_active
+     ORDER BY sort_order, code`
+  );
+  return res.rows.map((row) => ({ id: String(row.id), code: row.code, name: row.name }));
 }
 
 export async function getMembers(): Promise<MemberAccount[]> {
@@ -405,12 +501,15 @@ export async function getMaterialRequests(): Promise<MaterialRequestItem[]> {
     erp_doc_no: string | null;
     created_at: Date;
     note: string | null;
+    amount: string | null;
   }>(
     `SELECT mr.request_no, t.ticket_no, mr.part_code, mr.part_name,
             mr.qty, mr.unit, mr.requester_name, mr.status,
-            mr.erp_doc_no, mr.created_at, mr.note
+            mr.erp_doc_no, mr.created_at, mr.note,
+            (mr.qty * COALESCE(sp.cost_per_unit, 0)) AS amount
      FROM material_requests mr
      JOIN tickets t ON t.id = mr.ticket_id
+     LEFT JOIN spare_parts sp ON sp.id = mr.part_id
      ORDER BY mr.created_at ASC`
   );
 
@@ -426,6 +525,7 @@ export async function getMaterialRequests(): Promise<MaterialRequestItem[]> {
     erpDocNo: row.erp_doc_no ?? '-',
     createdAt: formatBuddhistMinutes(row.created_at) ?? '',
     note: row.note ?? '-',
+    amount: Number(row.amount ?? 0),
   }));
 }
 
@@ -572,6 +672,58 @@ export async function getNasTokens(): Promise<NasTokenItem[]> {
     revokedAt: row.revoked_at ? (formatBuddhistFull(row.revoked_at) ?? undefined) : undefined,
     status: row.status === 'active' ? 'ใช้งานอยู่' : 'ยกเลิกแล้ว',
   }));
+}
+
+export type BackupSummary = {
+  tableCount: number;
+  totalRows: number;
+  imageCount: number;
+  imageSizeBytes: number;
+  lastBackup: {
+    finishedAt: string;
+    mode: 'manual' | 'auto_pull';
+    sizeBytes: number;
+  } | null;
+};
+
+export async function getBackupSummary(): Promise<BackupSummary> {
+  const [countResults, imageRes, lastRes] = await Promise.all([
+    Promise.all(
+      BACKUP_TABLES.map((table) => query<{ count: number }>(`SELECT COUNT(*)::int AS count FROM ${table}`))
+    ),
+    query<{ image_count: number; image_size_bytes: string }>(
+      `SELECT
+         ((SELECT COUNT(*) FROM ticket_attachments) +
+          (SELECT COUNT(*) FROM stock_transfer_evidence))::int AS image_count,
+         (COALESCE((SELECT SUM(size_bytes) FROM ticket_attachments), 0) +
+          COALESCE((SELECT SUM(size_bytes) FROM stock_transfer_evidence), 0)) AS image_size_bytes`
+    ),
+    query<{ mode: string; finished_at: Date | null; size_bytes: string | null }>(
+      `SELECT mode::text AS mode, finished_at, size_bytes
+       FROM backup_runs
+       WHERE status = 'success'
+       ORDER BY finished_at DESC NULLS LAST, id DESC
+       LIMIT 1`
+    ),
+  ]);
+
+  const totalRows = countResults.reduce((sum, res) => sum + Number(res.rows[0]?.count ?? 0), 0);
+  const imageRow = imageRes.rows[0];
+  const lastRow = lastRes.rows[0];
+
+  return {
+    tableCount: BACKUP_TABLES.length,
+    totalRows,
+    imageCount: Number(imageRow?.image_count ?? 0),
+    imageSizeBytes: Number(imageRow?.image_size_bytes ?? 0),
+    lastBackup: lastRow
+      ? {
+          finishedAt: formatBuddhistMinutes(lastRow.finished_at) ?? '-',
+          mode: lastRow.mode === 'auto_pull' ? 'auto_pull' : 'manual',
+          sizeBytes: Number(lastRow.size_bytes ?? 0),
+        }
+      : null,
+  };
 }
 
 // ----------------------------------------------------------------------

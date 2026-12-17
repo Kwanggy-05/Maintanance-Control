@@ -598,7 +598,26 @@ export function RealtimeReportView({
         </Stack>
 
         {/* Preview Doc Card matching 12.png */}
-        <Box sx={{ mt: 2.5, p: 2.5, borderRadius: '16px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}` }}>
+        <Box
+          sx={{
+            mt: 2.5,
+            p: 2.5,
+            borderRadius: '16px',
+            bgcolor: '#ffffff',
+            border: `1px solid ${MC_COLORS.cardBorder}`,
+            maxHeight: { xs: 480, md: 640 },
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            scrollbarWidth: 'thin',
+            scrollbarColor: `${MC_COLORS.greenMid} #eef2ee`,
+            '&::-webkit-scrollbar': { width: 8 },
+            '&::-webkit-scrollbar-track': { bgcolor: '#eef2ee', borderRadius: 99 },
+            '&::-webkit-scrollbar-thumb': {
+              bgcolor: MC_COLORS.greenMid,
+              borderRadius: 99,
+            },
+          }}
+        >
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
               <Box
@@ -695,28 +714,63 @@ export function RealtimeReportView({
                     </Grid>
 
                     <Grid container spacing={2}>
-                      {['ไม่มีรูปแจ้งซ่อม', 'ยังไม่มีรูปปิดงาน'].map((placeholder, i) => (
-                        <Grid key={placeholder} size={{ xs: 12, sm: 6 }}>
-                          <Box
-                            sx={{
-                              height: 150,
-                              borderRadius: '12px',
-                              bgcolor: '#eef1ef',
-                              border: `1px solid ${MC_COLORS.cardBorder}`,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: MC_COLORS.textMuted,
-                              fontWeight: 600,
-                            }}
-                          >
-                            {placeholder}
-                          </Box>
-                          <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontWeight: 700 }}>
-                            {i === 0 ? 'รูปแจ้งซ่อม' : 'รูปหลังซ่อม / ปิดงาน'}
-                          </Typography>
-                        </Grid>
-                      ))}
+                      {[
+                        { type: 'reporter_photo' as const, placeholder: 'ไม่มีรูปแจ้งซ่อม', label: 'รูปแจ้งซ่อม' },
+                        { type: 'closing_photo' as const, placeholder: 'ยังไม่มีรูปปิดงาน', label: 'รูปหลังซ่อม / ปิดงาน' },
+                      ].map((slot) => {
+                        const photos = (ticket.photos ?? []).filter((photo) => photo.type === slot.type);
+                        return (
+                          <Grid key={slot.type} size={{ xs: 12, sm: 6 }}>
+                            {photos.length > 0 ? (
+                              <Box
+                                sx={{
+                                  display: 'grid',
+                                  gridTemplateColumns:
+                                    photos.length > 1 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+                                  gap: 1,
+                                }}
+                              >
+                                {photos.map((photo) => (
+                                  <Box
+                                    key={photo.id}
+                                    component="img"
+                                    src={photo.url}
+                                    alt={photo.fileName || slot.label}
+                                    sx={{
+                                      width: '100%',
+                                      height: photos.length > 1 ? 110 : 150,
+                                      objectFit: 'cover',
+                                      borderRadius: '12px',
+                                      border: `1px solid ${MC_COLORS.cardBorder}`,
+                                      bgcolor: '#eef1ef',
+                                      display: 'block',
+                                    }}
+                                  />
+                                ))}
+                              </Box>
+                            ) : (
+                              <Box
+                                sx={{
+                                  height: 150,
+                                  borderRadius: '12px',
+                                  bgcolor: '#eef1ef',
+                                  border: `1px solid ${MC_COLORS.cardBorder}`,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: MC_COLORS.textMuted,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {slot.placeholder}
+                              </Box>
+                            )}
+                            <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontWeight: 700 }}>
+                              {slot.label}
+                            </Typography>
+                          </Grid>
+                        );
+                      })}
                     </Grid>
                   </Box>
                 );

@@ -1,13 +1,16 @@
 import { CONFIG } from 'src/global-config';
 
-import { getMembers } from 'src/sections/maintenance-control/server-data';
 import { MembersView } from 'src/sections/maintenance-control/members-view';
+import {
+  getMembers,
+  getMemberSections,
+} from 'src/sections/maintenance-control/server-data';
 
 // ----------------------------------------------------------------------
 
 export const metadata = { title: `บัญชีสมาชิก | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page() {
-  const members = await getMembers();
-  return <MembersView initialMembers={members} />;
+  const [members, sections] = await Promise.all([getMembers(), getMemberSections()]);
+  return <MembersView initialMembers={members} sections={sections} />;
 }

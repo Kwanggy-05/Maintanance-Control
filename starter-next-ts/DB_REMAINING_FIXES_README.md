@@ -75,7 +75,7 @@ WHERE m.group_code = 'job_category'
 
 ขั้นตอนแก้:
 1. เพิ่ม server action `createTicket`
-2. Generate `ticket_no` รูปแบบ `MC-YYMM-#####` โดยกันชนกัน (sequence หรือ transaction + `MAX`/retry)
+2. Generate `ticket_no` รูปแบบ `MT-YYMM-#####` โดยกันชนกัน (sequence หรือ transaction + `MAX`/retry)
 3. Resolve `category_id`, `section_id`, `reporter_id` จาก master data + current user
 4. Insert `tickets` (`status='waiting'`, `source='user'`, `queue_no` ตามคิวถัดไป)
 5. แนบรูปจริง:

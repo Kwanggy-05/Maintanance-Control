@@ -3,7 +3,9 @@
 import type { PoolClient } from 'pg';
 import type { TicketStatus } from './theme';
 import type {
+  TicketPhoto,
   NasTokenItem,
+  MemberAccount,
   SparePartItem,
   StockMovement,
   MasterDataItem,
@@ -19,6 +21,7 @@ import { query, withTransaction } from 'src/lib/db';
 import { type McRole, type McUser, hashPassword, getCurrentUser, generateTempPassword } from 'src/lib/auth';
 
 import {
+  getMembers,
   getNasTokens,
   formatBuddhistFull,
   type SettingsAsset,
@@ -61,6 +64,20 @@ const STATUS_LABELS: Record<TicketStatus, string> = {
   waiting_inspect: 'รอตรวจรับ',
   closed: 'ปิดงาน',
   cancelled: 'ยกเลิกงาน',
+};
+
+// เส้นทางสถานะตาม Flowchart — การส่งตรวจรับ/ปิดงานมี action เฉพาะแยกต่างหาก
+const ALLOWED_STATUS_TRANSITIONS: Record<TicketStatus, TicketStatus[]> = {
+  waiting: [],
+  accepted: ['repairing'],
+  repairing: ['waiting_parts', 'waiting_vendor', 'done', 'need_replace'],
+  waiting_parts: ['repairing'],
+  waiting_vendor: ['repairing'],
+  done: ['repairing', 'need_replace'],
+  need_replace: ['repairing', 'done'],
+  waiting_inspect: ['repairing'],
+  closed: [],
+  cancelled: [],
 };
 
 const MEMBER_ROLE_COLUMNS = {
@@ -210,7 +227,7 @@ function revalidateSettings() {
 
 async function nextTicketNo(client: PoolClient) {
   const { yyyy, mm } = bangkokDateParts();
-  const prefix = `MC-${yyyy.slice(2)}${mm}-`;
+  const prefix = `MT-${yyyy.slice(2)}${mm}-`;
   await client.query(`SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`, [prefix]);
   const res = await client.query<{ ticket_no: string }>(
     `SELECT ticket_no FROM tickets
@@ -413,13 +430,16 @@ export type TicketFormOptions = {
   zones: { id: string; code: string; name: string }[];
   sections: { id: string; code: string; name: string }[];
   assets: { id: string; code: string; name: string }[];
+  technicians: { id: string; name: string; phone?: string }[];
 };
 
 export async function getTicketFormOptions(): Promise<TicketFormOptions> {
   const actor = await requireActor();
-  if ('error' in actor) return { categories: [], zones: [], sections: [], assets: [] };
+  if ('error' in actor) {
+    return { categories: [], zones: [], sections: [], assets: [], technicians: [] };
+  }
 
-  const [cats, zones, sections, assets] = await Promise.all([
+  const [cats, zones, sections, assets, technicians] = await Promise.all([
     query<{ id: number; code: string; name: string }>(
       `SELECT id, code, name FROM master_data
        WHERE group_code = 'job_category' AND is_active
@@ -440,6 +460,11 @@ export async function getTicketFormOptions(): Promise<TicketFormOptions> {
        WHERE is_active
        ORDER BY asset_code`
     ),
+    query<{ id: number; full_name: string; phone: string | null }>(
+      `SELECT id, full_name, phone FROM users
+       WHERE is_technician AND account_status = 'active'
+       ORDER BY full_name`
+    ),
   ]);
 
   return {
@@ -447,6 +472,11 @@ export async function getTicketFormOptions(): Promise<TicketFormOptions> {
     zones: zones.rows.map((r) => ({ id: String(r.id), code: r.code, name: r.name })),
     sections: sections.rows.map((r) => ({ id: String(r.id), code: r.code, name: r.name })),
     assets: assets.rows.map((r) => ({ id: String(r.id), code: r.code, name: r.name })),
+    technicians: technicians.rows.map((r) => ({
+      id: String(r.id),
+      name: r.full_name,
+      phone: r.phone ?? undefined,
+    })),
   };
 }
 
@@ -644,9 +674,27 @@ export async function updateTicketStatus(ticketNo: string, status: string) {
       const row = ticketRes.rows[0];
 
       if (row.status !== nextStatus) {
+        if (!ALLOWED_STATUS_TRANSITIONS[row.status].includes(nextStatus)) {
+          throw new Error(
+            `ไม่สามารถเปลี่ยนสถานะจาก "${STATUS_LABELS[row.status]}" เป็น "${STATUS_LABELS[nextStatus]}" ได้ตามขั้นตอนงาน`
+          );
+        }
+
+        const repairResult =
+          nextStatus === 'done'
+            ? 'ซ่อมสำเร็จ'
+            : nextStatus === 'need_replace'
+              ? 'ต้องเปลี่ยนใหม่'
+              : null;
+
         await client.query(
           `UPDATE tickets
            SET status = $2::ticket_status,
+               repair_result = CASE
+                 WHEN $2::ticket_status = 'repairing' THEN NULL
+                 WHEN $5::text IS NOT NULL THEN $5::text
+                 ELSE repair_result
+               END,
                updated_at = now(),
                queue_no = CASE WHEN $2::ticket_status IN ('closed', 'cancelled') THEN NULL ELSE queue_no END,
                closed_at = CASE WHEN $2::ticket_status = 'closed' THEN COALESCE(closed_at, now()) ELSE closed_at END,
@@ -654,7 +702,7 @@ export async function updateTicketStatus(ticketNo: string, status: string) {
                closer_name = CASE WHEN $2::ticket_status = 'closed' THEN COALESCE(closer_name, $4) ELSE closer_name END,
                accepted_at = CASE WHEN $2::ticket_status IN ('accepted', 'repairing') THEN COALESCE(accepted_at, now()) ELSE accepted_at END
            WHERE id = $1`,
-          [row.id, nextStatus, user.id, user.fullName]
+          [row.id, nextStatus, user.id, user.fullName, repairResult]
         );
 
         await client.query(
@@ -662,7 +710,14 @@ export async function updateTicketStatus(ticketNo: string, status: string) {
              ticket_id, from_status, to_status, changed_by, changed_by_name, changed_at, note
            )
            VALUES ($1, $2::ticket_status, $3::ticket_status, $4, $5, now(), $6)`,
-          [row.id, row.status, nextStatus, user.id, user.fullName, null]
+          [
+            row.id,
+            row.status,
+            nextStatus,
+            user.id,
+            user.fullName,
+            repairResult ? `บันทึกผลการซ่อม: ${repairResult}` : null,
+          ]
         );
 
         await client.query(
@@ -812,6 +867,784 @@ export async function updateTicketDetails(ticketNo: string, payload: UpdateTicke
   }
 }
 
+const URGENCY_TO_THAI: Record<string, 'ปกติ' | 'เร่งด่วน' | 'วิกฤต'> = {
+  normal: 'ปกติ',
+  urgent: 'เร่งด่วน',
+  critical: 'วิกฤต',
+};
+
+export async function acceptTicket(ticketNo: string) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const result = await withTransaction(async (client) => {
+      const ticketRes = await client.query<{
+        id: number;
+        status: TicketStatus;
+        technician_id: number | null;
+      }>(
+        `SELECT id, status::text AS status, technician_id
+         FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+      if (row.technician_id !== null && row.technician_id !== user.id) {
+        throw new Error('งานนี้มีช่างผู้รับผิดชอบแล้ว');
+      }
+
+      const nextStatus: TicketStatus = row.status === 'waiting' ? 'accepted' : row.status;
+      await client.query(
+        `UPDATE tickets
+         SET technician_id = $2,
+             technician_name = $3,
+             technician_phone = $4,
+             accepted_at = COALESCE(accepted_at, now()),
+             status = $5::ticket_status,
+             updated_at = now()
+         WHERE id = $1`,
+        [row.id, user.id, user.fullName, user.phone, nextStatus]
+      );
+
+      if (row.status !== nextStatus) {
+        await client.query(
+          `INSERT INTO ticket_status_history (
+             ticket_id, from_status, to_status, changed_by, changed_by_name, changed_at, note
+           )
+           VALUES ($1, $2::ticket_status, $3::ticket_status, $4, $5, now(), $6)`,
+          [row.id, row.status, nextStatus, user.id, user.fullName, `รับงานโดย ${user.fullName}`]
+        );
+      }
+
+      await audit(client, user, 'ticket.accept', 'ticket', ticketNo, { status: nextStatus });
+      return { status: nextStatus };
+    });
+
+    revalidateTickets();
+    return {
+      ok: true as const,
+      technicianId: String(user.id),
+      technicianName: user.fullName,
+      technicianPhone: user.phone ?? undefined,
+      status: result.status,
+      acceptedAt: formatBuddhistFull(new Date()) ?? undefined,
+    };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'รับงานไม่สำเร็จ') };
+  }
+}
+
+export async function assignTicket(ticketNo: string, technicianId: string, urgency: string) {
+  try {
+    const actor = await requireActor(['supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const techId = Number(technicianId);
+    if (!technicianId || !Number.isInteger(techId)) {
+      return { ok: false as const, error: 'กรุณาเลือกช่างผู้รับผิดชอบ' };
+    }
+    const urgencyKey = URGENCY_FROM_THAI[(urgency ?? '').trim() || 'normal'];
+    if (!urgencyKey) return { ok: false as const, error: 'ระดับความเร่งด่วนไม่ถูกต้อง' };
+
+    const result = await withTransaction(async (client) => {
+      const ticketRes = await client.query<{ id: number; status: TicketStatus }>(
+        `SELECT id, status::text AS status FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+
+      const techRes = await client.query<{ id: number; full_name: string; phone: string | null }>(
+        `SELECT id, full_name, phone FROM users
+         WHERE id = $1 AND is_technician AND account_status = 'active'
+         LIMIT 1`,
+        [techId]
+      );
+      if (techRes.rowCount === 0) throw new Error('ไม่พบช่างผู้รับผิดชอบ');
+      const tech = techRes.rows[0];
+
+      const nextStatus: TicketStatus = row.status === 'waiting' ? 'accepted' : row.status;
+      await client.query(
+        `UPDATE tickets
+         SET technician_id = $2,
+             technician_name = $3,
+             technician_phone = $4,
+             urgency = $5::urgency_level,
+             status = $6::ticket_status,
+             accepted_at = CASE WHEN $6::ticket_status = 'accepted' THEN COALESCE(accepted_at, now()) ELSE accepted_at END,
+             updated_at = now()
+         WHERE id = $1`,
+        [row.id, tech.id, tech.full_name, tech.phone, urgencyKey, nextStatus]
+      );
+
+      if (row.status !== nextStatus) {
+        await client.query(
+          `INSERT INTO ticket_status_history (
+             ticket_id, from_status, to_status, changed_by, changed_by_name, changed_at, note
+           )
+           VALUES ($1, $2::ticket_status, $3::ticket_status, $4, $5, now(), $6)`,
+          [row.id, row.status, nextStatus, user.id, user.fullName, `มอบหมายงานให้ ${tech.full_name}`]
+        );
+      }
+
+      await audit(client, user, 'ticket.assign', 'ticket', ticketNo, {
+        technicianId: tech.id,
+        urgency: urgencyKey,
+        status: nextStatus,
+      });
+      return {
+        status: nextStatus,
+        technicianId: String(tech.id),
+        technicianName: tech.full_name,
+        technicianPhone: tech.phone ?? undefined,
+      };
+    });
+
+    revalidateTickets();
+    return {
+      ok: true as const,
+      ...result,
+      urgency: URGENCY_TO_THAI[urgencyKey],
+    };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'มอบหมายงานไม่สำเร็จ') };
+  }
+}
+
+export async function cancelTicket(ticketNo: string, reason: string) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const trimmed = (reason ?? '').trim();
+    if (!trimmed) return { ok: false as const, error: 'กรุณาระบุเหตุผลการยกเลิก' };
+
+    await withTransaction(async (client) => {
+      const ticketRes = await client.query<{ id: number; status: TicketStatus }>(
+        `SELECT id, status::text AS status FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+
+      await client.query(
+        `UPDATE tickets
+         SET status = 'cancelled', queue_no = NULL, updated_at = now()
+         WHERE id = $1`,
+        [row.id]
+      );
+      await client.query(
+        `INSERT INTO ticket_status_history (
+           ticket_id, from_status, to_status, changed_by, changed_by_name, changed_at, note
+         )
+         VALUES ($1, $2::ticket_status, 'cancelled', $3, $4, now(), $5)`,
+        [row.id, row.status, user.id, user.fullName, trimmed]
+      );
+      await audit(client, user, 'ticket.cancel', 'ticket', ticketNo, {
+        from: row.status,
+        reason: trimmed,
+      });
+    });
+
+    revalidateTickets();
+    return { ok: true as const, status: 'cancelled' as const };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'ยกเลิกใบงานไม่สำเร็จ') };
+  }
+}
+
+export type TicketExpenseType = 'labor' | 'external' | 'travel' | 'other';
+
+export type TicketExpenseInput = {
+  type: TicketExpenseType;
+  detail?: string;
+  amount: number;
+};
+
+export async function saveTicketExpenses(ticketNo: string, items: TicketExpenseInput[]) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const cleanItems = Array.isArray(items) ? items : [];
+    const totals: Record<TicketExpenseType, number> = { labor: 0, external: 0, travel: 0, other: 0 };
+    for (const item of cleanItems) {
+      const amount = Number(item.amount);
+      if (!Number.isFinite(amount) || amount < 0) {
+        return { ok: false as const, error: 'จำนวนเงินไม่ถูกต้อง' };
+      }
+      if (!(item.type in totals)) {
+        return { ok: false as const, error: 'ประเภทค่าใช้จ่ายไม่ถูกต้อง' };
+      }
+      totals[item.type] += amount;
+    }
+    const total = totals.labor + totals.external + totals.travel + totals.other;
+    let savedExtraCost = total;
+
+    await withTransaction(async (client) => {
+      const ticketRes = await client.query<{
+        id: number;
+        status: TicketStatus;
+        vendor_cost: string | number;
+      }>(
+        `SELECT id, status::text AS status, vendor_cost FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+
+      const vendorCost = Number(row.vendor_cost ?? 0);
+      const totalIncludingVendor = total + vendorCost;
+      savedExtraCost = totalIncludingVendor;
+
+      await client.query(
+        `UPDATE tickets
+         SET labor_cost = $2,
+             external_service_cost = $3,
+             travel_cost = $4,
+             extra_cost = $5,
+             updated_at = now()
+         WHERE id = $1`,
+        [row.id, totals.labor, totals.external, totals.travel, totalIncludingVendor]
+      );
+      await audit(client, user, 'ticket.expenses', 'ticket', ticketNo, {
+        items: cleanItems.map((item) => ({
+          type: item.type,
+          detail: (item.detail ?? '').trim(),
+          amount: Number(item.amount),
+        })),
+        totals,
+        vendorCost,
+        extraCost: totalIncludingVendor,
+      });
+    });
+
+    revalidateTickets();
+    return {
+      ok: true as const,
+      laborCost: totals.labor,
+      externalServiceCost: totals.external,
+      travelCost: totals.travel,
+      extraCost: savedExtraCost,
+    };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'บันทึกค่าใช้จ่ายไม่สำเร็จ') };
+  }
+}
+
+export async function addRepairDetailLog(ticketNo: string, detail: string) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const trimmed = (detail ?? '').trim();
+    if (!trimmed) return { ok: false as const, error: 'กรุณาระบุรายละเอียดการซ่อม' };
+
+    const log = await withTransaction(async (client) => {
+      const ticketRes = await client.query<{ id: number; status: TicketStatus }>(
+        `SELECT id, status::text AS status FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+
+      const inserted = await client.query<{ id: number; logged_at: Date }>(
+        `INSERT INTO ticket_repair_logs (ticket_id, by_user_id, by_name, detail)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, logged_at`,
+        [row.id, user.id, user.fullName, trimmed]
+      );
+      await client.query(`UPDATE tickets SET updated_at = now() WHERE id = $1`, [row.id]);
+      await audit(client, user, 'ticket.repair_log', 'ticket', ticketNo, { detail: trimmed });
+      return {
+        id: String(inserted.rows[0].id),
+        by: user.fullName,
+        at: formatBuddhistFull(inserted.rows[0].logged_at) ?? '',
+        detail: trimmed,
+      };
+    });
+
+    revalidateTickets();
+    return { ok: true as const, log };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'บันทึกรายละเอียดการซ่อมไม่สำเร็จ') };
+  }
+}
+
+export async function saveRepairTeam(ticketNo: string, workingWith: string, serviceReceiver: string) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const working = (workingWith ?? '').trim();
+    const receiver = (serviceReceiver ?? '').trim();
+
+    await withTransaction(async (client) => {
+      const ticketRes = await client.query<{ id: number; status: TicketStatus }>(
+        `SELECT id, status::text AS status FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+
+      await client.query(
+        `UPDATE tickets
+         SET working_with = $2, service_receiver = $3, updated_at = now()
+         WHERE id = $1`,
+        [row.id, working || null, receiver || null]
+      );
+      await audit(client, user, 'ticket.repair_team', 'ticket', ticketNo, {
+        workingWith: working || null,
+        serviceReceiver: receiver || null,
+      });
+    });
+
+    revalidateTickets();
+    return {
+      ok: true as const,
+      workingWith: working || undefined,
+      serviceReceiver: receiver || undefined,
+    };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'บันทึกผู้ร่วมงานไม่สำเร็จ') };
+  }
+}
+
+export type VendorDetailsPayload = {
+  vendorName: string;
+  vendorPhone?: string;
+  appointmentAt?: string;
+  quoteNo?: string;
+  cost?: number | string;
+  note?: string;
+};
+
+export async function saveVendorDetails(ticketNo: string, payload: VendorDetailsPayload) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const vendorName = (payload.vendorName ?? '').trim();
+    if (!vendorName) return { ok: false as const, error: 'กรุณาระบุชื่อผู้รับเหมา' };
+
+    const cost = Number(payload.cost ?? 0);
+    if (!Number.isFinite(cost) || cost < 0) {
+      return { ok: false as const, error: 'ค่าบริการผู้รับเหมาไม่ถูกต้อง' };
+    }
+
+    const appointmentRaw = (payload.appointmentAt ?? '').trim();
+    const appointmentAt = appointmentRaw ? parseLocalDateTime(appointmentRaw) : null;
+    const vendorPhone = (payload.vendorPhone ?? '').trim();
+    const quoteNo = (payload.quoteNo ?? '').trim();
+    const note = (payload.note ?? '').trim();
+
+    const result = await withTransaction(async (client) => {
+      const ticketRes = await client.query<{ id: number; status: TicketStatus }>(
+        `SELECT id, status::text AS status FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+
+      await client.query(
+        `UPDATE tickets
+         SET vendor_name = $2,
+             vendor_phone = NULLIF($3, ''),
+             vendor_appointment_at = $4,
+             vendor_quote_no = NULLIF($5, ''),
+             vendor_cost = $6,
+             vendor_note = NULLIF($7, ''),
+             extra_cost = labor_cost + external_service_cost + travel_cost + $6
+               + GREATEST(extra_cost - labor_cost - external_service_cost - travel_cost - vendor_cost, 0),
+             updated_at = now()
+         WHERE id = $1`,
+        [row.id, vendorName, vendorPhone, appointmentAt, quoteNo, cost, note]
+      );
+
+      await audit(client, user, 'ticket.vendor_details', 'ticket', ticketNo, {
+        vendorName,
+        vendorPhone: vendorPhone || null,
+        appointmentAt: appointmentAt ? appointmentAt.toISOString() : null,
+        quoteNo: quoteNo || null,
+        cost,
+        note: note || null,
+      });
+    });
+
+    void result;
+    revalidateTickets();
+    return {
+      ok: true as const,
+      vendorName,
+      vendorPhone: vendorPhone || undefined,
+      vendorAppointmentAt: appointmentAt ? (formatBuddhistFull(appointmentAt) ?? undefined) : undefined,
+      vendorQuoteNo: quoteNo || undefined,
+      vendorCost: cost,
+      vendorNote: note || undefined,
+    };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'บันทึกข้อมูลผู้รับเหมาไม่สำเร็จ') };
+  }
+}
+
+export type ReplacementDetailsPayload = {
+  reason: string;
+  items?: string;
+  budget?: number | string;
+  approver?: string;
+};
+
+export async function saveReplacementDetails(ticketNo: string, payload: ReplacementDetailsPayload) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const reason = (payload.reason ?? '').trim();
+    if (!reason) return { ok: false as const, error: 'กรุณาระบุสาเหตุที่ซ่อมไม่ได้' };
+
+    const budget = Number(payload.budget ?? 0);
+    if (!Number.isFinite(budget) || budget < 0) {
+      return { ok: false as const, error: 'งบประมาณไม่ถูกต้อง' };
+    }
+
+    const items = (payload.items ?? '').trim();
+    const approver = (payload.approver ?? '').trim();
+
+    await withTransaction(async (client) => {
+      const ticketRes = await client.query<{ id: number; status: TicketStatus }>(
+        `SELECT id, status::text AS status FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status !== 'need_replace') {
+        throw new Error('บันทึกรายละเอียดต้องเปลี่ยนใหม่ได้เฉพาะสถานะ "ต้องเปลี่ยนใหม่" เท่านั้น');
+      }
+
+      await client.query(
+        `UPDATE tickets
+         SET replacement_reason = $2,
+             replacement_items = NULLIF($3, ''),
+             replacement_budget = $4,
+             replacement_approver = NULLIF($5, ''),
+             repair_result = 'ต้องเปลี่ยนใหม่',
+             updated_at = now()
+         WHERE id = $1`,
+        [row.id, reason, items, budget, approver]
+      );
+
+      await audit(client, user, 'ticket.replacement_details', 'ticket', ticketNo, {
+        reason,
+        items: items || null,
+        budget,
+        approver: approver || null,
+      });
+    });
+
+    revalidateTickets();
+    return {
+      ok: true as const,
+      replacementReason: reason,
+      replacementItems: items || undefined,
+      replacementBudget: budget,
+      replacementApprover: approver || undefined,
+    };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'บันทึกรายละเอียดต้องเปลี่ยนใหม่ไม่สำเร็จ') };
+  }
+}
+
+export async function submitRepairToReporter(ticketNo: string, formData?: FormData) {
+  try {
+    const actor = await requireActor(['technician', 'supervisor', 'admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const photoFiles = formData ? formFiles(formData, 'photos') : [];
+    for (const file of photoFiles) validateImageFile(file);
+
+    const addedPhotos: TicketPhoto[] = [];
+
+    await withTransaction(async (client) => {
+      const ticketRes = await client.query<{
+        id: number;
+        status: TicketStatus;
+        reporter_id: number | null;
+        repair_result: string | null;
+      }>(
+        `SELECT id, status::text AS status, reporter_id, repair_result
+         FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status === 'closed' || row.status === 'cancelled') {
+        throw new Error('ใบงานนี้ปิดหรือยกเลิกแล้ว');
+      }
+      if (row.status !== 'done' && row.status !== 'need_replace') {
+        throw new Error('กรุณาบันทึกผลการซ่อมเป็น "ซ่อมเสร็จ" หรือ "ต้องเปลี่ยนใหม่" ก่อนส่งตรวจรับ');
+      }
+
+      const existingPhotoRes = await client.query<{ count: number }>(
+        `SELECT COUNT(*)::int AS count
+         FROM ticket_attachments
+         WHERE ticket_id = $1 AND attachment_type = 'closing_photo'`,
+        [row.id]
+      );
+      const existingClosingCount = Number(existingPhotoRes.rows[0]?.count ?? 0);
+      if (existingClosingCount + photoFiles.length === 0) {
+        throw new Error('กรุณาแนบรูปหลังซ่อมอย่างน้อย 1 รูปก่อนส่งตรวจรับ');
+      }
+
+      const repairResult =
+        row.repair_result ?? (row.status === 'need_replace' ? 'ต้องเปลี่ยนใหม่' : 'ซ่อมสำเร็จ');
+
+      await client.query(
+        `UPDATE tickets
+         SET status = 'waiting_inspect',
+             repair_result = $2,
+             inspection_result = NULL,
+             inspection_note = NULL,
+             reporter_signature_url = NULL,
+             reporter_signature_name = NULL,
+             reporter_signed_at = NULL,
+             inspected_by = NULL,
+             inspected_at = NULL,
+             updated_at = now()
+         WHERE id = $1`,
+        [row.id, repairResult]
+      );
+      await client.query(
+        `INSERT INTO ticket_status_history (
+           ticket_id, from_status, to_status, changed_by, changed_by_name, changed_at, note
+         )
+         VALUES ($1, $2::ticket_status, 'waiting_inspect', $3, $4, now(), $5)`,
+        [row.id, row.status, user.id, user.fullName, 'ส่งงานให้ผู้แจ้งตรวจรับ']
+      );
+      await client.query(
+        `INSERT INTO notifications (user_id, title, message, type, ref_type, ref_id)
+         VALUES ($1, 'งานซ่อมพร้อมตรวจรับ', $2, 'ticket_status', 'ticket', $3)`,
+        [row.reporter_id, `${ticketNo} · รอตรวจรับ`, row.id]
+      );
+
+      if (photoFiles.length > 0) {
+        const orderRes = await client.query<{ next_order: number }>(
+          `SELECT COALESCE(MAX(sort_order) + 1, 0)::int AS next_order
+           FROM ticket_attachments
+           WHERE ticket_id = $1 AND attachment_type = 'closing_photo'`,
+          [row.id]
+        );
+        const startOrder = Number(orderRes.rows[0]?.next_order ?? 0);
+        for (let i = 0; i < photoFiles.length; i += 1) {
+          const saved = await saveImageFile(photoFiles[i], `tickets/${ticketNo}`);
+          const insertedPhoto = await client.query<{ id: number }>(
+            `INSERT INTO ticket_attachments (
+               ticket_id, attachment_type, file_path, file_name, mime_type, size_bytes,
+               captured_at, uploaded_by, sort_order
+             )
+             VALUES ($1, 'closing_photo', $2, $3, $4, $5, $6, $7, $8)
+             RETURNING id`,
+            [
+              row.id,
+              saved.filePath,
+              saved.fileName,
+              saved.mimeType,
+              saved.sizeBytes,
+              saved.capturedAt,
+              user.id,
+              startOrder + i,
+            ]
+          );
+          addedPhotos.push({
+            id: String(insertedPhoto.rows[0].id),
+            type: 'closing_photo',
+            url: saved.filePath,
+            fileName: saved.fileName,
+          });
+        }
+      }
+
+      await audit(client, user, 'ticket.submit_to_reporter', 'ticket', ticketNo, {
+        from: row.status,
+        to: 'waiting_inspect',
+        attachmentCount: photoFiles.length,
+        totalClosingPhotos: existingClosingCount + photoFiles.length,
+      });
+    });
+
+    revalidateTickets();
+    return { ok: true as const, status: 'waiting_inspect' as const, photos: addedPhotos };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'ส่งงานให้ผู้แจ้งไม่สำเร็จ') };
+  }
+}
+
+export async function submitReporterInspection(ticketNo: string, formData: FormData) {
+  try {
+    const actor = await requireActor();
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const resultRaw = formString(formData, 'result');
+    if (resultRaw !== 'accepted' && resultRaw !== 'rejected') {
+      return { ok: false as const, error: 'กรุณาเลือกผลการตรวจรับ' };
+    }
+    const inspectionResult = resultRaw;
+    const note = formString(formData, 'note');
+    if (inspectionResult === 'rejected' && !note) {
+      return { ok: false as const, error: 'กรุณาระบุเหตุผลที่ตรวจรับไม่ผ่าน' };
+    }
+
+    const signatureFile = formFile(formData, 'signature');
+    if (!signatureFile) {
+      return { ok: false as const, error: 'กรุณาลงลายเซ็นผู้แจ้งก่อนยืนยันผลตรวจรับ' };
+    }
+    validateImageFile(signatureFile);
+
+    const signerNameInput = formString(formData, 'signerName');
+    const signerName = signerNameInput || user.fullName;
+
+    const inspection = await withTransaction(async (client) => {
+      const ticketRes = await client.query<{
+        id: number;
+        ticket_no: string;
+        status: TicketStatus;
+        reporter_id: number | null;
+        technician_id: number | null;
+        reporter_name: string;
+      }>(
+        `SELECT id, ticket_no, status::text AS status, reporter_id, technician_id, reporter_name
+         FROM tickets WHERE ticket_no = $1 FOR UPDATE`,
+        [ticketNo]
+      );
+      if (ticketRes.rowCount === 0) throw new Error('ไม่พบใบแจ้งซ่อม');
+      const row = ticketRes.rows[0];
+      if (row.status !== 'waiting_inspect') {
+        throw new Error('ตรวจรับได้เฉพาะใบงานสถานะ "รอตรวจรับ" เท่านั้น');
+      }
+
+      const isReporter = row.reporter_id !== null && row.reporter_id === user.id;
+      const isStaff = user.roles.technician || user.roles.supervisor || user.roles.admin;
+      if (!isReporter && !isStaff) {
+        throw new Error('เฉพาะผู้แจ้งหรือช่าง/ผู้ดูแลระบบเท่านั้นที่ลงนามตรวจรับได้');
+      }
+
+      const savedSignature = await saveImageFile(signatureFile, `tickets/${ticketNo}/inspection`);
+      const nextStatus: TicketStatus = inspectionResult === 'accepted' ? 'closed' : 'repairing';
+      const historyNote =
+        inspectionResult === 'accepted'
+          ? `ผู้แจ้งตรวจรับและลงลายเซ็น: ${signerName}`
+          : `ตรวจรับไม่ผ่าน: ${note}`;
+
+      if (nextStatus === 'closed') {
+        await client.query(
+          `UPDATE tickets
+           SET status = 'closed',
+               inspection_result = 'accepted',
+               inspection_note = NULLIF($2, ''),
+               reporter_signature_url = $3,
+               reporter_signature_name = $4,
+               reporter_signed_at = now(),
+               inspected_by = $5,
+               inspected_at = now(),
+               closed_at = now(),
+               closer_id = COALESCE(closer_id, $5),
+               closer_name = COALESCE(closer_name, $6),
+               queue_no = NULL,
+               updated_at = now()
+           WHERE id = $1`,
+          [row.id, note, savedSignature.filePath, signerName, user.id, user.fullName]
+        );
+      } else {
+        await client.query(
+          `UPDATE tickets
+           SET status = 'repairing',
+               inspection_result = 'rejected',
+               inspection_note = NULLIF($2, ''),
+               reporter_signature_url = $3,
+               reporter_signature_name = $4,
+               reporter_signed_at = now(),
+               inspected_by = $5,
+               inspected_at = now(),
+               updated_at = now()
+           WHERE id = $1`,
+          [row.id, note, savedSignature.filePath, signerName, user.id]
+        );
+      }
+
+      await client.query(
+        `INSERT INTO ticket_status_history (
+           ticket_id, from_status, to_status, changed_by, changed_by_name, changed_at, note
+         )
+         VALUES ($1, 'waiting_inspect', $2::ticket_status, $3, $4, now(), $5)`,
+        [row.id, nextStatus, user.id, user.fullName, historyNote]
+      );
+
+      await client.query(
+        `INSERT INTO notifications (user_id, title, message, type, ref_type, ref_id)
+         VALUES ($1, $2, $3, 'ticket_inspection', 'ticket', $4)`,
+        [
+          row.technician_id,
+          inspectionResult === 'accepted' ? 'ผู้แจ้งตรวจรับงานแล้ว' : 'ผู้แจ้งไม่ผ่านการตรวจรับ',
+          `${row.ticket_no} · ${inspectionResult === 'accepted' ? 'ปิดงานเรียบร้อย' : note}`,
+          row.id,
+        ]
+      );
+
+      await audit(client, user, 'ticket.reporter_inspection', 'ticket', ticketNo, {
+        result: inspectionResult,
+        signerName,
+        note: note || null,
+        signaturePath: savedSignature.filePath,
+      });
+
+      return {
+        status: nextStatus,
+        signatureUrl: savedSignature.filePath,
+        signerName,
+        signedAt: formatBuddhistFull(new Date()) ?? undefined,
+        inspectionResult,
+        inspectionNote: note || undefined,
+      };
+    });
+
+    revalidateTickets();
+    return { ok: true as const, ...inspection };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'บันทึกผลตรวจรับไม่สำเร็จ') };
+  }
+}
+
 // ----------------------------------------------------------------------
 // Members / password reset
 // ----------------------------------------------------------------------
@@ -903,6 +1736,234 @@ export async function resetMemberPassword(userId: string, newPassword?: string) 
   }
 }
 
+export type MemberFormInput = {
+  employeeCode: string;
+  fullName: string;
+  nickname?: string;
+  department?: string;
+  position?: string;
+  sectionId?: string;
+  phone?: string;
+  roles?: Partial<MemberAccount['roles']>;
+  password?: string;
+};
+
+function parseMemberInput(payload: MemberFormInput) {
+  const employeeCode = (payload.employeeCode ?? '').trim();
+  const fullName = (payload.fullName ?? '').trim();
+  const nickname = (payload.nickname ?? '').trim();
+  const department = (payload.department ?? '').trim();
+  const position = (payload.position ?? '').trim();
+  const phone = (payload.phone ?? '').trim();
+  const sectionIdRaw = (payload.sectionId ?? '').trim();
+
+  if (!employeeCode) throw new Error('กรุณากรอกรหัสพนักงาน');
+  if (employeeCode.length > 20) throw new Error('รหัสพนักงานต้องไม่เกิน 20 ตัวอักษร');
+  if (!fullName) throw new Error('กรุณากรอกชื่อ-นามสกุล');
+  if (phone) {
+    const digits = phone.replace(/[^0-9]/g, '');
+    if (!(digits.length === 10 || (digits.length >= 3 && digits.length <= 6))) {
+      throw new Error('เบอร์โทรต้องเป็นเบอร์มือถือ 10 หลัก หรือเบอร์ภายใน 3-6 หลัก');
+    }
+  }
+
+  let sectionId: number | null = null;
+  if (sectionIdRaw) {
+    sectionId = Number(sectionIdRaw);
+    if (!Number.isInteger(sectionId)) throw new Error('ส่วนงานไม่ถูกต้อง');
+  }
+
+  return {
+    employeeCode,
+    fullName,
+    nickname: nickname || null,
+    department: department || null,
+    position: position || null,
+    phone: phone || null,
+    sectionId,
+  };
+}
+
+async function assertSectionExists(client: PoolClient, sectionId: number | null) {
+  if (sectionId === null) return null;
+  const res = await client.query<{ name: string }>(
+    `SELECT name FROM master_data WHERE id = $1 AND group_code = 'section' AND is_active LIMIT 1`,
+    [sectionId]
+  );
+  if (res.rowCount === 0) throw new Error('ไม่พบส่วนงานที่เลือก');
+  return res.rows[0].name;
+}
+
+export async function createMember(payload: MemberFormInput) {
+  try {
+    const actor = await requireActor(['admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const input = parseMemberInput(payload);
+    const roles = payload.roles ?? {};
+    const password = (payload.password ?? '').trim();
+    if (password.length < 8) {
+      return { ok: false as const, error: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' };
+    }
+    if (
+      !/[A-Z]/.test(password) ||
+      !/[a-z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    ) {
+      return {
+        ok: false as const,
+        error: 'รหัสผ่านต้องประกอบด้วย A-Z, a-z, ตัวเลข และอักขระพิเศษ',
+      };
+    }
+    const passwordHash = hashPassword(password);
+
+    const member = await withTransaction(async (client): Promise<MemberAccount> => {
+      const sectionName = await assertSectionExists(client, input.sectionId);
+      const inserted = await client.query<{ id: number }>(
+        `INSERT INTO users (
+           employee_code, full_name, nickname, department, position, section_id, phone,
+           password_hash, account_status, is_reporter, is_technician, is_supervisor, is_admin,
+           must_change_password
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', $9, $10, $11, $12, TRUE)
+         RETURNING id`,
+        [
+          input.employeeCode,
+          input.fullName,
+          input.nickname,
+          input.department,
+          input.position,
+          input.sectionId,
+          input.phone,
+          passwordHash,
+          Boolean(roles.reporter),
+          Boolean(roles.technician),
+          Boolean(roles.supervisor),
+          Boolean(roles.admin),
+        ]
+      );
+      const id = inserted.rows[0].id;
+      await audit(client, user, 'user.create', 'user', id, {
+        employeeCode: input.employeeCode,
+        roles,
+      });
+      return {
+        id: String(id),
+        employeeCode: input.employeeCode,
+        fullName: input.fullName,
+        nickname: input.nickname ?? '',
+        department: input.department ?? '',
+        position: input.position ?? '',
+        section: sectionName ?? '',
+        phone: input.phone ?? '',
+        online: false,
+        lastSeen: '-',
+        accountStatus: 'ใช้งาน',
+        roles: {
+          reporter: Boolean(roles.reporter),
+          technician: Boolean(roles.technician),
+          supervisor: Boolean(roles.supervisor),
+          admin: Boolean(roles.admin),
+        },
+      };
+    });
+
+    revalidatePath('/dashboard/maintenance-control/members');
+    return { ok: true as const, member };
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') {
+      return { ok: false as const, error: 'รหัสพนักงานนี้มีอยู่ในระบบแล้ว' };
+    }
+    return { ok: false as const, error: errText(err, 'เพิ่มบัญชีไม่สำเร็จ') };
+  }
+}
+
+export async function updateMember(userId: string, payload: MemberFormInput) {
+  try {
+    const actor = await requireActor(['admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const user = actor.user;
+
+    const id = Number(userId);
+    if (!Number.isInteger(id)) return { ok: false as const, error: 'ผู้ใช้งานไม่ถูกต้อง' };
+    const input = parseMemberInput(payload);
+
+    const member = await withTransaction(async (client) => {
+      const sectionName = await assertSectionExists(client, input.sectionId);
+      const res = await client.query(
+        `UPDATE users
+         SET employee_code = $2,
+             full_name = $3,
+             nickname = $4,
+             department = $5,
+             position = $6,
+             section_id = $7,
+             phone = $8,
+             updated_at = now()
+         WHERE id = $1`,
+        [
+          id,
+          input.employeeCode,
+          input.fullName,
+          input.nickname,
+          input.department,
+          input.position,
+          input.sectionId,
+          input.phone,
+        ]
+      );
+      if (res.rowCount === 0) throw new Error('ไม่พบผู้ใช้งาน');
+      await audit(client, user, 'user.update', 'user', id, {
+        employeeCode: input.employeeCode,
+        fullName: input.fullName,
+      });
+      return {
+        employeeCode: input.employeeCode,
+        fullName: input.fullName,
+        nickname: input.nickname ?? '',
+        department: input.department ?? '',
+        position: input.position ?? '',
+        section: sectionName ?? '',
+        phone: input.phone ?? '',
+      };
+    });
+
+    revalidatePath('/dashboard/maintenance-control/members');
+    return { ok: true as const, member };
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') {
+      return { ok: false as const, error: 'รหัสพนักงานนี้มีอยู่ในระบบแล้ว' };
+    }
+    return { ok: false as const, error: errText(err, 'แก้ไขข้อมูลไม่สำเร็จ') };
+  }
+}
+
+export async function refreshOnlineStatuses() {
+  try {
+    const actor = await requireActor(['admin']);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    await query(
+      `UPDATE users u
+       SET online = EXISTS (
+             SELECT 1 FROM user_sessions s
+             WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > now()
+           ),
+           last_seen_at = GREATEST(
+             u.last_seen_at,
+             (SELECT MAX(s.last_active_at) FROM user_sessions s WHERE s.user_id = u.id)
+           ),
+           updated_at = now()`
+    );
+    const members = await getMembers();
+    revalidatePath('/dashboard/maintenance-control/members');
+    return { ok: true as const, members };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'อัปเดตสถานะไม่สำเร็จ') };
+  }
+}
+
 // ----------------------------------------------------------------------
 // Material requests
 // ----------------------------------------------------------------------
@@ -925,18 +1986,22 @@ export async function createMaterialRequest(payload: {
     if (!Number.isFinite(qty) || qty <= 0) return { ok: false as const, error: 'จำนวนต้องมากกว่า 0' };
 
     const item = await withTransaction(async (client) => {
-      const ticketRes = await client.query<{ id: number; ticket_no: string }>(
-        `SELECT id, ticket_no FROM tickets WHERE ticket_no = $1 LIMIT 1`,
+      const ticketRes = await client.query<{ id: number; ticket_no: string; status: TicketStatus }>(
+        `SELECT id, ticket_no, status::text AS status FROM tickets WHERE ticket_no = $1 LIMIT 1`,
         [payload.ticketNo]
       );
       if (ticketRes.rowCount === 0) throw new Error('ไม่พบ Job ที่เลือก');
+      if (ticketRes.rows[0].status === 'closed' || ticketRes.rows[0].status === 'cancelled') {
+        throw new Error('ไม่สามารถขอเบิกอะไหล่ให้ใบงานที่ปิดหรือยกเลิกแล้วได้');
+      }
 
       const partRes = await client.query<{
         id: number;
         code: string;
         name: string;
         unit: string;
-      }>(`SELECT id, code, name, unit FROM spare_parts WHERE id = $1 LIMIT 1`, [
+        cost_per_unit: string | number;
+      }>(`SELECT id, code, name, unit, cost_per_unit FROM spare_parts WHERE id = $1 LIMIT 1`, [
         Number(payload.partId),
       ]);
       if (partRes.rowCount === 0) throw new Error('ไม่พบอะไหล่ที่เลือก');
@@ -983,6 +2048,7 @@ export async function createMaterialRequest(payload: {
         erpDocNo: '-',
         createdAt: formatBuddhistMinutes(inserted.rows[0].created_at) ?? '',
         note: note || '-',
+        amount: qty * Number(part.cost_per_unit),
       };
       return mapped;
     });
@@ -1014,13 +2080,19 @@ async function issueMaterialRequestInternal(
       part_name: string;
       erp_doc_no: string | null;
       stock_qty: number;
+      cost_per_unit: string | number;
+      ticket_id: number;
+      ticket_no: string;
+      ticket_status: TicketStatus;
     }>(
       `SELECT mr.id, mr.request_no, mr.status::text AS status, mr.qty, mr.part_id,
-              mr.part_name, mr.erp_doc_no, sp.stock_qty
+              mr.part_name, mr.erp_doc_no, sp.stock_qty, sp.cost_per_unit,
+              t.id AS ticket_id, t.ticket_no, t.status::text AS ticket_status
        FROM material_requests mr
        JOIN spare_parts sp ON sp.id = mr.part_id
+       JOIN tickets t ON t.id = mr.ticket_id
        WHERE mr.request_no = $1
-       FOR UPDATE OF mr, sp`,
+       FOR UPDATE OF mr, sp, t`,
       [requestNo]
     );
     if (res.rowCount === 0) throw new Error('ไม่พบรายการขอเบิก');
@@ -1037,6 +2109,7 @@ async function issueMaterialRequestInternal(
 
     const erpDocNo = row.erp_doc_no || `ERP-IS-${88250 + Number(row.id)}`;
     const newQty = row.stock_qty - row.qty;
+    const partsCostAdded = row.qty * Number(row.cost_per_unit);
 
     await client.query(
       `UPDATE spare_parts SET stock_qty = $2, updated_at = now() WHERE id = $1`,
@@ -1069,17 +2142,48 @@ async function issueMaterialRequestInternal(
        WHERE id = $1`,
       [row.id, erpDocNo, user.id]
     );
+
+    const resumeRepair = row.ticket_status === 'waiting_parts';
+    await client.query(
+      `UPDATE tickets
+       SET parts_cost = parts_cost + $2,
+           status = CASE WHEN $3 THEN 'repairing'::ticket_status ELSE status END,
+           updated_at = now()
+       WHERE id = $1`,
+      [row.ticket_id, partsCostAdded, resumeRepair]
+    );
+    if (resumeRepair) {
+      await client.query(
+        `INSERT INTO ticket_status_history (
+           ticket_id, from_status, to_status, changed_by, changed_by_name, changed_at, note
+         )
+         VALUES ($1, 'waiting_parts', 'repairing', $2, $3, now(), $4)`,
+        [row.ticket_id, user.id, user.fullName, `เบิกอะไหล่ ${requestNo} แล้ว กลับเข้าสู่การซ่อม`]
+      );
+    }
+
     await audit(client, user, actionName, 'material_request', requestNo, {
       status: 'erp_issued',
       erpDocNo,
       qty: row.qty,
       stockAfter: newQty,
+      ticketNo: row.ticket_no,
+      ticketPartsCostAdded: partsCostAdded,
+      ticketStatus: resumeRepair ? 'repairing' : row.ticket_status,
     });
 
-    return { requestNo, erpDocNo, status: 'เบิก ERP แล้ว' as const };
+    return {
+      requestNo,
+      erpDocNo,
+      status: 'เบิก ERP แล้ว' as const,
+      ticketNo: row.ticket_no,
+      ticketStatus: resumeRepair ? ('repairing' as TicketStatus) : row.ticket_status,
+      partsCostAdded,
+    };
   });
 
   revalidateStock();
+  revalidateTickets();
   return { ok: true as const, ...result };
 }
 
