@@ -1,5 +1,7 @@
 'use client';
 
+import type { RepairTicket } from './mock-data';
+
 import { useMemo, useState } from 'react';
 
 import Box from '@mui/material/Box';
@@ -11,38 +13,63 @@ import Typography from '@mui/material/Typography';
 
 import { Iconify } from 'src/components/iconify';
 
-import { INITIAL_TICKETS, type RepairTicket } from './mock-data';
-import { MC_COLORS, TICKET_STATUS_META, mcCardSx, type TicketStatus } from './theme';
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
 import { McTicketTable } from './components/ticket-table';
 import { TicketDetailModal } from './components/ticket-detail-modal';
+import { mcCardSx, MC_COLORS, type TicketStatus, TICKET_STATUS_META } from './theme';
 
 // ----------------------------------------------------------------------
 
-const OVERVIEW_COUNTS = {
-  total: 320,
-  waiting: 14,
-  accepted: 18,
-  waitingParts: 6,
-  closed: 264,
-  cancelled: 18,
-};
-
-export function OverviewView() {
+export function OverviewView({
+  initialTickets,
+  lowStockCount = 0,
+}: {
+  initialTickets: RepairTicket[];
+  lowStockCount?: number;
+}) {
+  const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
   const [statusChip, setStatusChip] = useState<'all' | TicketStatus>('all');
   const [selected, setSelected] = useState<RepairTicket | null>(null);
+
+  const handleTicketUpdated = (updated: RepairTicket) => {
+    setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setSelected(updated);
+  };
+
+  const OVERVIEW_COUNTS = {
+    total: tickets.length,
+    waiting: tickets.filter((t) => t.status === 'waiting').length,
+    accepted: tickets.filter((t) => t.status === 'accepted' || t.status === 'repairing').length,
+    waitingParts: tickets.filter((t) => t.status === 'waiting_parts').length,
+    closed: tickets.filter((t) => t.status === 'closed').length,
+    cancelled: tickets.filter((t) => t.status === 'cancelled').length,
+  };
+  const pct = (n: number) => (OVERVIEW_COUNTS.total ? `${((n / OVERVIEW_COUNTS.total) * 100).toFixed(1)}%` : '0.0%');
 
   const filteredTickets = useMemo(
     () =>
       statusChip === 'all'
-        ? INITIAL_TICKETS
-        : INITIAL_TICKETS.filter((t) => t.status === statusChip),
-    [statusChip]
+        ? tickets
+        : tickets.filter((t) => t.status === statusChip),
+    [statusChip, tickets]
   );
 
-  const criticalTickets = INITIAL_TICKETS.filter((t) => t.critical).slice(0, 5);
-  const closedPct = ((OVERVIEW_COUNTS.closed / OVERVIEW_COUNTS.total) * 100).toFixed(1);
+  const criticalTickets = tickets.filter((t) => t.critical).slice(0, 5);
+  const closedPct = OVERVIEW_COUNTS.total
+    ? ((OVERVIEW_COUNTS.closed / OVERVIEW_COUNTS.total) * 100).toFixed(1)
+    : '0.0';
+  const nextTicket = criticalTickets[0] ?? tickets.find((t) => t.status === 'waiting_parts') ?? tickets[0];
+  const closedTickets = tickets.filter((t) => t.status === 'closed');
+  const avgClosedHours = closedTickets.length
+    ? closedTickets.reduce((sum, t) => sum + t.durationHours, 0) / closedTickets.length
+    : 0;
+  const slaPct = closedTickets.length
+    ? Math.round((closedTickets.filter((t) => t.durationHours <= 24).length / closedTickets.length) * 100)
+    : 0;
+  const overSlaCount = tickets.filter(
+    (t) => t.status !== 'closed' && t.status !== 'cancelled' && t.durationHours > 48
+  ).length;
 
   return (
     <McPageShell
@@ -64,7 +91,7 @@ export function OverviewView() {
         >
           <Box>
             <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)', fontWeight: 600 }}>
-              Global Control · เทคนิค Support DC (ข้อมูลจำลอง)
+              Global Control · เทคนิค Support DC (ข้อมูลจากฐานข้อมูล)
             </Typography>
             <Typography variant="h4" sx={{ color: '#ffffff', fontWeight: 800, mt: 0.5 }}>
               สรุปสถานะใบงาน
@@ -154,11 +181,11 @@ export function OverviewView() {
             </Stack>
           </Stack>
           {[
-            { status: 'waiting' as TicketStatus, count: OVERVIEW_COUNTS.waiting, pct: '4.4%' },
-            { status: 'accepted' as TicketStatus, count: OVERVIEW_COUNTS.accepted, pct: '5.6%' },
-            { status: 'waiting_parts' as TicketStatus, count: OVERVIEW_COUNTS.waitingParts, pct: '1.9%' },
-            { status: 'closed' as TicketStatus, count: OVERVIEW_COUNTS.closed, pct: '82.5%' },
-            { status: 'cancelled' as TicketStatus, count: OVERVIEW_COUNTS.cancelled, pct: '5.6%' },
+            { status: 'waiting' as TicketStatus, count: OVERVIEW_COUNTS.waiting, pct: pct(OVERVIEW_COUNTS.waiting) },
+            { status: 'accepted' as TicketStatus, count: OVERVIEW_COUNTS.accepted, pct: pct(OVERVIEW_COUNTS.accepted) },
+            { status: 'waiting_parts' as TicketStatus, count: OVERVIEW_COUNTS.waitingParts, pct: pct(OVERVIEW_COUNTS.waitingParts) },
+            { status: 'closed' as TicketStatus, count: OVERVIEW_COUNTS.closed, pct: pct(OVERVIEW_COUNTS.closed) },
+            { status: 'cancelled' as TicketStatus, count: OVERVIEW_COUNTS.cancelled, pct: pct(OVERVIEW_COUNTS.cancelled) },
           ].map((row) => (
             <Stack
               key={row.status}
@@ -239,7 +266,7 @@ export function OverviewView() {
             <Box component="span" sx={{ color: '#4ade80', mr: 0.75 }}>
               ●
             </Box>
-            ข้อมูลเชื่อมต่อปกติ · ล่าสุด 22:50
+            ข้อมูลเชื่อมต่อ PostgreSQL ปกติ
           </Box>
         </Stack>
 
@@ -276,7 +303,9 @@ export function OverviewView() {
               NEXT BEST ACTION
             </Typography>
             <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#ffffff' }}>
-              MC-2610-00108 ควรดำเนินการก่อน: ตรวจสอบสต๊อกหลอดไฟและเร่งจัดซื้ออะไหล่
+              {nextTicket
+                ? `${nextTicket.id} ควรดำเนินการก่อน: ${nextTicket.issue}`
+                : 'ไม่มีใบงานที่ต้องดำเนินการ'}
             </Typography>
           </Box>
         </Box>
@@ -285,10 +314,10 @@ export function OverviewView() {
           <Grid size={{ xs: 12, lg: 5 }}>
             <Grid container spacing={1.5}>
               {[
-                { label: 'งานวิกฤต', value: 4, sub: 'เกิน SLA หรือเร่งด่วน', color: '#ffffff' },
+                { label: 'งานวิกฤต', value: tickets.filter((t) => t.critical).length, sub: 'เกิน SLA หรือเร่งด่วน', color: '#ffffff' },
                 { label: 'รอรับงาน', value: OVERVIEW_COUNTS.waiting, sub: 'ต้องมอบหมายช่าง', color: '#fb923c' },
                 { label: 'รออะไหล่', value: OVERVIEW_COUNTS.waitingParts, sub: 'ต้องติดตามสต๊อก', color: '#ffffff' },
-                { label: 'สต๊อกต่ำ/หมด', value: 1, sub: 'ถึงจุดสั่งซื้อ', color: '#fde047' },
+                { label: 'สต๊อกต่ำ/หมด', value: lowStockCount, sub: 'ถึงจุดสั่งซื้อ', color: '#fde047' },
               ].map((card) => (
                 <Grid key={card.label} size={{ xs: 6 }}>
                   <Box
@@ -329,7 +358,7 @@ export function OverviewView() {
                     </Typography>
                   </Stack>
                   <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
-                    ข้อมูลจำลองสำหรับตรวจสอบ UX/UI
+                    ข้อมูลจริงจากฐานข้อมูล PostgreSQL
                   </Typography>
                 </Box>
               </Grid>
@@ -450,12 +479,12 @@ export function OverviewView() {
             ใบแจ้งซ่อมทั้งหมด
           </Typography>
           <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-            แสดง {filteredTickets.length} จาก {OVERVIEW_COUNTS.total} รายการ (ข้อมูลจำลอง)
+            แสดง {filteredTickets.length} จาก {OVERVIEW_COUNTS.total} รายการ
           </Typography>
 
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
             {[
-              { key: 'all', label: 'ทั้งหมด', count: INITIAL_TICKETS.length, bg: '#eef2f0', color: MC_COLORS.textPrimary },
+              { key: 'all', label: 'ทั้งหมด', count: tickets.length, bg: '#eef2f0', color: MC_COLORS.textPrimary },
               { key: 'waiting', label: 'รอช่างรับ', count: OVERVIEW_COUNTS.waiting, bg: '#fef3c7', color: '#92400e' },
               { key: 'accepted', label: 'รับงาน', count: OVERVIEW_COUNTS.accepted, bg: '#dbeafe', color: '#1d4ed8' },
               { key: 'waiting_parts', label: 'รออะไหล่', count: OVERVIEW_COUNTS.waitingParts, bg: '#ffedd5', color: '#c2410c' },
@@ -494,7 +523,7 @@ export function OverviewView() {
           SLA งานซ่อม
         </Typography>
         <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-          ข้อมูลจำลองของเดือนปัจจุบัน
+          คำนวณจากใบงานในฐานข้อมูล
         </Typography>
 
         <Grid container spacing={3} alignItems="center" sx={{ mt: 1 }}>
@@ -505,42 +534,42 @@ export function OverviewView() {
               trackColor="#e5ebe7"
               textColor={MC_COLORS.greenDark}
               subTextColor={MC_COLORS.textSecondary}
-              centerLabel="87%"
+              centerLabel={`${slaPct}%`}
               centerSublabel="ปิดภายใน 1 วัน"
               segments={[
-                { value: 87, color: MC_COLORS.greenDark },
-                { value: 13, color: '#e5ebe7' },
+                { value: slaPct, color: MC_COLORS.greenDark },
+                { value: Math.max(0, 100 - slaPct), color: '#e5ebe7' },
               ]}
             />
           </Grid>
           <Grid size={{ xs: 4, sm: 2.6 }}>
             <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary }}>
-              เวลาเฉลี่ยรับงาน
+              งานปิดแล้ว
             </Typography>
             <Typography variant="h5" sx={{ fontWeight: 800, mt: 0.5 }}>
-              42 นาที
+              {closedTickets.length} งาน
             </Typography>
           </Grid>
           <Grid size={{ xs: 4, sm: 2.6 }}>
             <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary }}>
-              เวลาซ่อมเฉลี่ย
+              เวลาเฉลี่ยงานปิด
             </Typography>
             <Typography variant="h5" sx={{ fontWeight: 800, mt: 0.5 }}>
-              6.4 ชม.
+              {avgClosedHours.toFixed(1)} ชม.
             </Typography>
           </Grid>
           <Grid size={{ xs: 4, sm: 2.8 }}>
             <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary }}>
-              เกิน SLA
+              เกิน 48 ชม.
             </Typography>
             <Typography variant="h5" sx={{ fontWeight: 800, mt: 0.5 }}>
-              4 งาน
+              {overSlaCount} งาน
             </Typography>
           </Grid>
         </Grid>
       </Box>
 
-      <TicketDetailModal ticket={selected} onClose={() => setSelected(null)} />
+      <TicketDetailModal ticket={selected} onClose={() => setSelected(null)} onUpdated={handleTicketUpdated} />
     </McPageShell>
   );
 }

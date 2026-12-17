@@ -1,5 +1,7 @@
 'use client';
 
+import type { RepairTicket } from './mock-data';
+
 import { useMemo, useState } from 'react';
 
 import Box from '@mui/material/Box';
@@ -7,15 +9,15 @@ import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
+import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
-import { INITIAL_TICKETS, type RepairTicket } from './mock-data';
-import { MC_COLORS, TICKET_STATUS_META, mcCardSx, type TicketStatus } from './theme';
 import { McPageShell } from './components/mc-shell';
 import { StatusLegend } from './components/status-legend';
 import { McTicketTable } from './components/ticket-table';
 import { TicketDetailModal } from './components/ticket-detail-modal';
+import { mcCardSx, MC_COLORS, type TicketStatus, TICKET_STATUS_META } from './theme';
 
 // ----------------------------------------------------------------------
 
@@ -30,8 +32,9 @@ const STATUS_FILTER_ORDER: TicketStatus[] = [
   'cancelled',
 ];
 
-export function AcceptJobView() {
-  const [tickets, setTickets] = useState<RepairTicket[]>(INITIAL_TICKETS);
+export function AcceptJobView({ initialTickets }: { initialTickets: RepairTicket[] }) {
+  const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
+  const [toast, setToast] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sectionFilter, setSectionFilter] = useState('all');
@@ -82,8 +85,9 @@ export function AcceptJobView() {
     },
   ];
 
-  const handleUpdateStatus = (id: string, status: TicketStatus) => {
-    setTickets((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
+  const handleTicketUpdated = (updated: RepairTicket) => {
+    setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setSelected(updated);
   };
 
   return (
@@ -180,8 +184,9 @@ export function AcceptJobView() {
       <TicketDetailModal
         ticket={selected}
         onClose={() => setSelected(null)}
-        onUpdateStatus={handleUpdateStatus}
+        onUpdated={handleTicketUpdated}
       />
+      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>
   );
 }

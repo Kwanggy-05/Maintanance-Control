@@ -1,12 +1,14 @@
 'use client';
 
 import type { RepairTicket } from '../mock-data';
+import type { TicketFormOptions } from '../actions';
 
 import { useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
 import Select from '@mui/material/Select';
@@ -19,6 +21,8 @@ import Typography from '@mui/material/Typography';
 import { Iconify } from 'src/components/iconify';
 
 import { StatusPill } from './status-legend';
+import { useMcCurrentUser } from '../context/current-user-context';
+import { updateTicketStatus, updateTicketDetails, getTicketFormOptions } from '../actions';
 import {
   MC_COLORS,
   mcPrimaryBtnSx,
@@ -31,7 +35,14 @@ import {
 type Props = {
   ticket: RepairTicket | null;
   onClose: () => void;
-  onUpdateStatus?: (id: string, status: TicketStatus) => void;
+  onUpdated?: (ticket: RepairTicket) => void;
+};
+
+const EMPTY_OPTIONS: TicketFormOptions = {
+  categories: [],
+  zones: [],
+  sections: [],
+  assets: [],
 };
 
 const fieldLabelSx = {
@@ -60,15 +71,23 @@ const inputSx = {
   },
 } as const;
 
-export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
+export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
+  const currentUser = useMcCurrentUser();
+  const canEdit = Boolean(currentUser && (currentUser.roles.technician || currentUser.roles.admin));
+
   const [nextStatus, setNextStatus] = useState<TicketStatus>('accepted');
   const [savedNotice, setSavedNotice] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [options, setOptions] = useState<TicketFormOptions>(EMPTY_OPTIONS);
+  const [optionsLoading, setOptionsLoading] = useState(false);
 
   const [form, setForm] = useState({
-    category: '',
+    categoryId: '',
     deviceName: '',
     location: '',
-    zone: '',
+    zoneId: '',
+    assetId: '',
     assetCode: '',
     breakdownGroup: '',
     urgency: 'ปกติ',
@@ -76,20 +95,45 @@ export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
   });
 
   useEffect(() => {
-    if (ticket) {
-      setNextStatus(ticket.status);
-      setSavedNotice(false);
-      setForm({
-        category: ticket.category,
-        deviceName: ticket.deviceName ?? '-',
-        location: ticket.location || '-',
-        zone: ticket.zone ?? '-',
-        assetCode: ticket.assetCode ?? '',
-        breakdownGroup: ticket.breakdownGroup ?? '',
-        urgency: ticket.urgency ?? 'ปกติ',
-        issue: ticket.issue,
-      });
-    }
+    if (!ticket) return;
+    setNextStatus(ticket.status);
+    setSavedNotice(false);
+    setError(null);
+    setForm({
+      categoryId: ticket.categoryId ?? '',
+      deviceName: ticket.deviceName ?? '',
+      location: ticket.location ?? '',
+      zoneId: ticket.zoneId ?? '',
+      assetId: ticket.assetId ?? '',
+      assetCode: ticket.assetCode ?? '',
+      breakdownGroup: ticket.breakdownGroup ?? '',
+      urgency: ticket.urgency ?? 'ปกติ',
+      issue: ticket.issue,
+    });
+
+    setOptionsLoading(true);
+    getTicketFormOptions()
+      .then((res) => {
+        setOptions(res);
+        setForm((prev) => {
+          const matchedCategory =
+            prev.categoryId ||
+            res.categories.find((c) => c.name === ticket.category)?.id ||
+            '';
+          const matchedZone =
+            prev.zoneId || res.zones.find((z) => z.name === ticket.zone)?.id || '';
+          const matchedAsset =
+            prev.assetId || res.assets.find((a) => a.code === ticket.assetCode)?.id || '';
+          return {
+            ...prev,
+            categoryId: matchedCategory,
+            zoneId: matchedZone,
+            assetId: matchedAsset,
+          };
+        });
+      })
+      .catch(() => setOptions(EMPTY_OPTIONS))
+      .finally(() => setOptionsLoading(false));
   }, [ticket]);
 
   if (!ticket) return null;
@@ -100,11 +144,82 @@ export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
   const inspectionResult = ticket.status === 'closed' ? 'ใช้ได้แล้ว' : 'อยู่ระหว่างดำเนินการ';
   const repairResult = ticket.status === 'closed' ? 'ใช้ได้แล้ว' : '-';
 
-  const handleSave = () => {
-    if (onUpdateStatus) {
-      onUpdateStatus(ticket.id, nextStatus);
+  const handleSave = async () => {
+    if (!ticket || saving) return;
+    if (!canEdit) {
+      setError('ไม่มีสิทธิ์แก้ไขใบงาน (ต้องเป็นช่างผู้ซ่อมหรือ Admin)');
+      return;
     }
-    setSavedNotice(true);
+    if (!form.categoryId) {
+      setError('กรุณาเลือกประเภทงาน');
+      return;
+    }
+    if (!form.issue.trim()) {
+      setError('กรุณาระบุอาการที่พบ');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    setSavedNotice(false);
+
+    try {
+      const detailsRes = await updateTicketDetails(ticket.id, {
+        categoryId: form.categoryId,
+        deviceName: form.deviceName,
+        location: form.location,
+        zoneId: form.zoneId,
+        assetId: form.assetId,
+        assetCode: form.assetCode,
+        breakdownGroup: form.breakdownGroup,
+        urgency: form.urgency,
+        issue: form.issue,
+      });
+      if (!detailsRes.ok) {
+        setError(detailsRes.error);
+        return;
+      }
+
+      let finalStatus = ticket.status;
+      if (nextStatus !== ticket.status) {
+        const statusRes = await updateTicketStatus(ticket.id, nextStatus);
+        if (!statusRes.ok) {
+          setError(statusRes.error);
+          return;
+        }
+        finalStatus = nextStatus;
+      }
+
+      const selectedCategory = options.categories.find((c) => c.id === form.categoryId);
+      const selectedZone = options.zones.find((z) => z.id === form.zoneId);
+      const selectedAsset = options.assets.find((a) => a.id === form.assetId);
+
+      const updated: RepairTicket = {
+        ...ticket,
+        category: (selectedCategory?.name ?? ticket.category) as RepairTicket['category'],
+        categoryId: form.categoryId,
+        categoryShort: selectedCategory ? selectedCategory.name.slice(0, 2) : ticket.categoryShort,
+        deviceName: form.deviceName.trim() || undefined,
+        location: form.location.trim(),
+        zone: selectedZone?.name,
+        zoneId: form.zoneId || undefined,
+        assetId: form.assetId || undefined,
+        assetCode: (selectedAsset?.code ?? form.assetCode.trim()) || undefined,
+        breakdownGroup: form.breakdownGroup.trim() || undefined,
+        urgency: form.urgency as RepairTicket['urgency'],
+        issue: form.issue.trim(),
+        status: finalStatus,
+        queueNo:
+          finalStatus === 'closed' || finalStatus === 'cancelled' ? null : ticket.queueNo,
+      };
+
+      onUpdated?.(updated);
+      setSavedNotice(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'บันทึกการแก้ไขไม่สำเร็จ');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -290,8 +405,19 @@ export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
               การเปลี่ยนสถานะต้องผ่านขั้นตอนงานช่างเพื่อให้มีประวัติครบถ้วน
             </Typography>
 
+            {!canEdit && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                บัญชีนี้ดูข้อมูลได้อย่างเดียว (แก้ไขได้เฉพาะช่างผู้ซ่อมหรือ Admin)
+              </Alert>
+            )}
+            {error && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {error}
+              </Alert>
+            )}
+
             <Grid container spacing={1.75}>
-              {onUpdateStatus && (
+              {canEdit && (
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <Typography sx={fieldLabelSx}>สถานะงาน</Typography>
                   <Select
@@ -314,15 +440,30 @@ export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
                   </Select>
                 </Grid>
               )}
-              <Grid size={{ xs: 12, sm: onUpdateStatus ? 6 : 12 }}>
+              <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography sx={fieldLabelSx}>ประเภทงาน</Typography>
-                <TextField
+                <Select
                   size="small"
                   fullWidth
-                  value={form.category}
-                  onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
-                  sx={inputSx}
-                />
+                  value={form.categoryId}
+                  onChange={(e) => setForm((prev) => ({ ...prev, categoryId: e.target.value }))}
+                  disabled={optionsLoading}
+                  sx={{
+                    bgcolor: '#ffffff',
+                    borderRadius: '10px',
+                    fontSize: 14,
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: MC_COLORS.cardBorder },
+                  }}
+                >
+                  {options.categories.length === 0 && (
+                    <MenuItem value="">{optionsLoading ? 'กำลังโหลด...' : 'ไม่มีข้อมูล'}</MenuItem>
+                  )}
+                  {options.categories.map((c) => (
+                    <MenuItem key={c.id} value={c.id}>
+                      {c.name}
+                    </MenuItem>
+                  ))}
+                </Select>
               </Grid>
 
               <Grid size={{ xs: 12, sm: 6 }}>
@@ -348,20 +489,66 @@ export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
 
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography sx={fieldLabelSx}>โซน</Typography>
-                <TextField
+                <Select
                   size="small"
                   fullWidth
-                  value={form.zone}
-                  onChange={(e) => setForm((prev) => ({ ...prev, zone: e.target.value }))}
-                  sx={inputSx}
-                />
+                  displayEmpty
+                  value={form.zoneId}
+                  onChange={(e) => setForm((prev) => ({ ...prev, zoneId: e.target.value }))}
+                  sx={{
+                    bgcolor: '#ffffff',
+                    borderRadius: '10px',
+                    fontSize: 14,
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: MC_COLORS.cardBorder },
+                  }}
+                >
+                  <MenuItem value="">ไม่ระบุโซน</MenuItem>
+                  {options.zones.map((z) => (
+                    <MenuItem key={z.id} value={z.id}>
+                      {z.name}
+                    </MenuItem>
+                  ))}
+                </Select>
               </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Typography sx={fieldLabelSx}>เครื่องจักร / Machine Master</Typography>
+                <Select
+                  size="small"
+                  fullWidth
+                  displayEmpty
+                  value={form.assetId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    const asset = options.assets.find((a) => a.id === nextId);
+                    setForm((prev) => ({
+                      ...prev,
+                      assetId: nextId,
+                      assetCode: asset?.code ?? '',
+                    }));
+                  }}
+                  sx={{
+                    bgcolor: '#ffffff',
+                    borderRadius: '10px',
+                    fontSize: 14,
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: MC_COLORS.cardBorder },
+                  }}
+                >
+                  <MenuItem value="">ไม่ผูกอุปกรณ์</MenuItem>
+                  {options.assets.map((a) => (
+                    <MenuItem key={a.id} value={a.id}>
+                      {a.code} · {a.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </Grid>
+
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography sx={fieldLabelSx}>Machine / Asset Code</Typography>
                 <TextField
                   size="small"
                   fullWidth
-                  placeholder="เช่น SRM-01"
+                  placeholder="เช่น CRN-A01"
                   value={form.assetCode}
                   onChange={(e) => setForm((prev) => ({ ...prev, assetCode: e.target.value }))}
                   sx={inputSx}
@@ -415,6 +602,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
             <Button
               fullWidth
               onClick={handleSave}
+              disabled={!canEdit || saving}
               sx={{
                 ...mcPrimaryBtnSx,
                 mt: 2,
@@ -423,11 +611,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdateStatus }: Props) {
                 fontSize: 15,
               }}
             >
-              บันทึกการแก้ไขเอกสาร
+              {saving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไขเอกสาร'}
             </Button>
             {savedNotice && (
               <Typography sx={{ mt: 1, fontSize: 12.5, fontWeight: 600, color: MC_COLORS.greenText, textAlign: 'center' }}>
-                บันทึกการแก้ไขเอกสารแล้ว (ข้อมูลจำลอง)
+                บันทึกการแก้ไขเอกสารแล้ว
               </Typography>
             )}
           </Box>

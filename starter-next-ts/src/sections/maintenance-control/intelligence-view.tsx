@@ -1,5 +1,7 @@
 'use client';
 
+import type { IntelligenceData } from './server-data';
+
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Table from '@mui/material/Table';
@@ -11,13 +13,17 @@ import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 
-import { MACHINE_RELIABILITY_DATA } from './mock-data';
-import { MC_COLORS, mcCardSx } from './theme';
+import { mcCardSx, MC_COLORS } from './theme';
 import { McPageShell } from './components/mc-shell';
 
 // ----------------------------------------------------------------------
 
-export function IntelligenceView() {
+export function IntelligenceView({ data }: { data: IntelligenceData }) {
+  const { machines, summary } = data;
+  const suggestions = [...machines].sort(
+    (a, b) => b.repeatCount - a.repeatCount || b.breakdowns - a.breakdowns
+  );
+
   return (
     <McPageShell
       title="Maintenance Intelligence"
@@ -26,10 +32,10 @@ export function IntelligenceView() {
       {/* 4 KPI cards matching 20.png */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
-          { label: 'Breakdown ทั้งหมด', value: '320' },
-          { label: 'เครื่อง/จุดงาน', value: '32' },
-          { label: 'Repeat Breakdown', value: '18' },
-          { label: 'MTTR เฉลี่ย', value: '8.6 ชม.' },
+          { label: 'Breakdown ทั้งหมด', value: summary.breakdowns.toLocaleString() },
+          { label: 'เครื่อง/จุดงาน', value: summary.linkedMachines.toLocaleString() },
+          { label: 'Repeat Breakdown', value: summary.repeatBreakdowns.toLocaleString() },
+          { label: 'MTTR เฉลี่ย', value: `${summary.avgMttrHours.toFixed(1)} ชม.` },
         ].map((k) => (
           <Grid key={k.label} size={{ xs: 6, md: 3 }}>
             <Box sx={{ ...mcCardSx, p: 2.5 }}>
@@ -69,20 +75,28 @@ export function IntelligenceView() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {MACHINE_RELIABILITY_DATA.map((m) => (
-                    <TableRow key={m.id} hover>
-                      <TableCell>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{m.name}</Typography>
-                        <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
-                          {m.subtitle}
-                        </Typography>
+                  {machines.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} sx={{ color: MC_COLORS.textMuted }}>
+                        ยังไม่มีข้อมูลอุปกรณ์
                       </TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>{m.breakdowns}</TableCell>
-                      <TableCell>{m.closed}</TableCell>
-                      <TableCell>{m.mttrHours.toFixed(1)} ชม.</TableCell>
-                      <TableCell>{m.mtbfHours ? `${m.mtbfHours.toFixed(1)} ชม.` : '-'}</TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    machines.map((m) => (
+                      <TableRow key={m.id} hover>
+                        <TableCell>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{m.name}</Typography>
+                          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+                            {m.subtitle}
+                          </Typography>
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{m.breakdowns}</TableCell>
+                        <TableCell>{m.closed}</TableCell>
+                        <TableCell>{m.mttrHours.toFixed(1)} ชม.</TableCell>
+                        <TableCell>{m.mtbfHours ? `${m.mtbfHours.toFixed(1)} ชม.` : '-'}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </TableContainer>
@@ -101,28 +115,34 @@ export function IntelligenceView() {
               </Typography>
             </Box>
             <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.cardBorder}` }} />}>
-              {MACHINE_RELIABILITY_DATA.map((m) => (
-                <Box key={m.id} sx={{ p: 2.25 }}>
-                  <Typography
-                    sx={{
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      color: m.pmIntervalDays === 14 ? '#c2410c' : '#b45309',
-                    }}
-                  >
-                    แนะนำทุก {m.pmIntervalDays} วัน
-                  </Typography>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800, my: 0.25 }}>
-                    {m.name}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, display: 'block', mb: 0.5 }}>
-                    พบ Breakdown {m.breakdowns} ครั้ง และเหตุซ้ำ {m.repeatCount} ครั้ง
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
-                    {m.pmNote}
-                  </Typography>
+              {suggestions.length === 0 ? (
+                <Box sx={{ p: 2.25, color: MC_COLORS.textMuted, fontSize: 13 }}>
+                  ยังไม่มีข้อเสนอ PM
                 </Box>
-              ))}
+              ) : (
+                suggestions.map((m) => (
+                  <Box key={m.id} sx={{ p: 2.25 }}>
+                    <Typography
+                      sx={{
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                        color: m.pmIntervalDays <= 14 ? '#c2410c' : '#b45309',
+                      }}
+                    >
+                      แนะนำทุก {m.pmIntervalDays} วัน
+                    </Typography>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 800, my: 0.25 }}>
+                      {m.name}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, display: 'block', mb: 0.5 }}>
+                      พบ Breakdown {m.breakdowns} ครั้ง และเหตุซ้ำ {m.repeatCount} ครั้ง
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+                      {m.pmNote}
+                    </Typography>
+                  </Box>
+                ))
+              )}
             </Stack>
           </Box>
         </Grid>

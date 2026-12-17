@@ -2,13 +2,10 @@
 
 import axios, { endpoints } from 'src/lib/axios';
 
-import { setSession } from './utils';
-import { JWT_STORAGE_KEY } from './constant';
-
 // ----------------------------------------------------------------------
 
 export type SignInParams = {
-  email: string;
+  employeeCode: string;
   password: string;
 };
 
@@ -19,25 +16,31 @@ export type SignUpParams = {
   lastName: string;
 };
 
-/** **************************************
- * Sign in
- *************************************** */
-export const signInWithPassword = async ({ email, password }: SignInParams): Promise<void> => {
+async function readErrorMessage(res: Response, fallback: string) {
   try {
-    const params = { email, password };
+    const data = await res.json();
+    return data?.message || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
-    const res = await axios.post(endpoints.auth.signIn, params);
+/** **************************************
+ * Sign in (local users table + cookie session)
+ *************************************** */
+export const signInWithPassword = async ({
+  employeeCode,
+  password,
+}: SignInParams): Promise<void> => {
+  const res = await fetch('/api/auth/sign-in', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ employeeCode, password }),
+  });
 
-    const { accessToken } = res.data;
-
-    if (!accessToken) {
-      throw new Error('Access token not found in response');
-    }
-
-    setSession(accessToken);
-  } catch (error) {
-    console.error('Error during sign in:', error);
-    throw error;
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, 'เข้าสู่ระบบไม่สำเร็จ'));
   }
 };
 
@@ -50,23 +53,14 @@ export const signUp = async ({
   firstName,
   lastName,
 }: SignUpParams): Promise<void> => {
-  const params = {
-    email,
-    password,
-    firstName,
-    lastName,
-  };
+  const params = { email, password, firstName, lastName };
 
   try {
     const res = await axios.post(endpoints.auth.signUp, params);
-
     const { accessToken } = res.data;
-
     if (!accessToken) {
       throw new Error('Access token not found in response');
     }
-
-    sessionStorage.setItem(JWT_STORAGE_KEY, accessToken);
   } catch (error) {
     console.error('Error during sign up:', error);
     throw error;
@@ -74,13 +68,14 @@ export const signUp = async ({
 };
 
 /** **************************************
- * Sign out
+ * Sign out (revoke DB session + clear cookie)
  *************************************** */
 export const signOut = async (): Promise<void> => {
-  try {
-    await setSession(null);
-  } catch (error) {
-    console.error('Error during sign out:', error);
-    throw error;
+  const res = await fetch('/api/auth/sign-out', {
+    method: 'POST',
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res, 'ออกจากระบบไม่สำเร็จ'));
   }
 };

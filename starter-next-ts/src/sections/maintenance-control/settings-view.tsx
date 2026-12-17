@@ -1,5 +1,8 @@
 'use client';
 
+import type { MasterDataItem } from './mock-data';
+import type { AuditLogItem, SettingsAsset, SettingsPmPlan } from './server-data';
+
 import { useState } from 'react';
 
 import Box from '@mui/material/Box';
@@ -17,27 +20,29 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 
-import { INITIAL_MASTER_DATA, MACHINE_RELIABILITY_DATA, type MasterDataItem } from './mock-data';
-import { MC_COLORS, mcCardSx, mcPrimaryBtnSx } from './theme';
 import { McPageShell } from './components/mc-shell';
+import { mcCardSx, MC_COLORS, mcPrimaryBtnSx } from './theme';
+import { createAsset, createPmPlan, createMasterData, generateDuePmTickets } from './actions';
 
 // ----------------------------------------------------------------------
 
-const AUDIT_LOGS = [
-  { date: '16/12/2569', time: '09:19:16', actor: 'ธีรศักดิ์ บุญตาท้าว', action: 'account.login', data: 'user #5', detail: '-' },
-  { date: '15/12/2569', time: '23:29:49', actor: 'ธีรศักดิ์ บุญตาท้าว', action: 'account.logout', data: 'user #5', detail: '-' },
-  { date: '15/12/2569', time: '17:30:43', actor: 'จักรพรรดิ เพิ่มพูล', action: 'account.login_failed', data: 'user #7', detail: '{"locked":false}' },
-  { date: '15/12/2569', time: '17:30:03', actor: 'จักรพรรดิ เพิ่มพูล', action: 'account.register', data: 'user #7', detail: '{"employeeId":"8868060202","accountStatus":"pending","source":"public"}' },
-  { date: '15/12/2569', time: '17:28:46', actor: 'มาริสา มินิล', action: 'account.register', data: 'user #6', detail: '{"employeeId":"8868020702","accountStatus":"pending","source":"public"}' },
-];
-
-export function SettingsView() {
+export function SettingsView({
+  initialMasterData,
+  initialAssets,
+  initialPmPlans,
+  auditLogs,
+}: {
+  initialMasterData: MasterDataItem[];
+  initialAssets: SettingsAsset[];
+  initialPmPlans: SettingsPmPlan[];
+  auditLogs: AuditLogItem[];
+}) {
   const [tab, setTab] = useState<'master' | 'machine' | 'pm' | 'audit'>('master');
-  const [items, setItems] = useState<MasterDataItem[]>(INITIAL_MASTER_DATA);
+  const [items, setItems] = useState<MasterDataItem[]>(initialMasterData);
   const [group, setGroup] = useState<MasterDataItem['group']>('สถานที่');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  const [parentCode, setParentCode] = useState('');
+  const [parentId, setParentId] = useState('');
   const [order, setOrder] = useState(0);
   const [assetCode, setAssetCode] = useState('');
   const [assetName, setAssetName] = useState('');
@@ -46,35 +51,61 @@ export function SettingsView() {
   const [assetLocation, setAssetLocation] = useState('');
   const [assetZone, setAssetZone] = useState('');
   const [warrantyEnd, setWarrantyEnd] = useState('');
-  const [assets, setAssets] = useState<
-    { id: string; code: string; name: string; model: string; serial: string; location: string; warrantyEnd: string }[]
-  >([]);
+  const [assets, setAssets] = useState<SettingsAsset[]>(initialAssets);
   const [pmAsset, setPmAsset] = useState('');
   const [pmName, setPmName] = useState('');
   const [pmFrequency, setPmFrequency] = useState(30);
   const [pmNextDue, setPmNextDue] = useState('');
   const [pmChecklist, setPmChecklist] = useState('');
-  const [pmPlans, setPmPlans] = useState<
-    { id: string; asset: string; name: string; frequency: number; nextDue: string; checklist: string }[]
-  >([]);
+  const [pmPlans, setPmPlans] = useState<SettingsPmPlan[]>(initialPmPlans);
   const [toast, setToast] = useState<string | null>(null);
+  const [generatingPm, setGeneratingPm] = useState(false);
 
-  const handleSavePm = () => {
+  const locationOptions = items.filter((item) => item.group === 'สถานที่');
+  const zoneOptions = items.filter((item) => item.group === 'โซน');
+  const parentOptions = items.filter((item) => item.group === group);
+
+  const handleGeneratePm = async () => {
+    if (generatingPm) return;
+    setGeneratingPm(true);
+    const res = await generateDuePmTickets();
+    setGeneratingPm(false);
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    if (res.count === 0) {
+      setToast('ไม่มีแผน PM ที่ถึงกำหนดในวันนี้');
+      return;
+    }
+    setPmPlans((prev) =>
+      prev.map((plan) => {
+        const created = res.created.find((c) => c.planId === plan.id);
+        return created ? { ...plan, nextDue: created.nextDue } : plan;
+      })
+    );
+    setToast(
+      `สร้างใบงาน PM ${res.count} ใบงาน: ${res.created.map((c) => c.ticketNo).join(', ')}`
+    );
+  };
+
+  const handleSavePm = async () => {
     if (!pmAsset || !pmName.trim()) {
       setToast('กรุณาเลือกอุปกรณ์และกรอกชื่อแผน');
       return;
     }
-    setPmPlans((prev) => [
-      {
-        id: `PM-${Date.now()}`,
-        asset: pmAsset,
-        name: pmName.trim(),
-        frequency: pmFrequency,
-        nextDue: pmNextDue,
-        checklist: pmChecklist.trim(),
-      },
-      ...prev,
-    ]);
+    const res = await createPmPlan({
+      assetId: pmAsset,
+      name: pmName,
+      frequency: pmFrequency,
+      nextDue: pmNextDue,
+      checklist: pmChecklist,
+    });
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setPmPlans((prev) => [res.item, ...prev]);
     setPmAsset('');
     setPmName('');
     setPmFrequency(30);
@@ -83,23 +114,25 @@ export function SettingsView() {
     setToast('บันทึกแผน PM เรียบร้อย');
   };
 
-  const handleSaveMachine = () => {
+  const handleSaveMachine = async () => {
     if (!assetCode.trim() || !assetName.trim()) {
       setToast('กรุณากรอกรหัสทรัพย์สินและชื่ออุปกรณ์');
       return;
     }
-    setAssets((prev) => [
-      {
-        id: `AS-${Date.now()}`,
-        code: assetCode.trim(),
-        name: assetName.trim(),
-        model: assetModel.trim(),
-        serial: assetSerial.trim(),
-        location: assetLocation.trim(),
-        warrantyEnd,
-      },
-      ...prev,
-    ]);
+    const res = await createAsset({
+      code: assetCode,
+      name: assetName,
+      model: assetModel,
+      serial: assetSerial,
+      locationId: assetLocation,
+      zoneId: assetZone,
+      warrantyEnd,
+    });
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setAssets((prev) => [res.item, ...prev]);
     setAssetCode('');
     setAssetName('');
     setAssetModel('');
@@ -110,18 +143,27 @@ export function SettingsView() {
     setToast('บันทึกอุปกรณ์เรียบร้อย');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!code.trim() || !name.trim()) {
       setToast('กรุณากรอกรหัสและชื่อข้อมูล');
       return;
     }
-    setItems((prev) => [
-      { id: `MD-${Date.now()}`, group, code: code.trim(), name: name.trim(), parentCode: parentCode.trim() || '-', order },
-      ...prev,
-    ]);
+    const res = await createMasterData({
+      group,
+      code,
+      name,
+      parentId,
+      order,
+    });
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setItems((prev) => [res.item, ...prev]);
     setCode('');
     setName('');
-    setParentCode('');
+    setParentId('');
+    setOrder(0);
     setToast('บันทึกข้อมูลกลางเรียบร้อย');
   };
 
@@ -173,7 +215,10 @@ export function SettingsView() {
                   fullWidth
                   size="small"
                   value={group}
-                  onChange={(e) => setGroup(e.target.value as MasterDataItem['group'])}
+                  onChange={(e) => {
+                    setGroup(e.target.value as MasterDataItem['group']);
+                    setParentId('');
+                  }}
                   sx={{ borderRadius: '10px' }}
                 >
                   <MenuItem value="สถานที่">สถานที่</MenuItem>
@@ -183,6 +228,9 @@ export function SettingsView() {
                   <MenuItem value="หน่วยนับ">หน่วยนับ</MenuItem>
                   <MenuItem value="แผนก">แผนก</MenuItem>
                   <MenuItem value="ตำแหน่ง">ตำแหน่ง</MenuItem>
+                  <MenuItem value="ส่วนงาน">ส่วนงาน</MenuItem>
+                  <MenuItem value="กลุ่ม Breakdown">กลุ่ม Breakdown</MenuItem>
+                  <MenuItem value="ประเภทอะไหล่">ประเภทอะไหล่</MenuItem>
                 </Select>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -194,8 +242,22 @@ export function SettingsView() {
                 <TextField fullWidth size="small" value={name} onChange={(e) => setName(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>รหัสแม่</Typography>
-                <TextField fullWidth size="small" value={parentCode} onChange={(e) => setParentCode(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>รายการแม่ (เลือกจาก master data)</Typography>
+                <Select
+                  fullWidth
+                  size="small"
+                  displayEmpty
+                  value={parentId}
+                  onChange={(e) => setParentId(e.target.value)}
+                  sx={{ borderRadius: '10px' }}
+                >
+                  <MenuItem value="">- ไม่มีรายการแม่ -</MenuItem>
+                  {parentOptions.map((item) => (
+                    <MenuItem key={item.id} value={item.id}>
+                      {item.code} · {item.name}
+                    </MenuItem>
+                  ))}
+                </Select>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ลำดับ</Typography>
@@ -259,11 +321,39 @@ export function SettingsView() {
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สถานที่</Typography>
-                <TextField fullWidth size="small" value={assetLocation} onChange={(e) => setAssetLocation(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+                <Select
+                  fullWidth
+                  size="small"
+                  displayEmpty
+                  value={assetLocation}
+                  onChange={(e) => setAssetLocation(e.target.value)}
+                  sx={{ borderRadius: '10px' }}
+                >
+                  <MenuItem value="">ไม่ระบุสถานที่</MenuItem>
+                  {locationOptions.map((item) => (
+                    <MenuItem key={item.id} value={item.id}>
+                      {item.name}
+                    </MenuItem>
+                  ))}
+                </Select>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>โซน</Typography>
-                <TextField fullWidth size="small" value={assetZone} onChange={(e) => setAssetZone(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+                <Select
+                  fullWidth
+                  size="small"
+                  displayEmpty
+                  value={assetZone}
+                  onChange={(e) => setAssetZone(e.target.value)}
+                  sx={{ borderRadius: '10px' }}
+                >
+                  <MenuItem value="">ไม่ระบุโซน</MenuItem>
+                  {zoneOptions.map((item) => (
+                    <MenuItem key={item.id} value={item.id}>
+                      {item.name}
+                    </MenuItem>
+                  ))}
+                </Select>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สิ้นสุดประกัน</Typography>
@@ -305,7 +395,9 @@ export function SettingsView() {
                         <TableCell sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{a.code}</TableCell>
                         <TableCell>{a.name}</TableCell>
                         <TableCell>{[a.model, a.serial].filter(Boolean).join(' / ') || '-'}</TableCell>
-                        <TableCell>{a.location || '-'}</TableCell>
+                        <TableCell>
+                          {a.location ? `${a.location}${a.zone ? ` · ${a.zone}` : ''}` : a.zone || '-'}
+                        </TableCell>
                         <TableCell>{a.warrantyEnd || '-'}</TableCell>
                       </TableRow>
                     ))
@@ -322,10 +414,11 @@ export function SettingsView() {
           <Button
             fullWidth
             variant="contained"
-            onClick={() => setToast('จำลองการสร้างใบงาน PM ที่ถึงกำหนด')}
+            disabled={generatingPm}
+            onClick={handleGeneratePm}
             sx={{ ...mcPrimaryBtnSx, mb: 2, py: 1.25, fontSize: 14 }}
           >
-            สร้างใบงาน PM ที่ถึงกำหนด
+            {generatingPm ? 'กำลังสร้างใบงาน PM...' : 'สร้างใบงาน PM ที่ถึงกำหนด'}
           </Button>
 
           <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
@@ -342,9 +435,9 @@ export function SettingsView() {
                   sx={{ borderRadius: '10px' }}
                 >
                   <MenuItem value="">เลือกอุปกรณ์</MenuItem>
-                  {MACHINE_RELIABILITY_DATA.map((m) => (
-                    <MenuItem key={m.id} value={`${m.id} · ${m.name}`}>
-                      {m.id} · {m.name}
+                  {assets.map((a) => (
+                    <MenuItem key={a.id} value={a.id}>
+                      {a.code} · {a.name}
                     </MenuItem>
                   ))}
                 </Select>
@@ -432,7 +525,7 @@ export function SettingsView() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {AUDIT_LOGS.map((log, idx) => (
+                {auditLogs.map((log, idx) => (
                   <TableRow key={idx}>
                     <TableCell sx={{ verticalAlign: 'top' }}>
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>{log.date}</Typography>

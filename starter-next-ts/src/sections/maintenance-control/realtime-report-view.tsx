@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -15,39 +15,134 @@ import LinearProgress from '@mui/material/LinearProgress';
 
 import { Iconify } from 'src/components/iconify';
 
-import { CATEGORY_SUMMARY, INITIAL_TICKETS, LINE_REPORT_TEMPLATE, type RepairTicket } from './mock-data';
-import {
-  MC_COLORS,
-  TICKET_STATUS_META,
-  mcCardSx,
-  mcDarkBtnSx,
-  mcOutlinedBtnSx,
-  mcPrimaryBtnSx,
-} from './theme';
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
 import { TicketDetailModal } from './components/ticket-detail-modal';
+import { type RepairTicket, LINE_REPORT_TEMPLATE } from './mock-data';
+import { saveManpowerSettings, saveLineReportSnapshot } from './actions';
+import {
+  mcCardSx,
+  MC_COLORS,
+  mcDarkBtnSx,
+  mcPrimaryBtnSx,
+  mcOutlinedBtnSx,
+  TICKET_STATUS_META,
+} from './theme';
 
 // ----------------------------------------------------------------------
 
-export function RealtimeReportView() {
+const CATEGORY_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#eab308', '#8b5cf6', '#ef4444'];
+
+export function RealtimeReportView({
+  initialTickets,
+  initialManpower,
+}: {
+  initialTickets: RepairTicket[];
+  initialManpower?: { techCount: number; asrsCount: number };
+}) {
+  const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
   const [periodType, setPeriodType] = useState('monthly');
   const [month, setMonth] = useState('2026-12');
   const [section, setSection] = useState('all');
-  const [techCount, setTechCount] = useState(2);
-  const [asrsCount, setAsrsCount] = useState(2);
+  const [techCount, setTechCount] = useState(initialManpower?.techCount ?? 2);
+  const [asrsCount, setAsrsCount] = useState(initialManpower?.asrsCount ?? 2);
   const [lineText, setLineText] = useState(LINE_REPORT_TEMPLATE);
   const [toast, setToast] = useState<string | null>(null);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
 
-  const previewTicket = INITIAL_TICKETS[4];
+  const previewTicket = tickets[4] ?? tickets[0];
+  const CATEGORY_SUMMARY = useMemo(() => {
+    const counts = new Map<string, number>();
+    tickets.forEach((t) => counts.set(t.category, (counts.get(t.category) ?? 0) + 1));
+    const total = tickets.length || 1;
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count], idx) => ({
+        name,
+        count,
+        percent: Math.round((count / total) * 100),
+        color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
+      }));
+  }, [tickets]);
   const totalCategoryCount = CATEGORY_SUMMARY.reduce((acc, c) => acc + c.count, 0);
+  const closedJobsCount = tickets.filter((t) => t.status === 'closed').length;
+  const inProgressCount = tickets.filter((t) => t.status !== 'closed' && t.status !== 'cancelled').length;
+  const closedPercent = tickets.length ? Math.round((closedJobsCount / tickets.length) * 100) : 0;
+  const overallOpen = tickets.length - closedJobsCount;
 
-  const handleCopyLine = () => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(lineText).catch(() => {});
+  const sectionCards = useMemo(() => {
+    const map = new Map<string, { total: number; closed: number }>();
+    tickets.forEach((t) => {
+      const cur = map.get(t.section) ?? { total: 0, closed: 0 };
+      cur.total += 1;
+      if (t.status === 'closed') cur.closed += 1;
+      map.set(t.section, cur);
+    });
+    const cards: {
+      title: string;
+      pct: string;
+      meta: string;
+      bg: string;
+      border: string;
+      color: string;
+    }[] = Array.from(map.entries())
+      .sort((a, b) => b[1].total - a[1].total)
+      .slice(0, 2)
+      .map(([name, stat], idx) => ({
+        title: name === '-' ? 'ไม่ระบุส่วนงาน' : name,
+        pct: stat.total ? `${Math.round((stat.closed / stat.total) * 100)}%` : '0%',
+        meta: `ทั้งหมด ${stat.total} งาน · ปิดแล้ว ${stat.closed} · คงค้าง ${stat.total - stat.closed}`,
+        bg: idx === 0 ? '#f1faf4' : MC_COLORS.purpleSoft,
+        border: idx === 0 ? '#c6e6d3' : MC_COLORS.purpleBorder,
+        color: idx === 0 ? MC_COLORS.greenPrimary : MC_COLORS.purpleText,
+      }));
+    cards.push({
+      title: 'รวมทั้งแผนกเทคนิค',
+      pct: `${closedPercent}%`,
+      meta: `ทั้งหมด ${tickets.length} งาน · ปิดแล้ว ${closedJobsCount} · กำลังพล ${techCount + asrsCount} คน · คงค้าง ${overallOpen}`,
+      bg: '#fff9e6',
+      border: MC_COLORS.yellowBorder,
+      color: '#9c6e00',
+    });
+    return cards;
+  }, [tickets, closedPercent, closedJobsCount, overallOpen, techCount, asrsCount]);
+
+  const handleSaveManpower = async () => {
+    const res = await saveManpowerSettings({ techCount, asrsCount });
+    if (!res.ok) {
+      setToast(res.error);
     }
-    setToast('คัดลอกข้อความสรุป KPI สำหรับส่ง LINE แล้ว');
+  };
+
+  const monthRange = (() => {
+    if (/^\d{4}-\d{2}$/.test(month)) {
+      const [y, m] = month.split('-').map(Number);
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      return {
+        from: `${month}-01`,
+        to: `${month}-${String(last).padStart(2, '0')}`,
+      };
+    }
+    return { from: '', to: '' };
+  })();
+
+  const handleCopyLine = async () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(lineText).catch(() => {});
+    }
+    const res = await saveLineReportSnapshot({
+      content: lineText,
+      periodType,
+      periodFrom: monthRange.from,
+      periodTo: monthRange.to,
+      section,
+      filters: { month, section, techCount, asrsCount, periodType },
+    });
+    setToast(
+      res.ok
+        ? 'คัดลอกข้อความสรุป KPI สำหรับส่ง LINE และบันทึก snapshot แล้ว'
+        : `คัดลอกแล้ว แต่บันทึก snapshot ไม่สำเร็จ: ${res.error}`
+    );
   };
 
   return (
@@ -116,6 +211,7 @@ export function RealtimeReportView() {
               type="number"
               value={techCount}
               onChange={(e) => setTechCount(Number(e.target.value) || 1)}
+              onBlur={handleSaveManpower}
               sx={{
                 width: 60,
                 '& .MuiOutlinedInput-root': { borderRadius: '8px', bgcolor: '#ffffff', height: 30 },
@@ -146,6 +242,7 @@ export function RealtimeReportView() {
               type="number"
               value={asrsCount}
               onChange={(e) => setAsrsCount(Number(e.target.value) || 1)}
+              onBlur={handleSaveManpower}
               sx={{
                 width: 60,
                 '& .MuiOutlinedInput-root': { borderRadius: '8px', bgcolor: '#ffffff', height: 30 },
@@ -466,9 +563,9 @@ export function RealtimeReportView() {
       {/* 3 White KPIs + 3 Colored % Cards matching 13.png */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
-          { label: 'งานทั้งหมด', value: 70, sub: 'รายการ' },
-          { label: 'กำลังดำเนินการ', value: 22, sub: '31% ของงานทั้งหมด' },
-          { label: 'ปิดงานสำเร็จ', value: 48, sub: 'ประสิทธิภาพ 69%' },
+          { label: 'งานทั้งหมด', value: tickets.length, sub: 'รายการ' },
+          { label: 'กำลังดำเนินการ', value: inProgressCount, sub: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของงานทั้งหมด` },
+          { label: 'ปิดงานสำเร็จ', value: closedJobsCount, sub: `ประสิทธิภาพ ${closedPercent}%` },
         ].map((k) => (
           <Grid key={k.label} size={{ xs: 12, md: 4 }}>
             <Box sx={{ ...mcCardSx, p: 2.5 }}>
@@ -479,11 +576,7 @@ export function RealtimeReportView() {
           </Grid>
         ))}
 
-        {[
-          { title: 'งานซ่อมบำรุงเทคนิค', pct: '69%', meta: 'ทั้งหมด 58 งาน · ปิดแล้ว 40 · งาน/คน 29.0 · คงค้าง 18', bg: '#f1faf4', border: '#c6e6d3', color: MC_COLORS.greenPrimary },
-          { title: 'งานซ่อมบำรุง ASRS', pct: '67%', meta: 'ทั้งหมด 12 งาน · ปิดแล้ว 8 · งาน/คน 6.0 · คงค้าง 4', bg: MC_COLORS.purpleSoft, border: MC_COLORS.purpleBorder, color: MC_COLORS.purpleText },
-          { title: 'รวมทั้งแผนกเทคนิค', pct: '69%', meta: 'ทั้งหมด 70 งาน · ปิดแล้ว 48 · กำลังพล 4 คน · คงค้าง 22', bg: '#fff9e6', border: MC_COLORS.yellowBorder, color: '#9c6e00' },
-        ].map((c) => (
+        {sectionCards.map((c) => (
           <Grid key={c.title} size={{ xs: 12, md: 4 }}>
             <Box sx={{ p: 2.5, borderRadius: '16px', bgcolor: c.bg, border: `1.5px solid ${c.border}` }}>
               <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
@@ -587,7 +680,7 @@ export function RealtimeReportView() {
           </Box>
         </Stack>
         <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.cardBorder}` }} />}>
-          {INITIAL_TICKETS.slice(0, 8).map((t) => {
+          {tickets.slice(0, 8).map((t) => {
             const st = TICKET_STATUS_META[t.status];
             return (
               <Stack
@@ -664,7 +757,14 @@ export function RealtimeReportView() {
         </Stack>
       </Box>
 
-      <TicketDetailModal ticket={selected} onClose={() => setSelected(null)} />
+      <TicketDetailModal
+        ticket={selected}
+        onClose={() => setSelected(null)}
+        onUpdated={(updated) => {
+          setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+          setSelected(updated);
+        }}
+      />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

@@ -14,12 +14,7 @@ import Typography from '@mui/material/Typography';
 
 import { Iconify } from 'src/components/iconify';
 
-import {
-  FREQUENT_ISSUES,
-  INITIAL_TICKETS,
-  INITIAL_MATERIAL_REQUESTS,
-  MONTHLY_COST_SUMMARY,
-} from './mock-data';
+import type { MaterialRequestItem, RepairTicket } from './mock-data';
 import {
   MC_COLORS,
   TICKET_STATUS_META,
@@ -34,15 +29,29 @@ import { McPageShell } from './components/mc-shell';
 const formatBaht = (val: number) =>
   `฿${val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function HistoryView() {
+const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+export function HistoryView({
+  initialTickets,
+  initialMaterialRequests,
+}: {
+  initialTickets: RepairTicket[];
+  initialMaterialRequests: MaterialRequestItem[];
+}) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [rangeMode, setRangeMode] = useState('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const tickets = initialTickets;
+  const categories = useMemo(
+    () => Array.from(new Set(tickets.map((t) => t.category))).filter((c) => c && (c as string) !== '-'),
+    [tickets]
+  );
+
   const filtered = useMemo(
     () =>
-      INITIAL_TICKETS.filter((t) => {
+      tickets.filter((t) => {
         const matchCat = category === 'all' || t.category === category;
         const q = search.trim().toLowerCase();
         const matchQ =
@@ -52,13 +61,52 @@ export function HistoryView() {
           t.reporterName.toLowerCase().includes(q);
         return matchCat && matchQ;
       }),
-    [search, category]
+    [tickets, search, category]
   );
 
   const totalParts = filtered.reduce((acc, t) => acc + t.partsCost, 0);
   const totalVat = filtered.reduce((acc, t) => acc + t.vatCost, 0);
   const totalExtra = filtered.reduce((acc, t) => acc + t.extraCost, 0);
   const grandTotal = totalParts + totalVat + totalExtra;
+  const closedCount = filtered.filter((t) => t.status === 'closed').length;
+  const closedPct = filtered.length ? Math.round((closedCount / filtered.length) * 100) : 0;
+  const replacedPartsQty = initialMaterialRequests
+    .filter((m) => filtered.some((t) => t.id === m.jobId))
+    .reduce((acc, m) => acc + m.qty, 0);
+
+  const frequentIssues = useMemo(() => {
+    const counts = new Map<string, number>();
+    filtered.forEach((t) => counts.set(t.category, (counts.get(t.category) ?? 0) + 1));
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([name, count], idx) => ({ rank: idx + 1, title: name, category: 'ประเภทงาน', count }));
+  }, [filtered]);
+
+  const monthlyCostSummary = useMemo(() => {
+    const groups = new Map<string, { month: string; jobs: number; total: number }>();
+    tickets.forEach((t) => {
+      const datePart = t.createdAt.split(' ')[0];
+      const [, m, y] = datePart.split('/');
+      const key = `${y}-${m}`;
+      const current = groups.get(key) ?? {
+        month: `${THAI_MONTHS[Number(m) - 1] ?? m} ${y}`,
+        jobs: 0,
+        total: 0,
+      };
+      current.jobs += 1;
+      current.total += t.partsCost + t.vatCost + t.extraCost;
+      groups.set(key, current);
+    });
+    return Array.from(groups.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .slice(0, 12)
+      .map(([, value]) => value);
+  }, [tickets]);
+
+  const annualJobs = tickets.length;
+  const annualTotal = tickets.reduce((acc, t) => acc + t.partsCost + t.vatCost + t.extraCost, 0);
+  const annualYear = tickets[0]?.createdAt.split(' ')[0].split('/')[2] ?? '-';
 
   return (
     <McPageShell
@@ -96,13 +144,9 @@ export function HistoryView() {
               sx={{ borderRadius: '10px' }}
             >
               <MenuItem value="all">ทั้งหมด</MenuItem>
-              <MenuItem value="งานไอที">งานไอที</MenuItem>
-              <MenuItem value="งานซ่อมบำรุงทั่วไป">งานซ่อมบำรุงทั่วไป</MenuItem>
-              <MenuItem value="งานสาธารณูปโภค">งานสาธารณูปโภค</MenuItem>
-              <MenuItem value="งานไฟฟ้า">งานไฟฟ้า</MenuItem>
-              <MenuItem value="งานซ่อม ASRS">งานซ่อม ASRS</MenuItem>
-              <MenuItem value="งานไฟฟ้า">งานไฟฟ้า</MenuItem>
-              <MenuItem value="งาน PM ASRS">งาน PM ASRS</MenuItem>
+              {categories.map((c) => (
+                <MenuItem key={c} value={c}>{c}</MenuItem>
+              ))}
             </Select>
           </Grid>
         </Grid>
@@ -145,9 +189,9 @@ export function HistoryView() {
       {/* 5 KPI cards matching 15.png */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
-          { label: 'ใบงานที่พบ', value: '320', sub: 'ทุกสถานะ', highlight: false },
-          { label: 'ปิดงานแล้ว', value: '264', sub: '82%', highlight: false },
-          { label: 'อะไหล่ที่เปลี่ยน', value: '38', sub: 'หน่วย', highlight: false },
+          { label: 'ใบงานที่พบ', value: String(filtered.length), sub: 'ทุกสถานะ', highlight: false },
+          { label: 'ปิดงานแล้ว', value: String(closedCount), sub: `${closedPct}%`, highlight: false },
+          { label: 'อะไหล่ที่เปลี่ยน', value: String(replacedPartsQty), sub: 'หน่วย', highlight: false },
           { label: 'ค่าอะไหล่ก่อน VAT', value: formatBaht(totalParts), sub: `VAT ${formatBaht(totalVat)}`, highlight: false },
           { label: 'ค่าใช้จ่ายรวมทุกใบงาน', value: formatBaht(grandTotal), sub: `อะไหล่ ${formatBaht(totalParts)} + เพิ่มเติม ${formatBaht(totalExtra)}`, highlight: true },
         ].map((k) => (
@@ -184,15 +228,15 @@ export function HistoryView() {
             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
               <Box>
                 <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>ปัญหาที่พบบ่อย</Typography>
-                <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>จากข้อมูลจำลองทั้งหมด</Typography>
+                <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>จากข้อมูลในฐานข้อมูล</Typography>
               </Box>
               <Box sx={{ px: 1.5, py: 0.4, borderRadius: 99, bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontSize: 12, fontWeight: 700 }}>
-                320 ใบงาน
+                {filtered.length} ใบงาน
               </Box>
             </Stack>
 
             <Stack spacing={1.25}>
-              {FREQUENT_ISSUES.map((item) => (
+              {frequentIssues.map((item) => (
                 <Stack
                   key={item.rank}
                   direction="row"
@@ -250,7 +294,7 @@ export function HistoryView() {
                     12 เดือนล่าสุด
                   </Typography>
                   <Stack spacing={1.5} sx={{ mt: 1.25 }}>
-                    {MONTHLY_COST_SUMMARY.map((m) => (
+                    {monthlyCostSummary.map((m) => (
                       <Stack key={m.month} direction="row" justifyContent="space-between" alignItems="center">
                         <Box>
                           <Typography variant="body2" sx={{ fontWeight: 700 }}>{m.month}</Typography>
@@ -271,11 +315,11 @@ export function HistoryView() {
                   </Typography>
                   <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.25 }}>
                     <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>2569</Typography>
-                      <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>320 งาน</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{annualYear}</Typography>
+                      <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{annualJobs} งาน</Typography>
                     </Box>
                     <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-                      ฿142,000
+                      {formatBaht(annualTotal)}
                     </Typography>
                   </Stack>
                 </Box>
@@ -434,7 +478,7 @@ export function HistoryView() {
                       อะไหล่ที่เปลี่ยนในรอบนี้
                     </Typography>
                     {(() => {
-                      const parts = INITIAL_MATERIAL_REQUESTS.filter((m) => m.jobId === row.id);
+                      const parts = initialMaterialRequests.filter((m) => m.jobId === row.id);
                       if (!parts.length) {
                         return (
                           <Box sx={{ py: 2, px: 2, borderRadius: '12px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}`, textAlign: 'center' }}>

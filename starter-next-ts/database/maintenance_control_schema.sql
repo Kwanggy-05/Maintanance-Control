@@ -66,7 +66,7 @@ CREATE TABLE master_data (
               CHECK (group_code IN (
                 'location', 'zone', 'job_category', 'issue_topic', 'unit',
                 'department', 'position', 'section', 'breakdown_group',
-                'erp_doc_prefix'
+                'erp_doc_prefix', 'part_category'
               )),
   code        VARCHAR(50)  NOT NULL,
   name        VARCHAR(150) NOT NULL,

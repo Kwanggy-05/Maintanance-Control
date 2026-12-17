@@ -1,5 +1,7 @@
 'use client';
 
+import type { RepairTicket, SparePartItem, MaterialRequestItem } from './mock-data';
+
 import { useState } from 'react';
 
 import Box from '@mui/material/Box';
@@ -18,45 +20,94 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 
-import {
-  CURRENT_USER,
-  INITIAL_MATERIAL_REQUESTS,
-  INITIAL_SPARE_PARTS,
-  INITIAL_TICKETS,
-  type MaterialRequestItem,
-} from './mock-data';
-import { MC_COLORS, mcCardSx, mcPrimaryBtnSx } from './theme';
 import { McPageShell } from './components/mc-shell';
+import { mcCardSx, MC_COLORS, mcPrimaryBtnSx } from './theme';
+import {
+  issueMaterialRequest,
+  createMaterialRequest,
+  rejectMaterialRequest,
+  approveMaterialRequest,
+} from './actions';
 
 // ----------------------------------------------------------------------
 
-export function MaterialRequestView() {
-  const [requests, setRequests] = useState<MaterialRequestItem[]>(INITIAL_MATERIAL_REQUESTS);
+export function MaterialRequestView({
+  initialRequests,
+  tickets,
+  parts,
+}: {
+  initialRequests: MaterialRequestItem[];
+  tickets: RepairTicket[];
+  parts: SparePartItem[];
+}) {
+  const [requests, setRequests] = useState<MaterialRequestItem[]>(initialRequests);
   const [jobId, setJobId] = useState('');
   const [partId, setPartId] = useState('');
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
-  const handleCreate = () => {
-    const part = INITIAL_SPARE_PARTS.find((p) => p.id === partId) ?? INITIAL_SPARE_PARTS[0];
-    const newItem: MaterialRequestItem = {
-      id: `MR-2612-0${requests.length + 13}`,
-      jobId: jobId || INITIAL_TICKETS[0].id,
-      partCode: part.code,
-      partName: part.name,
+  const handleCreate = async () => {
+    if (!tickets.length || !parts.length) {
+      setToast('ไม่มีข้อมูล Job หรืออะไหล่ในฐานข้อมูล');
+      return;
+    }
+    const part = parts.find((p) => p.id === partId) ?? parts[0];
+    const ticket = tickets.find((t) => t.id === jobId) ?? tickets[0];
+    const res = await createMaterialRequest({
+      ticketNo: ticket.id,
+      partId: part.id,
       qty: Math.max(1, qty),
-      unit: part.unit,
-      requester: CURRENT_USER.name,
-      status: 'รออนุมัติ',
-      erpDocNo: '-',
-      createdAt: '15/12/2569 23:05',
-      note: note.trim() || '-',
-    };
-    setRequests((prev) => [newItem, ...prev]);
+      note,
+    });
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setRequests((prev) => [res.item, ...prev]);
     setNote('');
     setQty(1);
-    setToast(`สร้างรายการขอเบิก ${newItem.id} เรียบร้อยแล้ว`);
+    setToast(`สร้างรายการขอเบิก ${res.item.id} เรียบร้อยแล้ว`);
+  };
+
+  const handleApprove = async (requestNo: string) => {
+    const res = await approveMaterialRequest(requestNo);
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setRequests((prev) =>
+      prev.map((item) =>
+        item.id === requestNo ? { ...item, status: res.status, erpDocNo: res.erpDocNo } : item
+      )
+    );
+    setToast(`อนุมัติและเบิก ERP รายการ ${requestNo} เรียบร้อยแล้ว`);
+  };
+
+  const handleIssue = async (requestNo: string) => {
+    const res = await issueMaterialRequest(requestNo);
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setRequests((prev) =>
+      prev.map((item) =>
+        item.id === requestNo ? { ...item, status: res.status, erpDocNo: res.erpDocNo } : item
+      )
+    );
+    setToast(`เบิก ERP รายการ ${requestNo} เรียบร้อยแล้ว`);
+  };
+
+  const handleReject = async (requestNo: string) => {
+    const res = await rejectMaterialRequest(requestNo);
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setRequests((prev) =>
+      prev.map((item) => (item.id === requestNo ? { ...item, status: res.status } : item))
+    );
+    setToast(`ปฏิเสธรายการ ${requestNo} เรียบร้อยแล้ว`);
   };
 
   return (
@@ -90,7 +141,7 @@ export function MaterialRequestView() {
               sx={{ borderRadius: '10px' }}
             >
               <MenuItem value="">เลือก Job</MenuItem>
-              {INITIAL_TICKETS.slice(0, 6).map((t) => (
+              {tickets.slice(0, 12).map((t) => (
                 <MenuItem key={t.id} value={t.id}>{t.id}</MenuItem>
               ))}
             </Select>
@@ -107,7 +158,7 @@ export function MaterialRequestView() {
               sx={{ borderRadius: '10px' }}
             >
               <MenuItem value="">เลือกอะไหล่</MenuItem>
-              {INITIAL_SPARE_PARTS.map((p) => (
+              {parts.map((p) => (
                 <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>
               ))}
             </Select>
@@ -185,8 +236,22 @@ export function MaterialRequestView() {
                         borderRadius: 99,
                         fontSize: 11.5,
                         fontWeight: 700,
-                        bgcolor: r.status === 'อนุมัติแล้ว' ? '#dcfce7' : '#fef3c7',
-                        color: r.status === 'อนุมัติแล้ว' ? '#15803d' : '#92400e',
+                        bgcolor:
+                          r.status === 'เบิก ERP แล้ว'
+                            ? '#dcfce7'
+                            : r.status === 'อนุมัติแล้ว'
+                              ? '#dbeafe'
+                              : r.status === 'ปฏิเสธ'
+                                ? '#fee2e2'
+                                : '#fef3c7',
+                        color:
+                          r.status === 'เบิก ERP แล้ว'
+                            ? '#15803d'
+                            : r.status === 'อนุมัติแล้ว'
+                              ? '#1d4ed8'
+                              : r.status === 'ปฏิเสธ'
+                                ? '#b91c1c'
+                                : '#92400e',
                       }}
                     >
                       {r.status}
@@ -196,21 +261,40 @@ export function MaterialRequestView() {
                   <TableCell>
                     <Stack direction="row" spacing={1}>
                       {r.status === 'รออนุมัติ' && (
-                        <Button
-                          size="small"
-                          onClick={() =>
-                            setRequests((prev) =>
-                              prev.map((item) =>
-                                item.id === r.id
-                                  ? { ...item, status: 'อนุมัติแล้ว', erpDocNo: `ERP-IS-${88250}` }
-                                  : item
-                              )
-                            )
-                          }
-                          sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px' }}
-                        >
-                          อนุมัติ
-                        </Button>
+                        <>
+                          <Button
+                            size="small"
+                            onClick={() => handleApprove(r.id)}
+                            sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px' }}
+                          >
+                            อนุมัติ + เบิก ERP
+                          </Button>
+                          <Button
+                            size="small"
+                            onClick={() => handleReject(r.id)}
+                            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px' }}
+                          >
+                            ปฏิเสธ
+                          </Button>
+                        </>
+                      )}
+                      {r.status === 'อนุมัติแล้ว' && (
+                        <>
+                          <Button
+                            size="small"
+                            onClick={() => handleIssue(r.id)}
+                            sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px' }}
+                          >
+                            เบิก ERP / ตัดสต๊อก
+                          </Button>
+                          <Button
+                            size="small"
+                            onClick={() => handleReject(r.id)}
+                            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px' }}
+                          >
+                            ปฏิเสธ
+                          </Button>
+                        </>
                       )}
                     </Stack>
                   </TableCell>

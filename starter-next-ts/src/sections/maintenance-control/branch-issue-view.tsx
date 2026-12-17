@@ -1,33 +1,387 @@
 'use client';
 
-import { useState } from 'react';
+import type { StockReportData, BranchIssueInitialData } from './server-data';
+
+import { useRef, useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
+import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
+import TableRow from '@mui/material/TableRow';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import TableContainer from '@mui/material/TableContainer';
 
 import { Iconify } from 'src/components/iconify';
 
-import { CURRENT_USER } from './mock-data';
-import { MC_COLORS, mcCardSx, mcDarkBtnSx, mcOutlinedBtnSx, mcPrimaryBtnSx } from './theme';
 import { McPageShell } from './components/mc-shell';
+import { useMcCurrentUser } from './context/current-user-context';
+import {
+  fetchStockReport,
+  createStockReturn,
+  createStockTransfer,
+} from './actions';
+import {
+  mcCardSx,
+  MC_COLORS,
+  mcDarkBtnSx,
+  mcPrimaryBtnSx,
+  mcOutlinedBtnSx,
+} from './theme';
 
 // ----------------------------------------------------------------------
 
-export function BranchIssueView() {
-  const [issueMode, setIssueMode] = useState<'branch' | 'loan' | 'assembly'>('branch');
-  const [returnTab, setReturnTab] = useState<'return' | 'receive' | 'cancel'>('return');
-  const [reportTab, setReportTab] = useState<'stock' | 'in' | 'out' | 'move'>('stock');
-  const [reportPeriod, setReportPeriod] = useState('monthly');
-  const [dateFrom, setDateFrom] = useState('2026-12-01');
-  const [dateTo, setDateTo] = useState('2026-12-16');
+type IssueMode = 'branch' | 'loan' | 'assembly';
+type ReturnTab = 'return' | 'receive' | 'cancel';
+type ReportTab = 'stock' | 'in' | 'out' | 'move';
+type ReportPeriod = 'day' | 'monthly' | 'years' | 'custom';
+
+const MODE_LABEL: Record<IssueMode, string> = {
+  branch: 'จ่ายสาขา',
+  loan: 'ยืมทดสอบ',
+  assembly: 'นำไปประกอบ',
+};
+
+const RETURN_TYPE_BY_TAB: Record<ReturnTab, 'loan_return' | 'assembly_receive' | 'cancel'> = {
+  return: 'loan_return',
+  receive: 'assembly_receive',
+  cancel: 'cancel',
+};
+
+const EMPTY_REPORT: StockReportData = {
+  summary: {
+    skuCount: 0,
+    totalStockQty: 0,
+    receivedQty: 0,
+    issuedQty: 0,
+    totalStockValue: 0,
+  },
+  range: { from: '', to: '' },
+  rows: [],
+};
+
+function defaultBangkokDateTime() {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
+function formatBaht(value: number) {
+  return value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
+  const user = useMcCurrentUser();
+
+  const parts = data.parts;
+  const [items, setItems] = useState<{ partId: string; qty: number }[]>([]);
+  const [issueMode, setIssueMode] = useState<IssueMode>('branch');
+  const [sourceBranchId, setSourceBranchId] = useState(data.branches[0]?.id ?? '');
+  const [destBranchId, setDestBranchId] = useState(data.branches[1]?.id ?? data.branches[0]?.id ?? '');
+  const [sourceAddress, setSourceAddress] = useState('');
+  const [transferAt, setTransferAt] = useState(defaultBangkokDateTime);
+  const [barcode, setBarcode] = useState('');
+  const [pickerPartId, setPickerPartId] = useState('');
+  const [senderName, setSenderName] = useState('');
+  const [receiverName, setReceiverName] = useState('');
+  const [note, setNote] = useState('');
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
+  const [sigKeyer, setSigKeyer] = useState<File | null>(null);
+  const [sigSender, setSigSender] = useState<File | null>(null);
+  const [sigReceiver, setSigReceiver] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [returnTab, setReturnTab] = useState<ReturnTab>('return');
+  const [returnRefDocNo, setReturnRefDocNo] = useState('');
+  const [returnAt, setReturnAt] = useState(defaultBangkokDateTime);
+  const [returnNote, setReturnNote] = useState('');
+  const [returnQty, setReturnQty] = useState<Record<string, string>>({});
+  const [returnSubmitting, setReturnSubmitting] = useState(false);
+
+  const [reportTab, setReportTab] = useState<ReportTab>('stock');
+  const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('monthly');
+  const [reportDate, setReportDate] = useState(data.today);
+  const [reportMonth, setReportMonth] = useState(data.month);
+  const [dateFrom, setDateFrom] = useState(`${data.month}-01`);
+  const [dateTo, setDateTo] = useState(data.today);
+  const [reportSearch, setReportSearch] = useState('');
+  const [report, setReport] = useState<StockReportData>(data.initialReport ?? EMPTY_REPORT);
+  const [reportLoading, setReportLoading] = useState(false);
+
+  const [docSearch, setDocSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+
+  const evidenceInputRef = useRef<HTMLInputElement>(null);
+  const sigKeyerInputRef = useRef<HTMLInputElement>(null);
+  const sigSenderInputRef = useRef<HTMLInputElement>(null);
+  const sigReceiverInputRef = useRef<HTMLInputElement>(null);
+
+  const partMap = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
+  const itemLines = useMemo(
+    () =>
+      items.map((item) => {
+        const part = partMap.get(item.partId);
+        const unitCost = part?.costPerUnit ?? 0;
+        return {
+          ...item,
+          part,
+          unitCost,
+          amount: unitCost * item.qty,
+        };
+      }),
+    [items, partMap]
+  );
+  const totalQty = itemLines.reduce((sum, line) => sum + line.qty, 0);
+  const totalAmount = itemLines.reduce((sum, line) => sum + line.amount, 0);
+
+  const availableReturnDocs = useMemo(() => data.docs.filter((doc) => {
+      if (doc.status !== 'confirmed') return false;
+      if (returnTab === 'return') return doc.mode === 'loan';
+      if (returnTab === 'receive') return doc.mode === 'assembly';
+      return true;
+    }), [data.docs, returnTab]);
+
+  const selectedReturnDoc = useMemo(
+    () => availableReturnDocs.find((doc) => doc.docNo === returnRefDocNo) ?? null,
+    [availableReturnDocs, returnRefDocNo]
+  );
+
+  const filteredDocs = useMemo(() => {
+    const q = docSearch.trim().toLowerCase();
+    if (!q) return data.docs;
+    return data.docs.filter((doc) =>
+      [
+        doc.docNo,
+        doc.sourceBranchName,
+        doc.destBranchName,
+        doc.keyerName,
+        doc.senderName,
+        doc.receiverName,
+        ...doc.items.map((item) => `${item.partCode} ${item.partName}`),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [data.docs, docSearch]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setReportLoading(true);
+    fetchStockReport({
+      tab: reportTab,
+      period: reportPeriod,
+      date: reportDate,
+      month: reportMonth,
+      from: dateFrom,
+      to: dateTo,
+      search: reportSearch,
+    })
+      .then((res) => {
+        if (!cancelled) setReport(res);
+      })
+      .catch(() => {
+        if (!cancelled) setToast('โหลดรายงานสต๊อกไม่สำเร็จ');
+      })
+      .finally(() => {
+        if (!cancelled) setReportLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reportTab, reportPeriod, reportDate, reportMonth, dateFrom, dateTo, reportSearch]);
+
+  const addPart = (partId: string, qty = 1) => {
+    if (!partId) return;
+    setItems((prev) => {
+      const existing = prev.find((x) => x.partId === partId);
+      if (existing) {
+        return prev.map((x) => (x.partId === partId ? { ...x, qty: x.qty + qty } : x));
+      }
+      return [...prev, { partId, qty }];
+    });
+  };
+
+  const handleBarcodeEnter = () => {
+    const code = barcode.trim().toLowerCase();
+    if (!code) return;
+    const found = parts.find(
+      (p) =>
+        p.barcode.toLowerCase() === code ||
+        p.code.toLowerCase() === code ||
+        p.name.toLowerCase().includes(code)
+    );
+    if (!found) {
+      setToast('ไม่พบอะไหล่ที่ค้นหา');
+      return;
+    }
+    addPart(found.id, 1);
+    setBarcode('');
+  };
+
+  const updateItemQty = (partId: string, qty: number) => {
+    setItems((prev) =>
+      prev
+        .map((x) => (x.partId === partId ? { ...x, qty: Math.max(0, Math.floor(qty || 0)) } : x))
+        .filter((x) => x.qty > 0)
+    );
+  };
+
+  const removeItem = (partId: string) => {
+    setItems((prev) => prev.filter((x) => x.partId !== partId));
+  };
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    if (!sourceBranchId || !destBranchId) {
+      setToast('กรุณาเลือกสาขาต้นทางและปลายทาง');
+      return;
+    }
+    if (items.length === 0) {
+      setToast('กรุณาเพิ่มรายการอะไหล่');
+      return;
+    }
+    if (evidenceFiles.length === 0) {
+      setToast('กรุณาแนบรูปหลักฐานการส่งออกอย่างน้อย 1 รูป');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.append('mode', issueMode);
+      formData.append('sourceBranchId', sourceBranchId);
+      formData.append('destBranchId', destBranchId);
+      formData.append('sourceAddress', sourceAddress);
+      formData.append('transferAt', transferAt);
+      formData.append('senderName', senderName);
+      formData.append('receiverName', receiverName);
+      formData.append('note', note);
+      formData.append(
+        'items',
+        JSON.stringify(items.map((x) => ({ partId: Number(x.partId), qty: x.qty })))
+      );
+      evidenceFiles.forEach((file) => formData.append('evidence', file));
+      if (sigKeyer) formData.append('signatureKeyer', sigKeyer);
+      if (sigSender) formData.append('signatureSender', sigSender);
+      if (sigReceiver) formData.append('signatureReceiver', sigReceiver);
+
+      const res = await createStockTransfer(formData);
+      if (!res.ok) {
+        setToast(res.error);
+        return;
+      }
+      setItems([]);
+      setEvidenceFiles([]);
+      setSigKeyer(null);
+      setSigSender(null);
+      setSigReceiver(null);
+      if (senderName) setSenderName('');
+      if (receiverName) setReceiverName('');
+      setNote('');
+      setToast(`ยืนยันเอกสาร ${res.docNo} และตัดสต๊อกเรียบร้อยแล้ว`);
+      setTimeout(() => window.location.reload(), 900);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'ยืนยันเบิกจ่ายไม่สำเร็จ');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const selectReturnDoc = (docNo: string) => {
+    setReturnRefDocNo(docNo);
+    const doc = availableReturnDocs.find((d) => d.docNo === docNo);
+    if (!doc) {
+      setReturnQty({});
+      return;
+    }
+    const next: Record<string, string> = {};
+    doc.items.forEach((item) => {
+      next[item.partId] = String(item.qty);
+    });
+    setReturnQty(next);
+  };
+
+  const handleReturnSubmit = async () => {
+    if (returnSubmitting) return;
+    if (!selectedReturnDoc) {
+      setToast('กรุณาเลือกเอกสารอ้างอิง');
+      return;
+    }
+    const returnItems = Object.entries(returnQty)
+      .map(([partId, qty]) => ({ partId: Number(partId), qty: Math.floor(Number(qty)) }))
+      .filter((x) => Number.isInteger(x.partId) && x.partId > 0 && x.qty > 0);
+    if (returnItems.length === 0) {
+      setToast('กรุณาระบุจำนวนที่ต้องการคืนอย่างน้อย 1 รายการ');
+      return;
+    }
+
+    setReturnSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.append('returnType', RETURN_TYPE_BY_TAB[returnTab]);
+      formData.append('refDocNo', selectedReturnDoc.docNo);
+      formData.append('returnedAt', returnAt);
+      formData.append('note', returnNote);
+      formData.append('items', JSON.stringify(returnItems));
+
+      const res = await createStockReturn(formData);
+      if (!res.ok) {
+        setToast(res.error);
+        return;
+      }
+      setToast(`บันทึกเอกสาร ${res.docNo} และคืนสต๊อกเรียบร้อยแล้ว`);
+      setReturnRefDocNo('');
+      setReturnQty({});
+      setReturnNote('');
+      setTimeout(() => window.location.reload(), 900);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'บันทึกการคืนไม่สำเร็จ');
+    } finally {
+      setReturnSubmitting(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers =
+      reportTab === 'stock'
+        ? ['รหัส', 'ชื่อ', 'หน่วย', 'คงเหลือ', 'จุดสั่งซื้อ', 'ต้นทุน/หน่วย', 'มูลค่า']
+        : reportTab === 'move'
+          ? ['วันเวลา', 'รหัส', 'ชื่อ', 'ประเภท', 'เปลี่ยนแปลง', 'คงเหลือ', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ']
+          : ['วันเวลา', 'รหัส', 'ชื่อ', 'จำนวน', 'หน่วย', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ'];
+    const lines = report.rows.map((row) =>
+      reportTab === 'stock'
+        ? [row.code, row.name, row.unit, row.stockQty, row.reorderPoint, row.costPerUnit, row.value]
+        : reportTab === 'move'
+          ? [row.date, row.code, row.name, row.movementType, row.change, row.balance, row.refDoc, row.actor]
+          : [row.date, row.code, row.name, row.qty, row.unit, row.refDoc, row.actor]
+    );
+    const csv = [headers, ...lines]
+      .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `stock-report-${reportTab}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const reportHeaders =
+    reportTab === 'stock'
+      ? ['รหัส', 'ชื่ออะไหล่', 'หน่วย', 'คงเหลือ', 'จุดสั่งซื้อ', 'ต้นทุน/หน่วย', 'มูลค่า']
+      : reportTab === 'move'
+        ? ['วันเวลา', 'รหัส', 'ชื่ออะไหล่', 'ประเภท', 'เปลี่ยนแปลง', 'คงเหลือ', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ']
+        : ['วันเวลา', 'รหัส', 'ชื่ออะไหล่', 'จำนวน', 'หน่วย', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ'];
 
   return (
     <McPageShell
@@ -60,7 +414,7 @@ export function BranchIssueView() {
               whiteSpace: 'nowrap',
             }}
           >
-            0 รายการ · 0.00 บาท
+            {totalQty} รายการ · {formatBaht(totalAmount)} บาท
           </Box>
         </Stack>
 
@@ -75,7 +429,7 @@ export function BranchIssueView() {
             return (
               <Grid key={m.key} size={{ xs: 12, md: 4 }}>
                 <Box
-                  onClick={() => setIssueMode(m.key as 'branch' | 'loan' | 'assembly')}
+                  onClick={() => setIssueMode(m.key as IssueMode)}
                   sx={{
                     p: 2,
                     borderRadius: '14px',
@@ -95,25 +449,132 @@ export function BranchIssueView() {
         <Grid container spacing={2} sx={{ mb: 2 }}>
           <Grid size={{ xs: 12, md: 6 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สาขาต้นทาง</Typography>
-            <TextField fullWidth size="small" value="ศูนย์กระจายสินค้า (สาขาจำลอง)" InputProps={{ readOnly: true }} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f6f8f6' } }} />
+            <Select
+              fullWidth
+              size="small"
+              value={sourceBranchId}
+              onChange={(e) => setSourceBranchId(e.target.value)}
+              sx={{ borderRadius: '10px' }}
+            >
+              {data.branches.map((b) => (
+                <MenuItem key={b.id} value={b.id}>
+                  {b.code} · {b.name}
+                </MenuItem>
+              ))}
+            </Select>
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สาขาปลายทาง</Typography>
-            <TextField fullWidth size="small" placeholder="พิมพ์ค้นหา หรือเลือกสาขาปลายทาง" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <Select
+              fullWidth
+              size="small"
+              value={destBranchId}
+              onChange={(e) => setDestBranchId(e.target.value)}
+              sx={{ borderRadius: '10px' }}
+            >
+              {data.branches.map((b) => (
+                <MenuItem key={b.id} value={b.id}>
+                  {b.code} · {b.name}
+                </MenuItem>
+              ))}
+            </Select>
           </Grid>
           <Grid size={{ xs: 12 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ที่อยู่สาขาต้นทาง</Typography>
-            <TextField fullWidth size="small" value="เลขที่ 999 หมู่ 1 ตำบลตัวอย่าง อำเภอเมือง จังหวัดพระนครศรีอยุธยา (ข้อมูลจำลอง)" InputProps={{ readOnly: true }} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f6f8f6' } }} />
+            <TextField
+              fullWidth
+              size="small"
+              placeholder="ระบุที่อยู่ต้นทาง (ถ้ามี)"
+              value={sourceAddress}
+              onChange={(e) => setSourceAddress(e.target.value)}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
           </Grid>
-          <Grid size={{ xs: 12 }}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ยิงบาร์โค้ด หรือค้นหาชื่อ/รหัสอะไหล่</Typography>
-            <TextField fullWidth size="small" placeholder="สแกนบาร์โค้ด หรือพิมพ์ชื่อสินค้า" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <TextField
+              fullWidth
+              size="small"
+              placeholder="สแกนบาร์โค้ด แล้วกด Enter"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleBarcodeEnter();
+                }
+              }}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลือกอะไหล่จากรายการ</Typography>
+            <Select
+              fullWidth
+              size="small"
+              displayEmpty
+              value={pickerPartId}
+              onChange={(e) => {
+                addPart(e.target.value, 1);
+                setPickerPartId('');
+              }}
+              sx={{ borderRadius: '10px' }}
+            >
+              <MenuItem value="">เลือกอะไหล่</MenuItem>
+              {parts.map((p) => (
+                <MenuItem key={p.id} value={p.id}>
+                  {p.code} · {p.name} (คงเหลือ {p.stockQty} {p.unit})
+                </MenuItem>
+              ))}
+            </Select>
           </Grid>
         </Grid>
 
-        <Box sx={{ py: 3, mb: 2.5, textAlign: 'center', borderRadius: '12px', bgcolor: '#f8faf9', border: `1px dashed ${MC_COLORS.cardBorder}`, color: MC_COLORS.textMuted, fontSize: 13 }}>
-          ยังไม่มีรายการ — สแกนหรือค้นหาอะไหล่ด้านบน
-        </Box>
+        {itemLines.length === 0 ? (
+          <Box sx={{ py: 3, mb: 2.5, textAlign: 'center', borderRadius: '12px', bgcolor: '#f8faf9', border: `1px dashed ${MC_COLORS.cardBorder}`, color: MC_COLORS.textMuted, fontSize: 13 }}>
+            ยังไม่มีรายการ — สแกนหรือค้นหาอะไหล่ด้านบน
+          </Box>
+        ) : (
+          <Box sx={{ mb: 2.5, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
+            <TableContainer>
+              <Table size="small">
+                <TableHead>
+                  <TableRow sx={{ bgcolor: '#f3f6f4' }}>
+                    {['รหัส', 'ชื่ออะไหล่', 'หน่วย', 'คงเหลือ', 'จำนวนเบิก', 'ต้นทุน/หน่วย', 'รวม', ''].map((h) => (
+                      <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {itemLines.map((line) => (
+                    <TableRow key={line.partId}>
+                      <TableCell sx={{ fontWeight: 700 }}>{line.part?.code ?? '-'}</TableCell>
+                      <TableCell>{line.part?.name ?? '-'}</TableCell>
+                      <TableCell>{line.part?.unit ?? '-'}</TableCell>
+                      <TableCell>{line.part?.stockQty ?? 0}</TableCell>
+                      <TableCell>
+                        <TextField
+                          size="small"
+                          type="number"
+                          value={line.qty}
+                          onChange={(e) => updateItemQty(line.partId, Number(e.target.value))}
+                          sx={{ width: 90, '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
+                        />
+                      </TableCell>
+                      <TableCell>{formatBaht(line.unitCost)}</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>{formatBaht(line.amount)}</TableCell>
+                      <TableCell>
+                        <Button size="small" color="error" onClick={() => removeItem(line.partId)}>
+                          ลบ
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Box>
+        )}
 
         {/* Evidence photo box */}
         <Box sx={{ p: 2, mb: 2.5, borderRadius: '14px', bgcolor: '#f8fbf9', border: `1px solid ${MC_COLORS.greenBorder}` }}>
@@ -127,20 +588,57 @@ export function BranchIssueView() {
             </Grid>
             <Grid size={{ xs: 12, md: 3 }}>
               <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>วันที่และเวลานำสินค้าออก</Typography>
-              <TextField fullWidth size="small" type="datetime-local" defaultValue="2026-12-15T22:58" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }} />
+              <TextField
+                fullWidth
+                size="small"
+                type="datetime-local"
+                value={transferAt}
+                onChange={(e) => setTransferAt(e.target.value)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
+              />
             </Grid>
             <Grid size={{ xs: 12, md: 5.5 }}>
+              <input
+                ref={evidenceInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  const picked = e.target.files;
+                  if (picked && picked.length > 0) {
+                    setEvidenceFiles((prev) => [...prev, ...Array.from(picked)]);
+                  }
+                  e.target.value = '';
+                }}
+              />
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-                <Button fullWidth variant="contained" startIcon={<Iconify icon="solar:camera-add-bold" width={18} />} onClick={() => setToast('จำลองการเปิดกล้องถ่ายรูป')} sx={mcDarkBtnSx}>
-                  เปิดกล้องถ่ายรูป
+                <Button
+                  fullWidth
+                  variant="contained"
+                  startIcon={<Iconify icon="solar:camera-add-bold" width={18} />}
+                  onClick={() => evidenceInputRef.current?.click()}
+                  sx={mcDarkBtnSx}
+                >
+                  เลือก/ถ่ายรูปหลักฐาน
                 </Button>
-                <Button fullWidth variant="outlined" startIcon={<Iconify icon="solar:gallery-add-bold" width={18} />} onClick={() => setToast('จำลองการเลือกรูปจากเครื่อง')} sx={mcOutlinedBtnSx}>
-                  เลือกจากเครื่อง
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  disabled={evidenceFiles.length === 0}
+                  onClick={() => setEvidenceFiles([])}
+                  sx={mcOutlinedBtnSx}
+                >
+                  ล้างรูป
                 </Button>
               </Stack>
               <Stack direction="row" justifyContent="space-between" sx={{ mt: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.greenText }}>รูปที่แนบแล้ว 0 รูป</Typography>
-                <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>เพิ่มได้ต่อเนื่องไม่จำกัดจำนวน · ต้องมีอย่างน้อย 1 รูป</Typography>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.greenText }}>
+                  รูปที่แนบแล้ว {evidenceFiles.length} รูป
+                </Typography>
+                <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+                  ต้องมีอย่างน้อย 1 รูป
+                </Typography>
               </Stack>
             </Grid>
           </Grid>
@@ -150,29 +648,68 @@ export function BranchIssueView() {
         <Grid container spacing={2} sx={{ mb: 2 }}>
           <Grid size={{ xs: 12, md: 4 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ชื่อผู้คีย์เบิก</Typography>
-            <TextField fullWidth size="small" value={CURRENT_USER.name} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <TextField fullWidth size="small" value={user?.fullName ?? '-'} InputProps={{ readOnly: true }} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f6f8f6' } }} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ชื่อผู้จัดส่งออก</Typography>
-            <TextField fullWidth size="small" placeholder="ชื่อ-นามสกุล" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <TextField fullWidth size="small" placeholder="ชื่อ-นามสกุล" value={senderName} onChange={(e) => setSenderName(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ชื่อผู้รับสินค้าปลายทาง</Typography>
-            <TextField fullWidth size="small" placeholder="ชื่อ-นามสกุล" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <TextField fullWidth size="small" placeholder="ชื่อ-นามสกุล" value={receiverName} onChange={(e) => setReceiverName(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
           </Grid>
           <Grid size={{ xs: 12 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>หมายเหตุ</Typography>
-            <TextField fullWidth multiline rows={2} placeholder="เลขอ้างอิง รถขนส่ง หรือรายละเอียดเพิ่มเติม" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <TextField fullWidth multiline rows={2} placeholder="เลขอ้างอิง รถขนส่ง หรือรายละเอียดเพิ่มเติม" value={note} onChange={(e) => setNote(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
           </Grid>
         </Grid>
 
         {/* 3 Signature boxes */}
         <Grid container spacing={2} sx={{ mb: 2.5 }}>
-          {['ลายเซ็นผู้คีย์โอนออก (ไม่บังคับ)', 'ลายเซ็นผู้จัดส่งออก (ไม่บังคับ)', 'ลายเซ็นผู้รับสินค้าปลายทาง (ไม่บังคับ)'].map((sig) => (
-            <Grid key={sig} size={{ xs: 12, md: 4 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>{sig}</Typography>
-              <Box sx={{ height: 96, borderRadius: '12px', border: `1px dashed ${MC_COLORS.cardBorder}`, bgcolor: '#fcfdfc' }} />
-              <Button size="small" variant="outlined" sx={{ ...mcOutlinedBtnSx, mt: 1, py: 0.4, px: 1.5, fontSize: 12 }}>
+          {[
+            { label: 'ลายเซ็นผู้คีย์โอนออก (ไม่บังคับ)', file: sigKeyer, setFile: setSigKeyer, ref: sigKeyerInputRef },
+            { label: 'ลายเซ็นผู้จัดส่งออก (ไม่บังคับ)', file: sigSender, setFile: setSigSender, ref: sigSenderInputRef },
+            { label: 'ลายเซ็นผู้รับสินค้าปลายทาง (ไม่บังคับ)', file: sigReceiver, setFile: setSigReceiver, ref: sigReceiverInputRef },
+          ].map((sig) => (
+            <Grid key={sig.label} size={{ xs: 12, md: 4 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>{sig.label}</Typography>
+              <input
+                ref={sig.ref}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const picked = e.target.files?.[0];
+                  if (picked) sig.setFile(picked);
+                  e.target.value = '';
+                }}
+              />
+              <Box
+                onClick={() => sig.ref.current?.click()}
+                sx={{
+                  height: 96,
+                  borderRadius: '12px',
+                  border: `1px dashed ${MC_COLORS.cardBorder}`,
+                  bgcolor: '#fcfdfc',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  px: 1.5,
+                  textAlign: 'center',
+                  color: MC_COLORS.textSecondary,
+                  fontSize: 12.5,
+                }}
+              >
+                {sig.file ? `แนบแล้ว: ${sig.file.name}` : 'คลิกเพื่อแนบรูปลายเซ็น'}
+              </Box>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={!sig.file}
+                onClick={() => sig.setFile(null)}
+                sx={{ ...mcOutlinedBtnSx, mt: 1, py: 0.4, px: 1.5, fontSize: 12 }}
+              >
                 ล้างลายเซ็น
               </Button>
             </Grid>
@@ -180,8 +717,8 @@ export function BranchIssueView() {
         </Grid>
 
         <Stack direction="row" justifyContent="flex-end">
-          <Button variant="contained" onClick={() => setToast('จำลองการยืนยันเบิกจ่ายและตัดสต๊อก')} sx={mcPrimaryBtnSx}>
-            ยืนยันเบิกจ่ายและตัดสต๊อก
+          <Button variant="contained" disabled={submitting} onClick={handleConfirm} sx={mcPrimaryBtnSx}>
+            {submitting ? 'กำลังบันทึก...' : 'ยืนยันเบิกจ่ายและตัดสต๊อก'}
           </Button>
         </Stack>
       </Box>
@@ -198,7 +735,11 @@ export function BranchIssueView() {
             return (
               <Box
                 key={t.key}
-                onClick={() => setReturnTab(t.key as 'return' | 'receive' | 'cancel')}
+                onClick={() => {
+                  setReturnTab(t.key as ReturnTab);
+                  setReturnRefDocNo('');
+                  setReturnQty({});
+                }}
                 sx={{
                   flex: 1,
                   textAlign: 'center',
@@ -219,14 +760,97 @@ export function BranchIssueView() {
           <Grid container spacing={2} alignItems="center">
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText }}>RETURN TO STOCK</Typography>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>คืนสินค้าเข้าคลังด้วยเลขที่ใบเบิก</Typography>
-              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>รองรับการคืนบางส่วนและคืนเพิ่มภายหลังจนกว่าจะครบ</Typography>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                {returnTab === 'return'
+                  ? 'คืนสินค้าที่นำไปทดสอบเข้าคลัง'
+                  : returnTab === 'receive'
+                    ? 'รับสินค้าชุดหลังประกอบเข้าคลัง'
+                    : 'ยกเลิกใบเบิกและคืนสต๊อก'}
+              </Typography>
+              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+                รองรับการคืนบางส่วนและคืนเพิ่มภายหลังจนกว่าจะครบ
+              </Typography>
             </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลขที่เอกสาร</Typography>
-              <TextField fullWidth size="small" placeholder="เช่น BI-261201-0012-AB12" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <Grid size={{ xs: 12, md: 3 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลขที่เอกสารอ้างอิง</Typography>
+              <Select
+                fullWidth
+                size="small"
+                displayEmpty
+                value={returnRefDocNo}
+                onChange={(e) => selectReturnDoc(e.target.value)}
+                sx={{ borderRadius: '10px' }}
+              >
+                <MenuItem value="">เลือกเอกสาร</MenuItem>
+                {availableReturnDocs.map((doc) => (
+                  <MenuItem key={doc.id} value={doc.docNo}>
+                    {doc.docNo} · {doc.sourceBranchName} → {doc.destBranchName}
+                  </MenuItem>
+                ))}
+              </Select>
+            </Grid>
+            <Grid size={{ xs: 12, md: 3 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>วันที่คืน/รับกลับ</Typography>
+              <TextField
+                fullWidth
+                size="small"
+                type="datetime-local"
+                value={returnAt}
+                onChange={(e) => setReturnAt(e.target.value)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+              />
             </Grid>
           </Grid>
+
+          {selectedReturnDoc && (
+            <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ bgcolor: '#f3f6f4' }}>
+                      {['รหัส', 'ชื่ออะไหล่', 'จำนวนในเอกสาร', 'หน่วย', 'จำนวนที่คืน'].map((h) => (
+                        <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {selectedReturnDoc.items.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell sx={{ fontWeight: 700 }}>{item.partCode}</TableCell>
+                        <TableCell>{item.partName}</TableCell>
+                        <TableCell>{item.qty}</TableCell>
+                        <TableCell>{item.unit}</TableCell>
+                        <TableCell>
+                          <TextField
+                            size="small"
+                            type="number"
+                            value={returnQty[item.partId] ?? ''}
+                            onChange={(e) =>
+                              setReturnQty((prev) => ({ ...prev, [item.partId]: e.target.value }))
+                            }
+                            sx={{ width: 100, '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ p: 2 }} alignItems={{ sm: 'center' }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="หมายเหตุการคืน"
+                  value={returnNote}
+                  onChange={(e) => setReturnNote(e.target.value)}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
+                <Button variant="contained" disabled={returnSubmitting} onClick={handleReturnSubmit} sx={{ ...mcPrimaryBtnSx, whiteSpace: 'nowrap' }}>
+                  {returnSubmitting ? 'กำลังบันทึก...' : 'บันทึกการคืน'}
+                </Button>
+              </Stack>
+            </Box>
+          )}
         </Box>
       </Box>
 
@@ -239,8 +863,8 @@ export function BranchIssueView() {
             <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>ตรวจสอบยอดคงเหลือ รับเข้า จ่ายออก และความเคลื่อนไหวตามช่วงเวลา</Typography>
           </Box>
           <Stack direction="row" spacing={1}>
-            <Button size="small" variant="outlined" sx={mcOutlinedBtnSx}>ส่งออก CSV</Button>
-            <Button size="small" variant="contained" sx={mcPrimaryBtnSx}>พิมพ์ / PDF</Button>
+            <Button size="small" variant="outlined" onClick={handleExportCsv} sx={mcOutlinedBtnSx}>ส่งออก CSV</Button>
+            <Button size="small" variant="contained" onClick={() => window.print()} sx={mcPrimaryBtnSx}>พิมพ์ / PDF</Button>
           </Stack>
         </Stack>
 
@@ -255,7 +879,7 @@ export function BranchIssueView() {
             return (
               <Box
                 key={tab.key}
-                onClick={() => setReportTab(tab.key as 'stock' | 'in' | 'out' | 'move')}
+                onClick={() => setReportTab(tab.key as ReportTab)}
                 sx={{
                   flex: 1,
                   textAlign: 'center',
@@ -274,11 +898,11 @@ export function BranchIssueView() {
         </Stack>
 
         <Box sx={{ p: 2.5 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>
+          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} sx={{ mb: 2 }} flexWrap="wrap" useFlexGap>
             <Select
               size="small"
               value={reportPeriod}
-              onChange={(e) => setReportPeriod(e.target.value)}
+              onChange={(e) => setReportPeriod(e.target.value as ReportPeriod)}
               sx={{ minWidth: 150, borderRadius: '10px' }}
             >
               <MenuItem value="day">รายวัน</MenuItem>
@@ -286,49 +910,70 @@ export function BranchIssueView() {
               <MenuItem value="years">รายปี</MenuItem>
               <MenuItem value="custom">กำหนดช่วงวันที่</MenuItem>
             </Select>
-            {reportPeriod === 'custom' ? (
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'center' }}>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
-                    จาก
-                  </Typography>
-                  <TextField
-                    size="small"
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', fontWeight: 700 } }}
-                  />
-                </Stack>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
-                    ถึง
-                  </Typography>
-                  <TextField
-                    size="small"
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', fontWeight: 700 } }}
-                  />
-                </Stack>
-              </Stack>
-            ) : (
-              <TextField size="small" type="month" defaultValue="2026-12" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+
+            {reportPeriod === 'day' && (
+              <TextField
+                size="small"
+                type="date"
+                value={reportDate}
+                onChange={(e) => setReportDate(e.target.value)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+              />
             )}
-            <TextField size="small" fullWidth placeholder="ค้นหารหัส บาร์โค้ด หรือชื่อสินค้า" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            {(reportPeriod === 'monthly' || reportPeriod === 'years') && (
+              <TextField
+                size="small"
+                type="month"
+                value={reportMonth}
+                onChange={(e) => setReportMonth(e.target.value)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+              />
+            )}
+            {reportPeriod === 'custom' && (
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'center' }}>
+                <TextField
+                  size="small"
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
+                <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
+                  ถึง
+                </Typography>
+                <TextField
+                  size="small"
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
+              </Stack>
+            )}
+            <TextField
+              size="small"
+              placeholder="ค้นหารหัส บาร์โค้ด หรือชื่อสินค้า"
+              value={reportSearch}
+              onChange={(e) => setReportSearch(e.target.value)}
+              sx={{ flexGrow: 1, minWidth: 200, '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
+            {reportLoading && (
+              <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+                กำลังโหลด...
+              </Typography>
+            )}
           </Stack>
 
-          <Grid container spacing={1.5}>
+          <Grid container spacing={1.5} sx={{ mb: 2 }}>
             {[
-              { label: 'สินค้าในคลัง', value: '5', unit: 'SKU' },
-              { label: 'จำนวนคงเหลือรวม', value: '53', unit: 'หน่วย' },
-              { label: 'รับเข้าในช่วง', value: '10', unit: 'หน่วย' },
-              { label: 'จ่ายออกในช่วง', value: '3', unit: 'หน่วย' },
-              { label: 'มูลค่าสต๊อกปัจจุบัน', value: '48,510.00', unit: 'บาท' },
+              { label: 'สินค้าในคลัง', value: report.summary.skuCount.toLocaleString(), unit: 'SKU' },
+              { label: 'จำนวนคงเหลือรวม', value: report.summary.totalStockQty.toLocaleString(), unit: 'หน่วย' },
+              { label: 'รับเข้าในช่วง', value: report.summary.receivedQty.toLocaleString(), unit: 'หน่วย' },
+              { label: 'จ่ายออกในช่วง', value: report.summary.issuedQty.toLocaleString(), unit: 'หน่วย' },
+              { label: 'มูลค่าสต๊อกปัจจุบัน', value: formatBaht(report.summary.totalStockValue), unit: 'บาท' },
             ].map((k) => (
               <Grid key={k.label} size={{ xs: 6, md: 2.4 }}>
-                <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fcfdfc' }}>
+                <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fcfdfc', height: '100%' }}>
                   <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{k.label}</Typography>
                   <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{k.value}</Typography>
                   <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{k.unit}</Typography>
@@ -336,6 +981,64 @@ export function BranchIssueView() {
               </Grid>
             ))}
           </Grid>
+
+          <TableContainer sx={{ borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}` }}>
+            <Table size="small" sx={{ minWidth: 780 }}>
+              <TableHead>
+                <TableRow sx={{ bgcolor: '#f3f6f4' }}>
+                  {reportHeaders.map((h) => (
+                    <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {report.rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={reportHeaders.length} sx={{ color: MC_COLORS.textMuted }}>
+                      ไม่พบข้อมูลในช่วงเวลาที่เลือก
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  report.rows.map((row) =>
+                    reportTab === 'stock' ? (
+                      <TableRow key={row.key}>
+                        <TableCell sx={{ fontWeight: 700 }}>{row.code}</TableCell>
+                        <TableCell>{row.name}</TableCell>
+                        <TableCell>{row.unit}</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{row.stockQty}</TableCell>
+                        <TableCell>{row.reorderPoint}</TableCell>
+                        <TableCell>{formatBaht(row.costPerUnit)}</TableCell>
+                        <TableCell>{formatBaht(row.value)}</TableCell>
+                      </TableRow>
+                    ) : reportTab === 'move' ? (
+                      <TableRow key={row.key}>
+                        <TableCell>{row.date}</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{row.code}</TableCell>
+                        <TableCell>{row.name}</TableCell>
+                        <TableCell>{row.movementType}</TableCell>
+                        <TableCell sx={{ fontWeight: 800, color: row.change > 0 ? '#15803d' : '#c2410c' }}>
+                          {row.change > 0 ? `+${row.change}` : row.change}
+                        </TableCell>
+                        <TableCell>{row.balance}</TableCell>
+                        <TableCell>{row.refDoc}</TableCell>
+                        <TableCell>{row.actor}</TableCell>
+                      </TableRow>
+                    ) : (
+                      <TableRow key={row.key}>
+                        <TableCell>{row.date}</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{row.code}</TableCell>
+                        <TableCell>{row.name}</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{row.qty}</TableCell>
+                        <TableCell>{row.unit}</TableCell>
+                        <TableCell>{row.refDoc}</TableCell>
+                        <TableCell>{row.actor}</TableCell>
+                      </TableRow>
+                    )
+                  )
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
         </Box>
       </Box>
 
@@ -345,17 +1048,58 @@ export function BranchIssueView() {
           <Grid size={{ xs: 12, md: 7 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>ค้นหาเอกสารโอนออกย้อนหลัง</Typography>
             <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ค้นหาจากเลขเอกสาร สาขา ชื่อผู้เกี่ยวข้อง รหัสสินค้า บาร์โค้ด หรือชื่อสินค้า แล้วสั่งพิมพ์เป็น PDF ได้ทันที
+              ค้นหาจากเลขเอกสาร สาขา ชื่อผู้เกี่ยวข้อง รหัสสินค้า บาร์โค้ด หรือชื่อสินค้า
             </Typography>
           </Grid>
           <Grid size={{ xs: 12, md: 5 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ค้นหาเอกสาร</Typography>
-            <TextField fullWidth size="small" placeholder="เช่น BI-..., ชื่อสาขา หรือรหัสสินค้า" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
+            <TextField
+              fullWidth
+              size="small"
+              placeholder="เช่น BI-..., ชื่อสาขา หรือรหัสสินค้า"
+              value={docSearch}
+              onChange={(e) => setDocSearch(e.target.value)}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
           </Grid>
         </Grid>
-        <Box sx={{ py: 3, mt: 2, textAlign: 'center', color: MC_COLORS.textMuted, bgcolor: '#f8faf9', borderRadius: '12px' }}>
-          ยังไม่มีประวัติการเบิกอะไหล่
-        </Box>
+
+        {filteredDocs.length === 0 ? (
+          <Box sx={{ py: 3, mt: 2, textAlign: 'center', color: MC_COLORS.textMuted, bgcolor: '#f8faf9', borderRadius: '12px' }}>
+            ยังไม่มีประวัติการเบิกอะไหล่
+          </Box>
+        ) : (
+          <TableContainer sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}` }}>
+            <Table size="small" sx={{ minWidth: 900 }}>
+              <TableHead>
+                <TableRow sx={{ bgcolor: '#f3f6f4' }}>
+                  {['เลขที่เอกสาร', 'รูปแบบ', 'ต้นทาง → ปลายทาง', 'วันที่นำออก', 'ผู้คีย์', 'ยอดรวม', 'สถานะ'].map((h) => (
+                    <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredDocs.map((doc) => (
+                  <TableRow key={doc.id}>
+                    <TableCell sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{doc.docNo}</TableCell>
+                    <TableCell>{MODE_LABEL[doc.mode]}</TableCell>
+                    <TableCell>{doc.sourceBranchName} → {doc.destBranchName}</TableCell>
+                    <TableCell>{doc.transferAt}</TableCell>
+                    <TableCell>{doc.keyerName}</TableCell>
+                    <TableCell sx={{ fontWeight: 700 }}>{formatBaht(doc.totalAmount)} บาท</TableCell>
+                    <TableCell>
+                      {doc.status === 'confirmed'
+                        ? 'ยืนยันแล้ว'
+                        : doc.status === 'cancelled'
+                          ? 'ยกเลิกแล้ว'
+                          : 'ฉบับร่าง'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
       </Box>
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />

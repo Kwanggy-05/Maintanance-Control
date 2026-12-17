@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -12,28 +12,38 @@ import LinearProgress from '@mui/material/LinearProgress';
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
-import { INITIAL_TICKETS } from './mock-data';
+import type { RepairTicket } from './mock-data';
 import { McBrandBadge } from './components/mc-shell';
 import { MC_COLORS, TICKET_STATUS_META } from './theme';
 import { McDonutChart, McTvLineChart } from './components/mc-charts';
 
 // ----------------------------------------------------------------------
 
-const TV_STATUS_PILLS = [
-  { label: 'ทุกใบงาน', count: 320, active: true },
-  { label: 'รอช่างรับ', count: 14, color: '#fbbf24' },
-  { label: 'รับงาน', count: 18, color: '#60a5fa' },
-  { label: 'กำลังซ่อม', count: 4, color: '#38bdf8' },
-  { label: 'รออะไหล่', count: 6, color: '#fb923c' },
-  { label: 'รอผู้รับเหมา', count: 0, color: '#a78bfa' },
-  { label: 'ซ่อมเสร็จ', count: 0, color: '#34d399' },
-  { label: 'ต้องเปลี่ยนใหม่', count: 0, color: '#fb7185' },
-  { label: 'รอตรวจรับ', count: 0, color: '#2dd4bf' },
-  { label: 'ปิดงาน', count: 264, color: '#4ade80' },
-  { label: 'ยกเลิกงาน', count: 18, color: '#94a3b8' },
+const STATUS_PILL_CONFIG: { status?: RepairTicket['status']; label: string; color?: string }[] = [
+  { label: 'ทุกใบงาน' },
+  { status: 'waiting', label: 'รอช่างรับ', color: '#fbbf24' },
+  { status: 'accepted', label: 'รับงาน', color: '#60a5fa' },
+  { status: 'repairing', label: 'กำลังซ่อม', color: '#38bdf8' },
+  { status: 'waiting_parts', label: 'รออะไหล่', color: '#fb923c' },
+  { status: 'waiting_vendor', label: 'รอผู้รับเหมา', color: '#a78bfa' },
+  { status: 'done', label: 'ซ่อมเสร็จ', color: '#34d399' },
+  { status: 'need_replace', label: 'ต้องเปลี่ยนใหม่', color: '#fb7185' },
+  { status: 'waiting_inspect', label: 'รอตรวจรับ', color: '#2dd4bf' },
+  { status: 'closed', label: 'ปิดงาน', color: '#4ade80' },
+  { status: 'cancelled', label: 'ยกเลิกงาน', color: '#94a3b8' },
 ];
 
-export function TvRealtimeView() {
+function ticketDateKey(value?: string) {
+  if (!value) return null;
+  const datePart = value.split(' ')[0];
+  const parts = datePart.split('/');
+  if (parts.length !== 3) return null;
+  const [d, m, y] = parts;
+  return Date.UTC(Number(y) - 543, Number(m) - 1, Number(d));
+}
+
+export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicket[] }) {
+  const tickets = initialTickets;
   const [paused, setPaused] = useState(false);
   const [clock, setClock] = useState('22:56:48');
 
@@ -47,9 +57,75 @@ export function TvRealtimeView() {
     return () => clearInterval(timer);
   }, []);
 
-  const overdueList = INITIAL_TICKETS.filter((t) => t.durationHours > 48 && t.status !== 'closed');
-  const closedList = INITIAL_TICKETS.filter((t) => t.status === 'closed');
-  const waitingList = INITIAL_TICKETS.filter((t) => t.status === 'waiting' || t.status === 'accepted');
+  const overdueList = tickets.filter((t) => t.durationHours > 48 && t.status !== 'closed' && t.status !== 'cancelled');
+  const closedList = tickets.filter((t) => t.status === 'closed');
+  const waitingList = tickets.filter((t) => t.status === 'waiting' || t.status === 'accepted');
+  const openList = tickets.filter((t) => t.status !== 'closed' && t.status !== 'cancelled');
+  const cancelledList = tickets.filter((t) => t.status === 'cancelled');
+  const TV_STATUS_PILLS = STATUS_PILL_CONFIG.map((cfg, idx) => ({
+    label: cfg.label,
+    count: cfg.status ? tickets.filter((t) => t.status === cfg.status).length : tickets.length,
+    active: idx === 0,
+    color: cfg.color,
+  }));
+
+  const now = new Date();
+  const todayDisplay = new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    day: 'numeric',
+    month: 'short',
+  }).format(now);
+  const todayBE = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Bangkok',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+    .format(now)
+    .split('/');
+  const todayKey = `${todayBE[0]}/${todayBE[1]}/${Number(todayBE[2]) + 543}`;
+  const enteredToday = tickets.filter((t) => t.createdAt.startsWith(todayKey)).length;
+  const closedToday = tickets.filter((t) => t.closedAt?.startsWith(todayKey)).length;
+  const closedWithinDay = closedList.filter((t) => t.durationHours <= 24).length;
+  const closedWithinDayPct = closedList.length ? Math.round((closedWithinDay / closedList.length) * 100) : 0;
+  const closedPct = tickets.length ? Math.round((closedList.length / tickets.length) * 100) : 0;
+  const overduePct = openList.length ? Math.round((overdueList.length / openList.length) * 100) : 0;
+
+  const sectionStats = useMemo(() => {
+    const map = new Map<string, { total: number; closed: number }>();
+    tickets.forEach((t) => {
+      const cur = map.get(t.section) ?? { total: 0, closed: 0 };
+      cur.total += 1;
+      if (t.status === 'closed') cur.closed += 1;
+      map.set(t.section, cur);
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => b[1].total - a[1].total)
+      .slice(0, 2)
+      .map(([name, stat]) => ({
+        name: name === '-' ? 'ไม่ระบุส่วนงาน' : name,
+        total: stat.total,
+        closed: stat.closed,
+        open: stat.total - stat.closed,
+        pct: stat.total ? Math.round((stat.closed / stat.total) * 100) : 0,
+      }));
+  }, [tickets]);
+
+  const last7Days = useMemo(() => {
+    const base = new Date();
+    base.setUTCHours(0, 0, 0, 0);
+    const dayKeys = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(base);
+      d.setUTCDate(base.getUTCDate() - (6 - i));
+      return d.getTime();
+    });
+    const labels = dayKeys.map((ts) =>
+      new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' }).format(new Date(ts))
+    );
+    const seriesA = dayKeys.map((day) => tickets.filter((t) => ticketDateKey(t.createdAt) === day).length);
+    const seriesB = dayKeys.map((day) => tickets.filter((t) => ticketDateKey(t.closedAt) === day).length);
+    return { labels, seriesA, seriesB };
+  }, [tickets]);
 
   return (
     <Box
@@ -146,15 +222,15 @@ export function TvRealtimeView() {
         <Grid size={{ xs: 6, md: 1.3 }}>
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: '#261417', border: '1px solid #6b252d', height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: MC_COLORS.tvRed, fontWeight: 700 }}>เกิน 2 วัน</Typography>
-            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvRed, my: 0.5 }}>18</Typography>
-            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>47% ของงานเปิด</Typography>
+            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvRed, my: 0.5 }}>{overdueList.length}</Typography>
+            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{overduePct}% ของงานเปิด</Typography>
           </Box>
         </Grid>
 
         <Grid size={{ xs: 6, md: 1.3 }}>
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>งานเปิดอยู่</Typography>
-            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvBlue, my: 0.5 }}>38</Typography>
+            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvBlue, my: 0.5 }}>{openList.length}</Typography>
             <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>ทุกงานที่ยังไม่ปิด</Typography>
           </Box>
         </Grid>
@@ -163,19 +239,19 @@ export function TvRealtimeView() {
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>เข้า / ปิดวันนี้</Typography>
             <Typography sx={{ fontSize: 30, fontWeight: 800, my: 0.5 }}>
-              <Box component="span" sx={{ color: MC_COLORS.tvBlue }}>5</Box>
+              <Box component="span" sx={{ color: MC_COLORS.tvBlue }}>{enteredToday}</Box>
               <Box component="span" sx={{ color: 'rgba(255,255,255,0.3)', mx: 0.5 }}>/</Box>
-              <Box component="span" sx={{ color: MC_COLORS.tvGreen }}>4</Box>
+              <Box component="span" sx={{ color: MC_COLORS.tvGreen }}>{closedToday}</Box>
             </Typography>
-            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>15 ธ.ค.</Typography>
+            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{todayDisplay}</Typography>
           </Box>
         </Grid>
 
         <Grid size={{ xs: 6, md: 1.4 }}>
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>ปิดใน 24 ชม.</Typography>
-            <Typography sx={{ fontSize: 32, fontWeight: 800, color: MC_COLORS.tvGreen, my: 0.5 }}>87%</Typography>
-            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>20/23 เดือนนี้</Typography>
+            <Typography sx={{ fontSize: 32, fontWeight: 800, color: MC_COLORS.tvGreen, my: 0.5 }}>{closedWithinDayPct}%</Typography>
+            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{closedWithinDay}/{closedList.length} งานปิด</Typography>
           </Box>
         </Grid>
 
@@ -189,9 +265,9 @@ export function TvRealtimeView() {
               </Stack>
             </Stack>
             <McTvLineChart
-              labels={['9 ธ.ค.', '10 ธ.ค.', '11 ธ.ค.', '12 ธ.ค.', '13 ธ.ค.', '14 ธ.ค.', '15 ธ.ค.']}
-              seriesA={[2, 4, 3, 1, 2, 3, 5]}
-              seriesB={[2, 3, 3, 2, 1, 2, 4]}
+              labels={last7Days.labels}
+              seriesA={last7Days.seriesA}
+              seriesB={last7Days.seriesB}
             />
           </Box>
         </Grid>
@@ -203,26 +279,18 @@ export function TvRealtimeView() {
               <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>ธันวาคม 2569</Typography>
             </Stack>
             <Stack spacing={1.75}>
-              <Box>
-                <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
-                  <Box>
-                    <Typography sx={{ fontSize: 12, fontWeight: 700 }}>ซ่อมบำรุงเทคนิค</Typography>
-                    <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)' }}>ปิด 40/58 · เปิด 18</Typography>
-                  </Box>
-                  <Typography sx={{ fontSize: 18, fontWeight: 800, color: MC_COLORS.tvGreen }}>69%</Typography>
-                </Stack>
-                <LinearProgress variant="determinate" value={69} sx={{ height: 6, borderRadius: 99, bgcolor: 'rgba(255,255,255,0.1)', '& .MuiLinearProgress-bar': { bgcolor: MC_COLORS.tvGreen } }} />
-              </Box>
-              <Box>
-                <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
-                  <Box>
-                    <Typography sx={{ fontSize: 12, fontWeight: 700 }}>Support ASRS</Typography>
-                    <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)' }}>ปิด 8/12 · เปิด 4</Typography>
-                  </Box>
-                  <Typography sx={{ fontSize: 18, fontWeight: 800, color: MC_COLORS.tvGreen }}>67%</Typography>
-                </Stack>
-                <LinearProgress variant="determinate" value={67} sx={{ height: 6, borderRadius: 99, bgcolor: 'rgba(255,255,255,0.1)', '& .MuiLinearProgress-bar': { bgcolor: MC_COLORS.tvGreen } }} />
-              </Box>
+              {sectionStats.map((s) => (
+                <Box key={s.name}>
+                  <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{s.name}</Typography>
+                      <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)' }}>ปิด {s.closed}/{s.total} · เปิด {s.open}</Typography>
+                    </Box>
+                    <Typography sx={{ fontSize: 18, fontWeight: 800, color: MC_COLORS.tvGreen }}>{s.pct}%</Typography>
+                  </Stack>
+                  <LinearProgress variant="determinate" value={s.pct} sx={{ height: 6, borderRadius: 99, bgcolor: 'rgba(255,255,255,0.1)', '& .MuiLinearProgress-bar': { bgcolor: MC_COLORS.tvGreen } }} />
+                </Box>
+              ))}
             </Stack>
           </Box>
         </Grid>
@@ -231,24 +299,24 @@ export function TvRealtimeView() {
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Stack direction="row" justifyContent="space-between" sx={{ mb: 1 }}>
               <Typography sx={{ fontSize: 11.5, fontWeight: 700 }}>สัดส่วนใบงาน</Typography>
-              <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.55)' }}>320 ใบงาน</Typography>
+              <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.55)' }}>{tickets.length} ใบงาน</Typography>
             </Stack>
             <Stack direction="row" spacing={1.25} alignItems="center">
               <McDonutChart
                 size={84}
                 thickness={12}
-                centerLabel="82%"
+                centerLabel={`${closedPct}%`}
                 centerSublabel="ปิดงาน"
                 segments={[
-                  { value: 264, color: MC_COLORS.tvGreen },
-                  { value: 38, color: MC_COLORS.tvBlue },
-                  { value: 18, color: '#64748b' },
+                  { value: closedList.length, color: MC_COLORS.tvGreen },
+                  { value: openList.length, color: MC_COLORS.tvBlue },
+                  { value: cancelledList.length, color: '#64748b' },
                 ]}
               />
               <Stack spacing={0.5} sx={{ fontSize: 10 }}>
-                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvGreen }}>● ปิดงาน 264</Typography>
-                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvBlue }}>● งานเปิด 38</Typography>
-                <Typography sx={{ fontSize: 10, color: '#94a3b8' }}>● ยกเลิก 18</Typography>
+                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvGreen }}>● ปิดงาน {closedList.length}</Typography>
+                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvBlue }}>● งานเปิด {openList.length}</Typography>
+                <Typography sx={{ fontSize: 10, color: '#94a3b8' }}>● ยกเลิก {cancelledList.length}</Typography>
               </Stack>
             </Stack>
           </Box>

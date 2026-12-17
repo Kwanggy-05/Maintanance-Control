@@ -38,6 +38,10 @@ export type RepairTicket = {
   repairLogs?: RepairLog[];
   section: 'ส่วนงานซ่อมบำรุงเทคนิค' | 'ส่วนงาน Support ASRS';
   category: JobCategory;
+  categoryId?: string;
+  sectionId?: string;
+  zoneId?: string;
+  assetId?: string;
   categoryShort: string;
   issue: string;
   location: string;
@@ -83,7 +87,15 @@ export type StockMovement = {
   id: string;
   timestamp: string;
   partName: string;
-  type: 'รับเข้า' | 'เบิกใช้' | 'จ่ายสาขา' | 'ปรับยอด';
+  type:
+    | 'รับเข้า'
+    | 'เบิกใช้'
+    | 'จ่ายสาขา'
+    | 'ยืมทดสอบ'
+    | 'นำไปประกอบ'
+    | 'คืนคลัง'
+    | 'ยกเลิกใบเบิก'
+    | 'ปรับยอด';
   change: number;
   balance: number;
   refDoc: string;
@@ -99,7 +111,7 @@ export type MachineReliability = {
   mttrHours: number;
   mtbfHours: number | null;
   repeatCount: number;
-  pmIntervalDays: 14 | 30;
+  pmIntervalDays: number;
   pmNote: string;
 };
 
@@ -123,9 +135,21 @@ export type MemberAccount = {
   };
 };
 
+export type MasterDataGroup =
+  | 'สถานที่'
+  | 'โซน'
+  | 'ประเภทงาน'
+  | 'หัวข้องาน'
+  | 'หน่วยนับ'
+  | 'แผนก'
+  | 'ตำแหน่ง'
+  | 'ส่วนงาน'
+  | 'กลุ่ม Breakdown'
+  | 'ประเภทอะไหล่';
+
 export type MasterDataItem = {
   id: string;
-  group: 'สถานที่' | 'ประเภทงาน' | 'แผนก' | 'สาเหตุการเสีย';
+  group: MasterDataGroup;
   code: string;
   name: string;
   parentCode: string;
@@ -138,6 +162,8 @@ export type NasTokenItem = {
   maskedToken: string;
   createdAt: string;
   lastUsed: string;
+  lastUsedIp?: string;
+  revokedAt?: string;
   status: 'ใช้งานอยู่' | 'ยกเลิกแล้ว';
 };
 

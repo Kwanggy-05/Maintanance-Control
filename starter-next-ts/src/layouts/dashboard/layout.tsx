@@ -268,9 +268,9 @@ export function DashboardLayout({
       <NewTicketModal
         open={newTicketOpen}
         onClose={onCloseNewTicket}
-        onSubmit={(payload) => {
-          onCloseNewTicket();
-          setTicketToast(`ส่งใบแจ้งซ่อมจำลองเรียบร้อยแล้ว: ${payload.issue}`);
+        onCreated={(ticketNo) => {
+          setTicketToast(`ส่งใบแจ้งซ่อม ${ticketNo} เรียบร้อยแล้ว`);
+          setTimeout(() => window.location.reload(), 1000);
         }}
       />
 

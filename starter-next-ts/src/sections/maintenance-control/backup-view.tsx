@@ -1,19 +1,26 @@
 'use client';
 
+import type { NasTokenItem } from './mock-data';
+
 import { useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
 import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
 
 import { Iconify } from 'src/components/iconify';
 
-import { INITIAL_NAS_TOKENS, type NasTokenItem } from './mock-data';
-import { MC_COLORS, mcCardSx, mcOutlinedBtnSx, mcPrimaryBtnSx } from './theme';
 import { McPageShell } from './components/mc-shell';
+import { createNasToken, revokeNasToken, refreshNasTokens } from './actions';
+import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
 
 // ----------------------------------------------------------------------
 
@@ -25,21 +32,82 @@ const NAS_STEPS = [
   { num: 5, title: 'ทดสอบกู้คืน', desc: 'ตรวจไฟล์ JSON รูปภาพ และ logs/backup.log อย่างน้อยทุก 3 เดือน' },
 ];
 
-export function BackupView() {
-  const [tokens, setTokens] = useState<NasTokenItem[]>(INITIAL_NAS_TOKENS);
+export function BackupView({ initialTokens }: { initialTokens: NasTokenItem[] }) {
+  const [tokens, setTokens] = useState<NasTokenItem[]>(initialTokens);
   const [toast, setToast] = useState<string | null>(null);
+  const [newToken, setNewToken] = useState<{ name: string; plaintext: string } | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
-  const handleCreateToken = () => {
-    const newToken: NasTokenItem = {
-      id: `TK-${tokens.length + 1}`,
-      name: `Synology NAS #${tokens.length + 1}`,
-      maskedToken: `nas_mock${Math.floor(1000 + Math.random() * 9000)}••••••••`,
-      createdAt: '15/12/2569 23:10:00',
-      lastUsed: 'ยังไม่เคยใช้งาน',
-      status: 'ใช้งานอยู่',
-    };
-    setTokens((prev) => [newToken, ...prev]);
-    setToast('สร้าง NAS Token จำลองเรียบร้อยแล้ว');
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const res = await fetch('/api/maintenance-control/backup/export', {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.message || 'ดาวน์โหลด Backup ไม่สำเร็จ');
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') ?? '';
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename = match?.[1] ?? 'maintenance-control-backup.json';
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setToast('ดาวน์โหลด Backup JSON เรียบร้อยแล้ว');
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'ดาวน์โหลด Backup ไม่สำเร็จ');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleCreateToken = async () => {
+    const res = await createNasToken(`Synology NAS #${tokens.length + 1}`);
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setTokens((prev) => [res.item, ...prev]);
+    setNewToken({ name: res.item.name, plaintext: res.plaintextToken });
+    setToast('สร้าง NAS Token เรียบร้อยแล้ว (แสดง Token ครั้งเดียว)');
+  };
+
+  const handleRevokeToken = async (tokenId: string) => {
+    const res = await revokeNasToken(tokenId);
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setTokens((prev) =>
+      prev.map((item) => (item.id === tokenId ? { ...item, status: 'ยกเลิกแล้ว' } : item))
+    );
+    setToast('ยกเลิก NAS Token เรียบร้อยแล้ว');
+  };
+
+  const handleRefreshTokens = async () => {
+    const res = await refreshNasTokens();
+    if (!res.ok) {
+      setToast(res.error);
+      return;
+    }
+    setTokens(res.items);
+    setToast(`ตรวจสอบสถานะ Token เรียบร้อย (${res.items.length} รายการ)`);
+  };
+
+  const handleCopyNewToken = () => {
+    if (!newToken) return;
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(newToken.plaintext).catch(() => {});
+    }
+    setToast('คัดลอก Token แล้ว');
   };
 
   return (
@@ -79,10 +147,11 @@ export function BackupView() {
           <Button
             variant="contained"
             startIcon={<Iconify icon="solar:download-bold" width={18} />}
-            onClick={() => setToast('จำลองการดาวน์โหลดไฟล์ Backup JSON')}
+            disabled={downloading}
+            onClick={handleDownload}
             sx={{ ...mcPrimaryBtnSx, py: 1.2, whiteSpace: 'nowrap' }}
           >
-            ดาวน์โหลด Backup JSON
+            {downloading ? 'กำลังสำรองข้อมูล...' : 'ดาวน์โหลด Backup JSON'}
           </Button>
         </Stack>
       </Box>
@@ -153,7 +222,7 @@ export function BackupView() {
             size="small"
             variant="outlined"
             startIcon={<Iconify icon="solar:restart-bold" width={16} />}
-            onClick={() => setToast('ตรวจสอบสถานะ Token เรียบร้อย')}
+            onClick={handleRefreshTokens}
             sx={mcOutlinedBtnSx}
           >
             ตรวจสถานะ
@@ -180,19 +249,19 @@ export function BackupView() {
                 <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, display: 'block' }}>
                   สร้าง {t.createdAt}
                 </Typography>
-                <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+                <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, display: 'block' }}>
                   {t.lastUsed}
+                  {t.lastUsedIp ? ` · IP ${t.lastUsedIp}` : ''}
                 </Typography>
+                {t.revokedAt && (
+                  <Typography variant="caption" sx={{ color: '#b91c1c', display: 'block' }}>
+                    ยกเลิกเมื่อ {t.revokedAt}
+                  </Typography>
+                )}
               </Box>
               <Button
                 size="small"
-                onClick={() =>
-                  setTokens((prev) =>
-                    prev.map((item) =>
-                      item.id === t.id ? { ...item, status: 'ยกเลิกแล้ว' } : item
-                    )
-                  )
-                }
+                onClick={() => handleRevokeToken(t.id)}
                 sx={{
                   color: t.status === 'ใช้งานอยู่' ? '#b91c1c' : MC_COLORS.textMuted,
                   fontWeight: 800,
@@ -204,6 +273,45 @@ export function BackupView() {
           ))}
         </Stack>
       </Box>
+
+      <Dialog open={Boolean(newToken)} onClose={() => setNewToken(null)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>NAS Token ใหม่ (แสดงเพียงครั้งเดียว)</DialogTitle>
+        <DialogContent>
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            กรุณาคัดลอก Token นี้ไปตั้งค่าใน Synology NAS ทันที ระบบเก็บเฉพาะ hash และจะไม่แสดง Token ซ้ำอีก
+          </Alert>
+          <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
+            ชื่อ Token: {newToken?.name}
+          </Typography>
+          <Box
+            sx={{
+              p: 1.5,
+              borderRadius: '10px',
+              border: `1px solid ${MC_COLORS.cardBorder}`,
+              bgcolor: '#f6f8f6',
+              fontFamily: 'monospace',
+              fontSize: 12.5,
+              wordBreak: 'break-all',
+            }}
+          >
+            {newToken?.plaintext}
+          </Box>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, display: 'block', mt: 1.5 }}>
+            เรียกไฟล์สำรองจาก NAS ด้วย:
+            <br />
+            <code>GET /api/maintenance-control/nas/backup</code> พร้อม Header{' '}
+            <code>Authorization: Bearer &lt;token&gt;</code>
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setNewToken(null)} sx={mcOutlinedBtnSx}>
+            ปิด
+          </Button>
+          <Button variant="contained" onClick={handleCopyNewToken} sx={mcPrimaryBtnSx}>
+            คัดลอก Token
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>
