@@ -26,12 +26,66 @@ import {
   mcDarkBtnSx,
   mcPrimaryBtnSx,
   mcOutlinedBtnSx,
+  type TicketStatus,
   TICKET_STATUS_META,
 } from './theme';
 
 // ----------------------------------------------------------------------
 
 const CATEGORY_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#eab308', '#8b5cf6', '#ef4444'];
+
+const THAI_MONTHS = [
+  'มกราคม',
+  'กุมภาพันธ์',
+  'มีนาคม',
+  'เมษายน',
+  'พฤษภาคม',
+  'มิถุนายน',
+  'กรกฎาคม',
+  'สิงหาคม',
+  'กันยายน',
+  'ตุลาคม',
+  'พฤศจิกายน',
+  'ธันวาคม',
+];
+
+const REPORT_SECTION_OPTIONS = [
+  { value: 'all', label: 'รวมทั้งแผนกเทคนิค' },
+  { value: 'maint', label: 'ส่วนงานซ่อมบำรุงเทคนิค' },
+  { value: 'asrs', label: 'ส่วนงาน Support ASRS' },
+] as const;
+
+const REPORT_SECTION_NAMES: Record<string, RepairTicket['section']> = {
+  maint: 'ส่วนงานซ่อมบำรุงเทคนิค',
+  asrs: 'ส่วนงาน Support ASRS',
+};
+
+const REPORT_STATUS_OPTIONS: { value: 'all' | TicketStatus; label: string }[] = [
+  { value: 'all', label: 'ทั้งหมด' },
+  ...(Object.entries(TICKET_STATUS_META) as [
+    TicketStatus,
+    (typeof TICKET_STATUS_META)[TicketStatus],
+  ][]).map(([value, meta]) => ({ value, label: meta.label })),
+];
+
+function formatThaiMonth(ym: string) {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return '-';
+  const [year, month] = ym.split('-').map(Number);
+  if (month < 1 || month > 12) return '-';
+  return `${THAI_MONTHS[month - 1]} ${year + 543}`;
+}
+
+// tickets.createdAt uses Buddhist-era format: "DD/MM/YYYY HH:mm:ss"
+function ticketDateInfo(createdAt: string) {
+  const [datePart] = createdAt.split(' ');
+  const [day, month, year] = datePart.split('/').map(Number);
+  if (!day || !month || !year) return null;
+  const isoMonth = `${year - 543}-${String(month).padStart(2, '0')}`;
+  return {
+    monthKey: isoMonth,
+    isoDate: `${isoMonth}-${String(day).padStart(2, '0')}`,
+  };
+}
 
 export function RealtimeReportView({
   initialTickets,
@@ -49,8 +103,14 @@ export function RealtimeReportView({
   const [lineText, setLineText] = useState(LINE_REPORT_TEMPLATE);
   const [toast, setToast] = useState<string | null>(null);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
+  const [reportPeriod, setReportPeriod] = useState<'all' | 'monthly' | 'range'>('all');
+  const [reportMonth, setReportMonth] = useState('2026-12');
+  const [reportFrom, setReportFrom] = useState('');
+  const [reportTo, setReportTo] = useState('');
+  const [reportSection, setReportSection] = useState<string>('all');
+  const [reportStatus, setReportStatus] = useState<'all' | TicketStatus>('all');
+  const [reportCategory, setReportCategory] = useState<string>('all');
 
-  const previewTicket = tickets[4] ?? tickets[0];
   const CATEGORY_SUMMARY = useMemo(() => {
     const counts = new Map<string, number>();
     tickets.forEach((t) => counts.set(t.category, (counts.get(t.category) ?? 0) + 1));
@@ -65,6 +125,53 @@ export function RealtimeReportView({
       }));
   }, [tickets]);
   const totalCategoryCount = CATEGORY_SUMMARY.reduce((acc, c) => acc + c.count, 0);
+
+  const reportCategoryOptions = useMemo(
+    () => Array.from(new Set(tickets.map((t) => t.category))).sort(),
+    [tickets]
+  );
+
+  const reportTickets = useMemo(() => {
+    const sectionName = REPORT_SECTION_NAMES[reportSection];
+    return tickets.filter((t) => {
+      const date = ticketDateInfo(t.createdAt);
+      if (reportPeriod === 'monthly') {
+        if (!date || date.monthKey !== reportMonth) return false;
+      } else if (reportPeriod === 'range') {
+        if (!date) return false;
+        if (reportFrom && date.isoDate < reportFrom) return false;
+        if (reportTo && date.isoDate > reportTo) return false;
+      }
+      if (sectionName && t.section !== sectionName) return false;
+      if (reportStatus !== 'all' && t.status !== reportStatus) return false;
+      if (reportCategory !== 'all' && t.category !== reportCategory) return false;
+      return true;
+    });
+  }, [
+    tickets,
+    reportPeriod,
+    reportMonth,
+    reportFrom,
+    reportTo,
+    reportSection,
+    reportStatus,
+    reportCategory,
+  ]);
+
+  const reportPeriodLabel =
+    reportPeriod === 'monthly'
+      ? formatThaiMonth(reportMonth)
+      : reportPeriod === 'range'
+        ? reportFrom || reportTo
+          ? `${reportFrom || '...'} – ${reportTo || '...'}`
+          : 'ทุกช่วงวันที่'
+        : 'ทุกช่วงเวลา';
+  const reportSectionLabel =
+    REPORT_SECTION_OPTIONS.find((opt) => opt.value === reportSection)?.label ??
+    'รวมทั้งแผนกเทคนิค';
+  const reportStatusLabel =
+    reportStatus === 'all' ? 'ทั้งหมด' : TICKET_STATUS_META[reportStatus].label;
+
   const closedJobsCount = tickets.filter((t) => t.status === 'closed').length;
   const inProgressCount = tickets.filter((t) => t.status !== 'closed' && t.status !== 'cancelled').length;
   const closedPercent = tickets.length ? Math.round((closedJobsCount / tickets.length) * 100) : 0;
@@ -370,18 +477,49 @@ export function RealtimeReportView({
 
         <Box sx={{ p: 2, mt: 2, borderRadius: '14px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}` }}>
           <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
-            <Select size="small" defaultValue="monthly" sx={{ minWidth: 130, borderRadius: '10px' }}>
+            <Select
+              size="small"
+              value={reportPeriod}
+              onChange={(e) => setReportPeriod(e.target.value as 'all' | 'monthly' | 'range')}
+              sx={{ minWidth: 130, borderRadius: '10px' }}
+            >
+              <MenuItem value="all">ทั้งหมด</MenuItem>
               <MenuItem value="monthly">รายเดือน</MenuItem>
               <MenuItem value="range">ช่วงวันที่</MenuItem>
             </Select>
-            <TextField
-              size="small"
-              type="month"
-              defaultValue="2026-12"
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-            />
+            {reportPeriod === 'monthly' && (
+              <TextField
+                size="small"
+                type="month"
+                value={reportMonth}
+                onChange={(e) => setReportMonth(e.target.value)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+              />
+            )}
+            {reportPeriod === 'range' && (
+              <>
+                <TextField
+                  size="small"
+                  type="date"
+                  label="จากวันที่"
+                  value={reportFrom}
+                  onChange={(e) => setReportFrom(e.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
+                <TextField
+                  size="small"
+                  type="date"
+                  label="ถึงวันที่"
+                  value={reportTo}
+                  onChange={(e) => setReportTo(e.target.value)}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
+              </>
+            )}
             <Box sx={{ px: 1.75, py: 0.75, borderRadius: '10px', bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, fontSize: 13 }}>
-              ธันวาคม 2569
+              {reportPeriodLabel}
             </Box>
           </Stack>
         </Box>
@@ -396,27 +534,49 @@ export function RealtimeReportView({
           <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
             <Box>
               <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ส่วนงาน</Typography>
-              <Select size="small" defaultValue="all" sx={{ minWidth: 170, borderRadius: '10px', bgcolor: '#ffffff' }}>
-                <MenuItem value="all">รวมทั้งแผนกเทคนิค</MenuItem>
+              <Select
+                size="small"
+                value={reportSection}
+                onChange={(e) => setReportSection(e.target.value)}
+                sx={{ minWidth: 170, borderRadius: '10px', bgcolor: '#ffffff' }}
+              >
+                {REPORT_SECTION_OPTIONS.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                ))}
               </Select>
             </Box>
             <Box>
               <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สถานะงาน</Typography>
-              <Select size="small" defaultValue="all" sx={{ minWidth: 120, borderRadius: '10px', bgcolor: '#ffffff' }}>
-                <MenuItem value="all">ทั้งหมด</MenuItem>
+              <Select
+                size="small"
+                value={reportStatus}
+                onChange={(e) => setReportStatus(e.target.value as 'all' | TicketStatus)}
+                sx={{ minWidth: 120, borderRadius: '10px', bgcolor: '#ffffff' }}
+              >
+                {REPORT_STATUS_OPTIONS.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                ))}
               </Select>
             </Box>
             <Box>
               <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ประเภทงาน</Typography>
-              <Select size="small" defaultValue="all" sx={{ minWidth: 140, borderRadius: '10px', bgcolor: '#ffffff' }}>
+              <Select
+                size="small"
+                value={reportCategory}
+                onChange={(e) => setReportCategory(e.target.value)}
+                sx={{ minWidth: 140, borderRadius: '10px', bgcolor: '#ffffff' }}
+              >
                 <MenuItem value="all">ทุกประเภทงาน</MenuItem>
+                {reportCategoryOptions.map((category) => (
+                  <MenuItem key={category} value={category}>{category}</MenuItem>
+                ))}
               </Select>
             </Box>
           </Stack>
 
           <Stack direction="row" spacing={1.25} alignItems="center">
             <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-              พบ 70 Job
+              พบ {reportTickets.length} Job
             </Typography>
             <Button
               variant="contained"
@@ -450,85 +610,119 @@ export function RealtimeReportView({
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>รายงานใบแจ้งซ่อมพร้อมรูปภาพ</Typography>
                 <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                  ศูนย์กระจายสินค้า · ธันวาคม 2569 · รวมทั้งแผนกเทคนิค · ทั้งหมด
+                  ศูนย์กระจายสินค้า · {reportPeriodLabel} · {reportSectionLabel} · {reportStatusLabel}
+                  {reportCategory !== 'all' ? ` · ${reportCategory}` : ''}
                 </Typography>
               </Box>
             </Stack>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>70 Job</Typography>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: MC_COLORS.greenDark, whiteSpace: 'nowrap' }}>
+              {reportTickets.length} Job
+            </Typography>
           </Stack>
 
-          <Box sx={{ p: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}` }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.5, borderBottom: `3px solid ${MC_COLORS.yellowPrimary}`, mb: 2 }}>
-              <Box>
-                <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-                  {previewTicket.id}
-                </Typography>
-                <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                  {previewTicket.category} · {previewTicket.section}
-                </Typography>
-              </Box>
-              <Box
-                sx={{
-                  px: 1.5,
-                  py: 0.4,
-                  borderRadius: 99,
-                  bgcolor: TICKET_STATUS_META[previewTicket.status].bgColor,
-                  color: TICKET_STATUS_META[previewTicket.status].textColor,
-                  fontSize: 12,
-                  fontWeight: 700,
-                }}
-              >
-                {TICKET_STATUS_META[previewTicket.status].label}
-              </Box>
-            </Stack>
-
-            <Grid container spacing={1.25} sx={{ mb: 2 }}>
-              {[
-                { label: 'วันที่แจ้ง', value: previewTicket.createdAt },
-                { label: 'ผู้แจ้ง / แผนก', value: `${previewTicket.reporterName} · ${previewTicket.reporterDept}` },
-                { label: 'สถานที่ / อุปกรณ์', value: previewTicket.location },
-                { label: 'ช่างผู้รับงาน', value: previewTicket.technicianName },
-              ].map((cell) => (
-                <Grid key={cell.label} size={{ xs: 12, sm: 6 }}>
-                  <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{cell.label}</Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{cell.value}</Typography>
-                  </Box>
-                </Grid>
-              ))}
-              <Grid size={{ xs: 12 }}>
-                <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
-                  <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ปัญหาที่แจ้ง</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>{previewTicket.issue}</Typography>
-                </Box>
-              </Grid>
-            </Grid>
-
-            <Grid container spacing={2}>
-              {['ไม่มีรูปแจ้งซ่อม', 'ยังไม่มีรูปปิดงาน'].map((placeholder, i) => (
-                <Grid key={placeholder} size={{ xs: 12, sm: 6 }}>
+          {reportTickets.length === 0 ? (
+            <Box
+              sx={{
+                py: 6,
+                borderRadius: '12px',
+                border: `1px dashed ${MC_COLORS.cardBorder}`,
+                textAlign: 'center',
+                color: MC_COLORS.textSecondary,
+                fontWeight: 600,
+              }}
+            >
+              ไม่พบงานตามเงื่อนไขที่เลือก
+            </Box>
+          ) : (
+            <Stack spacing={2}>
+              {reportTickets.map((ticket) => {
+                const st = TICKET_STATUS_META[ticket.status];
+                return (
                   <Box
+                    key={ticket.id}
                     sx={{
-                      height: 150,
+                      p: 2,
                       borderRadius: '12px',
-                      bgcolor: '#eef1ef',
                       border: `1px solid ${MC_COLORS.cardBorder}`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: MC_COLORS.textMuted,
-                      fontWeight: 600,
                     }}
                   >
-                    {placeholder}
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.5, borderBottom: `3px solid ${MC_COLORS.yellowPrimary}`, mb: 2 }}>
+                      <Box>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
+                          {ticket.id}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+                          {ticket.category} · {ticket.section}
+                        </Typography>
+                      </Box>
+                      <Box
+                        sx={{
+                          px: 1.5,
+                          py: 0.4,
+                          borderRadius: 99,
+                          bgcolor: st.bgColor,
+                          color: st.textColor,
+                          fontSize: 12,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {st.label}
+                      </Box>
+                    </Stack>
+
+                    <Grid container spacing={1.25} sx={{ mb: 2 }}>
+                      {[
+                        { label: 'วันที่แจ้ง', value: ticket.createdAt },
+                        { label: 'ผู้แจ้ง / แผนก', value: `${ticket.reporterName} · ${ticket.reporterDept}` },
+                        { label: 'สถานที่ / อุปกรณ์', value: ticket.location },
+                        { label: 'ช่างผู้รับงาน', value: ticket.technicianName },
+                        { label: 'วันที่รับงาน', value: ticket.acceptedAt || '-' },
+                        { label: 'วันที่ปิดงาน', value: ticket.closedAt || '-' },
+                      ].map((cell) => (
+                        <Grid key={cell.label} size={{ xs: 12, sm: 6 }}>
+                          <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
+                            <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{cell.label}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>{cell.value}</Typography>
+                          </Box>
+                        </Grid>
+                      ))}
+                      <Grid size={{ xs: 12 }}>
+                        <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
+                          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ปัญหาที่แจ้ง</Typography>
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>{ticket.issue}</Typography>
+                        </Box>
+                      </Grid>
+                    </Grid>
+
+                    <Grid container spacing={2}>
+                      {['ไม่มีรูปแจ้งซ่อม', 'ยังไม่มีรูปปิดงาน'].map((placeholder, i) => (
+                        <Grid key={placeholder} size={{ xs: 12, sm: 6 }}>
+                          <Box
+                            sx={{
+                              height: 150,
+                              borderRadius: '12px',
+                              bgcolor: '#eef1ef',
+                              border: `1px solid ${MC_COLORS.cardBorder}`,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: MC_COLORS.textMuted,
+                              fontWeight: 600,
+                            }}
+                          >
+                            {placeholder}
+                          </Box>
+                          <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontWeight: 700 }}>
+                            {i === 0 ? 'รูปแจ้งซ่อม' : 'รูปหลังซ่อม / ปิดงาน'}
+                          </Typography>
+                        </Grid>
+                      ))}
+                    </Grid>
                   </Box>
-                  <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontWeight: 700 }}>
-                    {i === 0 ? 'รูปแจ้งซ่อม' : 'รูปหลังซ่อม / ปิดงาน'}
-                  </Typography>
-                </Grid>
-              ))}
-            </Grid>
-          </Box>
+                );
+              })}
+            </Stack>
+          )}
         </Box>
       </Box>
 
@@ -680,7 +874,7 @@ export function RealtimeReportView({
           </Box>
         </Stack>
         <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.cardBorder}` }} />}>
-          {tickets.slice(0, 8).map((t) => {
+          {tickets.map((t) => {
             const st = TICKET_STATUS_META[t.status];
             return (
               <Stack
