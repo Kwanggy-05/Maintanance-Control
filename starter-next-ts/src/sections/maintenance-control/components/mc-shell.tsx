@@ -186,22 +186,6 @@ export function McPageShell({
                 {mcRoleLabel(user)}
               </Box>
 
-              <Box
-                sx={{
-                  px: 1.25,
-                  py: 0.9,
-                  borderRadius: '12px',
-                  bgcolor: '#ffffff',
-                  border: `1px solid ${MC_COLORS.cardBorder}`,
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  color: MC_COLORS.textPrimary,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {user?.fullName ?? 'ไม่พบข้อมูลผู้ใช้'}
-              </Box>
-
               <Button
                 variant="outlined"
                 onClick={handleLogout}
