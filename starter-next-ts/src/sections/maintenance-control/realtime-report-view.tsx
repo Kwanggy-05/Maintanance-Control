@@ -17,10 +17,16 @@ import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
-import { downloadXlsx } from './report-export/render';
 import { TicketDetailModal } from './components/ticket-detail-modal';
 import { type RepairTicket, LINE_REPORT_TEMPLATE } from './mock-data';
 import { saveManpowerSettings, saveLineReportSnapshot } from './actions';
+import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
+import {
+  mountHidden,
+  downloadXlsx,
+  downloadNodeAsPng,
+  downloadPdfFromRoot,
+} from './report-export/render';
 import {
   mcCardSx,
   MC_COLORS,
@@ -206,6 +212,14 @@ export function RealtimeReportView({
     }
   };
 
+  const getReportDocProps = (generatedAt: Date) => ({
+    tickets: reportTickets,
+    generatedAt,
+    periodLabel: reportPeriodLabel,
+    sectionKey: reportSection as SectionKey,
+    manpower: { techCount, asrsCount },
+  });
+
   const handleTopAction = async (key: string, label: string) => {
     if (key === 'excel') {
       await runExport('excel', 'ส่งออก Excel แล้ว', async () => {
@@ -216,6 +230,43 @@ export function RealtimeReportView({
       });
       return;
     }
+
+    if (key === 'report-png') {
+      await runExport('report-png', 'ดาวน์โหลดรูป PNG แล้ว', async () => {
+        const generatedAt = new Date();
+        const { root, cleanup } = await mountHidden(
+          <ReportPngDocument {...getReportDocProps(generatedAt)} />,
+          1600
+        );
+        try {
+          await downloadNodeAsPng(root, {
+            width: 1600,
+            height: root.scrollHeight,
+            fileName: `realtime-report_${formatFileTimestamp(generatedAt)}.png`,
+          });
+        } finally {
+          cleanup();
+        }
+      });
+      return;
+    }
+
+    if (key === 'report-pdf') {
+      await runExport('report-pdf', 'ส่งออก PDF แล้ว', async () => {
+        const generatedAt = new Date();
+        const { root, cleanup } = await mountHidden(
+          <PdfReportDocument {...getReportDocProps(generatedAt)} />,
+          1275
+        );
+        try {
+          await downloadPdfFromRoot(root, `realtime-report_${formatFileTimestamp(generatedAt)}.pdf`);
+        } finally {
+          cleanup();
+        }
+      });
+      return;
+    }
+
     setToast(`โหมด Mockup: ${label}`);
   };
 
