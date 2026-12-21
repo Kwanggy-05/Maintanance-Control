@@ -253,7 +253,7 @@ export function MonthlySummaryDocument({ data }: { data: MonthlySummaryData }) {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '0.35fr 0.65fr', gap: 16, height: 176, flexShrink: 0 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '0.35fr 0.65fr', gap: 16, height: 200, flexShrink: 0 }}>
         <div
           style={{
             background: '#ffffff',

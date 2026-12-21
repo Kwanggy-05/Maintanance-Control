@@ -142,7 +142,17 @@ export function ExecutiveDashboardDocument({ data }: { data: DashboardData }) {
             }}
           >
             <div style={{ fontSize: 18, fontWeight: 800 }}>กราฟเปรียบเทียบงาน รายเดือน</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 13.5, fontWeight: 600 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 18,
+                fontSize: 13.5,
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div style={{ width: 12, height: 12, background: '#0b4d2c' }} />
                 งานรับเข้า

@@ -305,10 +305,10 @@ function PdfPage({
           color: '#6a7c71',
         }}
       >
-        <span>
+        <span style={{ whiteSpace: 'nowrap' }}>
           {formatBuddhistDateTime(generatedAt)} · รายงานงานซ่อม-{periodLabel}
         </span>
-        <span>
+        <span style={{ whiteSpace: 'nowrap' }}>
           หน้า {pageNumber}/{totalPages}
         </span>
       </div>
@@ -395,11 +395,11 @@ export function PdfReportDocument({
             gap: 12,
           }}
         >
-          <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '0.06em' }}>
+          <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
             <span style={{ color: '#4ade80', marginRight: 8 }}>●</span>
             REAL-TIME REPORT
           </div>
-          <div style={{ fontSize: 12.5, opacity: 0.85 }}>
+          <div style={{ fontSize: 12, opacity: 0.85, whiteSpace: 'nowrap' }}>
             {periodLabel} · {sectionLabel} · อัปเดตอัตโนมัติทุก 30 วินาที
           </div>
         </div>
@@ -522,7 +522,7 @@ export function PdfReportDocument({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 14 }}>
             <div>
               <div style={{ fontSize: 22, fontWeight: 800, color: '#0b4d2c' }}>รายการงาน Real-time</div>
-              <div style={{ fontSize: 12.5, color: '#5b6f64', marginTop: 3 }}>
+              <div style={{ fontSize: 12.5, color: '#5b6f64', marginTop: 3, whiteSpace: 'nowrap' }}>
                 แสดง {chunk.length} จาก {tickets.length} รายการ · {periodLabel} · {sectionLabel}
               </div>
             </div>
