@@ -22,6 +22,7 @@ import { TicketDetailModal } from './components/ticket-detail-modal';
 import { saveManpowerSettings, saveLineReportSnapshot } from './actions';
 import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
 import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
+import { ExecutiveDashboardDocument } from './report-export/templates/executive-dashboard-document';
 import {
   mountHidden,
   downloadXlsx,
@@ -43,8 +44,9 @@ import {
   formatThaiMonth,
   type SectionKey,
   buildLineSummary,
-  formatFileTimestamp,
   filterReportTickets,
+  formatFileTimestamp,
+  computeDashboardData,
   REPORT_SECTION_OPTIONS,
   computeMonthlySummaryData,
 } from './report-export/report-metrics';
@@ -313,6 +315,28 @@ export function RealtimeReportView({
             width: 1920,
             height: 1080,
             fileName: `monthly-summary_${month}.png`,
+          });
+        } finally {
+          cleanup();
+        }
+      });
+      return;
+    }
+
+    if (key === 'dashboard') {
+      await runExport('dashboard', 'ดาวน์โหลด Dashboard ผู้บริหาร แล้ว', async () => {
+        const data = computeDashboardData({
+          tickets,
+          month,
+          section: section as SectionKey,
+          manpower: { techCount, asrsCount },
+        });
+        const { root, cleanup } = await mountHidden(<ExecutiveDashboardDocument data={data} />, 1920);
+        try {
+          await downloadNodeAsPng(root, {
+            width: 1920,
+            height: 1080,
+            fileName: `executive-dashboard_${month}.png`,
           });
         } finally {
           cleanup();
