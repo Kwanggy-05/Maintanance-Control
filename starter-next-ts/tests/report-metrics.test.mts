@@ -3,8 +3,12 @@ import test from 'node:test';
 
 import {
   CATEGORY_COLORS,
+  buildExcelRows,
+  buildLineSummary,
   computeCategoryStats,
+  computeDashboardData,
   computeKpi,
+  computeMonthlySummaryData,
   computeSectionStats,
   computeWeeklyStats,
   filterByTopPeriod,
@@ -282,4 +286,195 @@ test('getPendingTickets sorts carried-over first then oldest', () => {
     getPendingTickets(fixtures.slice(0, 5)).map((t) => t.id),
     ['MT-2', 'MT-5', 'MT-4']
   );
+});
+
+const decFixtures = fixtures.slice(0, 5);
+
+test('buildLineSummary writes real-data LINE text for all and single section', () => {
+  const text = buildLineSummary({
+    tickets: fixtures,
+    month: '2026-12',
+    section: 'all',
+    manpower: { techCount: 2, asrsCount: 1 },
+  });
+  assert.match(text, /^📋 สรุปผลการปฏิบัติงาน แผนกเทคนิค/);
+  assert.equal(text.includes('ข้อมูลจำลอง'), false);
+  assert.match(text, /ธันวาคม 2569/);
+  assert.match(text, /งานที่ได้รับมอบหมาย 4 งาน/);
+  assert.match(text, /ดำเนินการแล้วเสร็จ 1 งาน/);
+  assert.match(text, /งานคงค้าง 3 งาน/);
+  assert.match(text, /อัตราปิดงาน 25\.0%/);
+  assert.match(text, /ยกเลิกงาน 1 งาน/);
+  assert.match(text, /ส่วนงานซ่อมบำรุงเทคนิค: 3 งาน \| ปิด 1 \| คงค้าง 2 \| 0\.5 งาน\/คน/);
+  assert.match(text, /ส่วนงาน Support ASRS: 2 งาน \| ปิด 0 \| คงค้าง 1 \| 0\.0 งาน\/คน/);
+  assert.match(text, /1\. MT-2 · คอมไม่ติด \| รอช่างรับ/);
+  assert.match(text, /2\. MT-5 · ไฟดับ \| รอช่างรับ/);
+  assert.match(text, /3\. MT-4 · รออะไหล่ \| รออะไหล่/);
+  assert.match(text, /งานซ่อม ASRS — 2 งาน \(50\.0%\)/);
+
+  const maintText = buildLineSummary({
+    tickets: fixtures,
+    month: '2026-12',
+    section: 'maint',
+    manpower: { techCount: 2, asrsCount: 1 },
+  });
+  assert.equal(maintText.includes('ส่วนงาน Support ASRS'), false);
+  assert.match(maintText, /อัตราปิดงาน 33\.3%/);
+  assert.match(maintText, /งานที่ได้รับมอบหมาย 3 งาน/);
+});
+
+test('buildExcelRows exports header, status labels and placeholders', () => {
+  const rows = buildExcelRows(fixtures.slice(0, 2));
+  assert.deepEqual(rows[0], [
+    '#',
+    'เลขที่ใบแจ้งซ่อม',
+    'วันที่แจ้ง',
+    'อาการ/ปัญหา',
+    'สถานที่/อุปกรณ์',
+    'ประเภทงาน',
+    'ส่วนงาน',
+    'สถานะ',
+    'ผู้แจ้ง',
+    'แผนกผู้แจ้ง',
+    'ช่างผู้รับงาน',
+    'วันที่รับงาน',
+    'วันที่ปิดงาน',
+    'ระยะเวลา (ชม.)',
+  ]);
+  assert.deepEqual(rows[1], [
+    1,
+    'MT-1',
+    '05/12/2569',
+    'ประตูพัง',
+    '-',
+    'งานซ่อมบำรุงทั่วไป',
+    MAINT,
+    'ปิดงาน',
+    'ผู้แจ้ง',
+    'ฝ่าย',
+    'ช่างเอ',
+    '-',
+    '06/12/2569',
+    24,
+  ]);
+  assert.deepEqual(rows[2], [
+    2,
+    'MT-2',
+    '10/12/2569',
+    'คอมไม่ติด',
+    '-',
+    'งานไอที',
+    MAINT,
+    'รอช่างรับ',
+    'ผู้แจ้ง',
+    'ฝ่าย',
+    '-',
+    '-',
+    '-',
+    0,
+  ]);
+  assert.equal(buildExcelRows([]).length, 1);
+});
+
+test('computeMonthlySummaryData produces KPI, closed donut, insights and summary', () => {
+  const data = computeMonthlySummaryData({ tickets: fixtures, month: '2026-12', section: 'all' });
+  assert.equal(data.monthLabel, 'ธันวาคม 2569');
+  assert.equal(data.sectionLabel, 'แผนกเทคนิค');
+  assert.deepEqual(data.kpi, {
+    total: 5,
+    assigned: 4,
+    closed: 1,
+    pending: 3,
+    cancelled: 1,
+    closeRate: 25,
+    completionRate: 20,
+  });
+  assert.equal(data.closedCategories.length, 1);
+  assert.equal(data.closedCategories[0].name, 'งานซ่อมบำรุงทั่วไป');
+  assert.equal(data.closedCategories[0].percent, 100);
+  assert.equal(data.pending.length, 3);
+  assert.equal(data.pendingTotal, 3);
+  assert.equal(data.pending[0].id, 'MT-2');
+  assert.deepEqual(data.unrepairable, []);
+  assert.deepEqual(data.insights, [
+    'งานซ่อมบำรุงทั่วไป มีจำนวนสูงสุด 1 งาน คิดเป็น 100% ของงานที่ปิดแล้ว',
+    'มีกลุ่มงานเดียวที่ปิดงานได้ในเดือนนี้',
+    'ภาพรวมสามารถปิดงานได้ 20% และมีงานคงค้าง 3 งาน',
+    'ควรเร่งติดตามงานคงค้าง 3 งาน โดยให้ความสำคัญกับงานเกิน SLA และงานรออะไหล่ก่อน',
+  ]);
+  assert.match(data.summary, /ธันวาคม 2569/);
+  assert.match(data.summary, /แผนกเทคนิค/);
+  assert.match(data.summary, /5 งาน/);
+  assert.match(data.summary, /20%/);
+  assert.match(data.summary, /คงค้าง 3 งาน/);
+  assert.match(data.summary, /งานซ่อมบำรุงทั่วไป 1 งาน/);
+
+  const maint = computeMonthlySummaryData({ tickets: fixtures, month: '2026-12', section: 'maint' });
+  assert.equal(maint.sectionLabel, 'ส่วนงานซ่อมบำรุงเทคนิค');
+  assert.equal(maint.kpi.total, 3);
+  assert.equal(maint.kpi.pending, 2);
+
+  const empty = computeMonthlySummaryData({ tickets: [], month: '2026-12', section: 'all' });
+  const emptyText = `${empty.insights.join(' ')} ${empty.summary}`;
+  assert.equal(emptyText.includes('NaN'), false);
+  assert.equal(empty.pending.length, 0);
+  assert.match(empty.insights[0], /ยังไม่มีงานที่ปิด/);
+});
+
+test('computeDashboardData produces KPI, weekly, performance cards and summary', () => {
+  const data = computeDashboardData({
+    tickets: fixtures,
+    month: '2026-12',
+    section: 'all',
+    manpower: { techCount: 2, asrsCount: 1 },
+  });
+  assert.equal(data.monthLabel, 'ธันวาคม 2569');
+  assert.equal(data.sectionLabel, 'แผนกเทคนิค');
+  assert.equal(data.kpi.assigned, 4);
+  assert.equal(data.kpi.closed, 1);
+  assert.equal(data.kpi.pending, 3);
+  assert.equal(data.kpi.closeRate, 25);
+  assert.equal(data.manpower, 3);
+  assert.equal(data.receivedPerPerson, 1.3);
+  assert.equal(data.closedPerPerson, 0.3);
+  assert.equal(data.weekly.length, 5);
+  assert.equal(data.sections.length, 2);
+  assert.equal(data.sections[0].key, 'maint');
+  assert.equal(data.sections[0].receivedPerManpower, 1.5);
+  assert.equal(data.sections[0].closedPerManpower, 0.5);
+  assert.equal(data.closedCategories.length, 1);
+  assert.match(data.summary, /ธันวาคม 2569/);
+  assert.match(data.summary, /ทีมช่าง 3 คน/);
+  assert.match(data.summary, /รับงาน 4 งาน/);
+  assert.match(data.summary, /ปิดงาน 1 งาน/);
+  assert.match(data.summary, /อัตราปิดงาน 25%/);
+  assert.match(data.summary, /คงค้าง 3 งาน/);
+  assert.equal(data.summary.includes('NaN'), false);
+
+  const maint = computeDashboardData({
+    tickets: fixtures,
+    month: '2026-12',
+    section: 'maint',
+    manpower: { techCount: 2, asrsCount: 1 },
+  });
+  assert.equal(maint.sectionLabel, 'ส่วนงานซ่อมบำรุงเทคนิค');
+  assert.equal(maint.sections.length, 1);
+  assert.equal(maint.sections[0].key, 'maint');
+  assert.equal(maint.manpower, 2);
+  assert.equal(maint.kpi.total, 3);
+  assert.equal(maint.kpi.assigned, 3);
+  assert.equal(maint.kpi.closed, 1);
+  assert.equal(maint.kpi.pending, 2);
+  assert.match(maint.summary, /ทีมช่าง 2 คน/);
+
+  const empty = computeDashboardData({
+    tickets: [],
+    month: '2026-12',
+    section: 'all',
+    manpower: { techCount: 0, asrsCount: 0 },
+  });
+  assert.equal(empty.summary.includes('NaN'), false);
+  assert.equal(empty.manpower, 0);
+  assert.equal(empty.closedPerPerson, 0);
+  assert.equal(empty.receivedPerPerson, 0);
 });

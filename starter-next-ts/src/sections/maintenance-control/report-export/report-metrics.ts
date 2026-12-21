@@ -233,7 +233,7 @@ export function computeSectionStats(tickets: RepairTicket[], manpower: Manpower)
     const closed = rows.filter((t) => t.status === 'closed').length;
     const pending = assigned - closed;
     const count = key === 'maint' ? manpower.techCount : manpower.asrsCount;
-    const safeCount = Number.isFinite(count) && count > 0 ? count : 0;
+    const countValue = Number.isFinite(count) && count > 0 ? count : 0;
     return {
       key,
       name,
@@ -243,9 +243,9 @@ export function computeSectionStats(tickets: RepairTicket[], manpower: Manpower)
       pending,
       cancelled,
       closedPercent: total ? round1((closed / total) * 100) : 0,
-      manpower: safeCount,
-      receivedPerManpower: safeCount ? round1(assigned / safeCount) : 0,
-      closedPerManpower: safeCount ? round1(closed / safeCount) : 0,
+      manpower: countValue,
+      receivedPerManpower: countValue ? round1(assigned / countValue) : 0,
+      closedPerManpower: countValue ? round1(closed / countValue) : 0,
     };
   });
 }
@@ -301,4 +301,243 @@ export function getPendingTickets(tickets: RepairTicket[]) {
       const dateB = parseTicketDate(b.createdAt)?.isoDate ?? '9999-12-31';
       return dateA.localeCompare(dateB) || a.id.localeCompare(b.id);
     });
+}
+
+// ----------------------------------------------------------------------
+
+function pctText(value: number) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function sectionLabelFor(section: SectionKey) {
+  return section === 'all' ? 'แผนกเทคนิค' : REPORT_SECTION_NAMES[section];
+}
+
+function safeCount(value: number) {
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+export function buildLineSummary({
+  tickets,
+  month,
+  section,
+  manpower,
+}: {
+  tickets: RepairTicket[];
+  month: string;
+  section: SectionKey;
+  manpower: Manpower;
+}) {
+  const filtered = filterByTopPeriod(tickets, month, section);
+  const kpi = computeKpi(filtered);
+  const categories = computeCategoryStats(filtered);
+  const sectionStats = computeSectionStats(filtered, manpower);
+  const includedSections = section === 'all' ? sectionStats : sectionStats.filter((s) => s.key === section);
+  const sectionLabel = sectionLabelFor(section);
+  const techCount = safeCount(manpower.techCount);
+  const asrsCount = safeCount(manpower.asrsCount);
+  const manpowerTotal = section === 'all' ? techCount + asrsCount : section === 'maint' ? techCount : asrsCount;
+  const manpowerDetail =
+    section === 'all' ? ` — เทคนิคซ่อมบำรุง ${techCount} คน | Support ASRS ${asrsCount} คน` : '';
+
+  const lines: string[] = [];
+  lines.push(`📋 สรุปผลการปฏิบัติงาน ${sectionLabel}`);
+  lines.push(
+    `ศูนย์กระจายสินค้า | ประจำเดือน ${formatThaiMonth(month)} · ${
+      section === 'all' ? 'รวมทั้งแผนกเทคนิค' : REPORT_SECTION_NAMES[section]
+    }`
+  );
+  lines.push('');
+  lines.push('📊 ภาพรวมผลการดำเนินงาน');
+  lines.push(`• งานที่ได้รับมอบหมาย ${kpi.assigned} งาน`);
+  lines.push(`• ดำเนินการแล้วเสร็จ ${kpi.closed} งาน`);
+  lines.push(`• งานคงค้าง ${kpi.pending} งาน`);
+  lines.push(`• อัตราปิดงาน ${kpi.closeRate.toFixed(1)}%`);
+  lines.push(`• อัตรากำลังพลรวม ${manpowerTotal} คน${manpowerDetail}`);
+  includedSections.forEach((s) => {
+    lines.push(
+      `• ${s.name}: ${s.total} งาน | ปิด ${s.closed} | คงค้าง ${s.pending} | ${s.closedPerManpower.toFixed(1)} งาน/คน`
+    );
+  });
+  lines.push(`• ยกเลิกงาน ${kpi.cancelled} งาน (ไม่นำมาคำนวณอัตราปิดงาน)`);
+  lines.push('');
+  lines.push('🔧 สรุปตามกลุ่มงาน');
+  if (!categories.length) {
+    lines.push('ยังไม่มีงานในเดือนนี้');
+  } else {
+    categories.forEach((c, idx) => {
+      const pct = kpi.assigned ? round1((c.count / kpi.assigned) * 100) : 0;
+      lines.push(
+        `${idx + 1}. ${c.name} — ${c.count} งาน (${pct.toFixed(1)}%) | ปิด ${c.closed} | คงค้าง ${c.pending}`
+      );
+    });
+  }
+  lines.push('');
+  lines.push('⏱ งานคงค้างที่ต้องติดตาม');
+  const pending = getPendingTickets(filtered).slice(0, 5);
+  if (!pending.length) {
+    lines.push('ไม่มีงานคงค้าง');
+  } else {
+    pending.forEach((t, idx) => {
+      lines.push(`${idx + 1}. ${t.id} · ${t.issue} | ${STATUS_LABELS[t.status]}`);
+    });
+  }
+  return lines.join('\n');
+}
+
+const EXCEL_HEADER = [
+  '#',
+  'เลขที่ใบแจ้งซ่อม',
+  'วันที่แจ้ง',
+  'อาการ/ปัญหา',
+  'สถานที่/อุปกรณ์',
+  'ประเภทงาน',
+  'ส่วนงาน',
+  'สถานะ',
+  'ผู้แจ้ง',
+  'แผนกผู้แจ้ง',
+  'ช่างผู้รับงาน',
+  'วันที่รับงาน',
+  'วันที่ปิดงาน',
+  'ระยะเวลา (ชม.)',
+];
+
+export function buildExcelRows(tickets: RepairTicket[]): (string | number)[][] {
+  return [
+    EXCEL_HEADER,
+    ...tickets.map((t, idx) => [
+      idx + 1,
+      t.id,
+      t.createdAt.split(' ')[0] ?? '',
+      t.issue,
+      t.location,
+      t.category,
+      t.section,
+      STATUS_LABELS[t.status],
+      t.reporterName,
+      t.reporterDept,
+      t.technicianName || '-',
+      t.acceptedAt?.split(' ')[0] || '-',
+      t.closedAt?.split(' ')[0] || '-',
+      t.durationHours,
+    ]),
+  ];
+}
+
+export type MonthlySummaryData = {
+  monthLabel: string;
+  sectionLabel: string;
+  kpi: KpiStats;
+  closedCategories: CategoryStat[];
+  insights: string[];
+  unrepairable: RepairTicket[];
+  pending: RepairTicket[];
+  pendingTotal: number;
+  summary: string;
+};
+
+function buildMonthlyInsights(kpi: KpiStats, closedCategories: CategoryStat[]) {
+  const top = closedCategories[0];
+  const second = closedCategories[1];
+  const first = top
+    ? `${top.name} มีจำนวนสูงสุด ${top.count} งาน คิดเป็น ${pctText(top.percent)}% ของงานที่ปิดแล้ว`
+    : 'ยังไม่มีงานที่ปิดในเดือนนี้';
+  const secondLine = top
+    ? second
+      ? `${second.name} จำนวน ${second.count} งาน เป็นกลุ่มงานลำดับรองที่ควรติดตามแนวโน้มซ้ำ`
+      : 'มีกลุ่มงานเดียวที่ปิดงานได้ในเดือนนี้'
+    : 'ยังไม่มีกลุ่มงานที่ปิดงานได้ในเดือนนี้';
+  const third = `ภาพรวมสามารถปิดงานได้ ${pctText(kpi.completionRate)}% และมีงานคงค้าง ${kpi.pending} งาน`;
+  const fourth = kpi.pending
+    ? `ควรเร่งติดตามงานคงค้าง ${kpi.pending} งาน โดยให้ความสำคัญกับงานเกิน SLA และงานรออะไหล่ก่อน`
+    : 'ไม่มีงานคงค้างที่ต้องติดตามในเดือนนี้';
+  return [first, secondLine, third, fourth];
+}
+
+export function computeMonthlySummaryData({
+  tickets,
+  month,
+  section,
+}: {
+  tickets: RepairTicket[];
+  month: string;
+  section: SectionKey;
+}): MonthlySummaryData {
+  const filtered = filterByTopPeriod(tickets, month, section);
+  const kpi = computeKpi(filtered);
+  const closedCategories = computeCategoryStats(filtered.filter((t) => t.status === 'closed'));
+  const pendingAll = getPendingTickets(filtered);
+  const monthLabel = formatThaiMonth(month);
+  const sectionLabel = sectionLabelFor(section);
+  const insights = buildMonthlyInsights(kpi, closedCategories);
+  const top = closedCategories[0];
+  const summary = kpi.total
+    ? `${monthLabel} ${sectionLabel} ศูนย์กระจายสินค้าวังน้อย รับผิดชอบงานแจ้งซ่อม ${kpi.total} งาน ดำเนินการแล้วเสร็จ ${kpi.closed} งาน คิดเป็น ${pctText(kpi.completionRate)}% และคงค้าง ${kpi.pending} งาน โดยกลุ่มงานหลักคือ ${top ? `${top.name} ${top.count} งาน` : 'ยังไม่มีงานที่ปิด'}`
+    : `ยังไม่มีข้อมูลงานในเดือนนี้ (${monthLabel})`;
+
+  return {
+    monthLabel,
+    sectionLabel,
+    kpi,
+    closedCategories,
+    insights,
+    unrepairable: getUnrepairableTickets(filtered),
+    pending: pendingAll.slice(0, 6),
+    pendingTotal: pendingAll.length,
+    summary,
+  };
+}
+
+export type DashboardData = {
+  monthLabel: string;
+  sectionLabel: string;
+  kpi: KpiStats;
+  manpower: number;
+  receivedPerPerson: number;
+  closedPerPerson: number;
+  weekly: WeeklyStat[];
+  closedCategories: CategoryStat[];
+  sections: SectionStat[];
+  summary: string;
+};
+
+export function computeDashboardData({
+  tickets,
+  month,
+  section,
+  manpower,
+}: {
+  tickets: RepairTicket[];
+  month: string;
+  section: SectionKey;
+  manpower: Manpower;
+}): DashboardData {
+  const filtered = filterByTopPeriod(tickets, month, section);
+  const kpi = computeKpi(filtered);
+  const monthLabel = formatThaiMonth(month);
+  const sectionLabel = sectionLabelFor(section);
+  const allSections = computeSectionStats(filtered, manpower);
+  const sections = section === 'all' ? allSections : allSections.filter((s) => s.key === section);
+  const techCount = safeCount(manpower.techCount);
+  const asrsCount = safeCount(manpower.asrsCount);
+  const totalManpower = section === 'all' ? techCount + asrsCount : section === 'maint' ? techCount : asrsCount;
+  const receivedPerPerson = totalManpower ? round1(kpi.assigned / totalManpower) : 0;
+  const closedPerPerson = totalManpower ? round1(kpi.closed / totalManpower) : 0;
+  const weekly = computeWeeklyStats(filtered, month);
+  const closedCategories = computeCategoryStats(filtered.filter((t) => t.status === 'closed'));
+  const top = closedCategories[0];
+  const summary = `${monthLabel} ทีมช่าง ${totalManpower} คน รับงาน ${kpi.assigned} งาน หรือ ${receivedPerPerson.toFixed(1)} งานต่อคน ปิดงาน ${kpi.closed} งาน หรือ ${closedPerPerson.toFixed(1)} งานต่อคน อัตราปิดงาน ${pctText(kpi.closeRate)}% คงค้าง ${kpi.pending} งาน โดยกลุ่มงานหลักคือ ${top ? `${top.name} ${top.count} งาน` : '-'} — ควรเร่งลดงานคงค้าง และกระจายงานให้ทั่วถึง`;
+
+  return {
+    monthLabel,
+    sectionLabel,
+    kpi,
+    manpower: totalManpower,
+    receivedPerPerson,
+    closedPerPerson,
+    weekly,
+    closedCategories,
+    sections,
+    summary,
+  };
 }
