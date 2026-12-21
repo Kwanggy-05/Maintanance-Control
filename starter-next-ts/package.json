@@ -20,6 +20,7 @@
     "re:build-npm": "npm run clean && npm install && npm run build",
     "tsc:dev": "yarn dev & yarn tsc:watch",
     "tsc:watch": "tsc --noEmit --watch",
+    "test:metrics": "node --experimental-strip-types --test tests/report-metrics.test.mts",
     "tsc:print": "npx tsc --showConfig"
   },
   "engines": {
@@ -49,7 +50,9 @@
     "dayjs": "^1.11.19",
     "es-toolkit": "^1.42.0",
     "framer-motion": "^12.23.25",
+    "jspdf": "^4.2.1",
     "minimal-shared": "^1.1.4",
+    "modern-screenshot": "^4.7.0",
     "next": "^16.0.7",
     "nprogress": "^0.2.0",
     "pg": "^8.23.1",
@@ -58,6 +61,7 @@
     "react-hook-form": "^7.68.0",
     "simplebar-react": "^3.3.2",
     "stylis": "^4.3.6",
+    "xlsx": "^0.18.5",
     "zod": "^4.1.13"
   },
   "devDependencies": {

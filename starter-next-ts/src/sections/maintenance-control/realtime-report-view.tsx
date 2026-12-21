@@ -29,36 +29,15 @@ import {
   type TicketStatus,
   TICKET_STATUS_META,
 } from './theme';
+import {
+  CATEGORY_COLORS,
+  formatThaiMonth,
+  type SectionKey,
+  filterReportTickets,
+  REPORT_SECTION_OPTIONS,
+} from './report-export/report-metrics';
 
 // ----------------------------------------------------------------------
-
-const CATEGORY_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#eab308', '#8b5cf6', '#ef4444'];
-
-const THAI_MONTHS = [
-  'มกราคม',
-  'กุมภาพันธ์',
-  'มีนาคม',
-  'เมษายน',
-  'พฤษภาคม',
-  'มิถุนายน',
-  'กรกฎาคม',
-  'สิงหาคม',
-  'กันยายน',
-  'ตุลาคม',
-  'พฤศจิกายน',
-  'ธันวาคม',
-];
-
-const REPORT_SECTION_OPTIONS = [
-  { value: 'all', label: 'รวมทั้งแผนกเทคนิค' },
-  { value: 'maint', label: 'ส่วนงานซ่อมบำรุงเทคนิค' },
-  { value: 'asrs', label: 'ส่วนงาน Support ASRS' },
-] as const;
-
-const REPORT_SECTION_NAMES: Record<string, RepairTicket['section']> = {
-  maint: 'ส่วนงานซ่อมบำรุงเทคนิค',
-  asrs: 'ส่วนงาน Support ASRS',
-};
 
 const REPORT_STATUS_OPTIONS: { value: 'all' | TicketStatus; label: string }[] = [
   { value: 'all', label: 'ทั้งหมด' },
@@ -67,25 +46,6 @@ const REPORT_STATUS_OPTIONS: { value: 'all' | TicketStatus; label: string }[] = 
     (typeof TICKET_STATUS_META)[TicketStatus],
   ][]).map(([value, meta]) => ({ value, label: meta.label })),
 ];
-
-function formatThaiMonth(ym: string) {
-  if (!/^\d{4}-\d{2}$/.test(ym)) return '-';
-  const [year, month] = ym.split('-').map(Number);
-  if (month < 1 || month > 12) return '-';
-  return `${THAI_MONTHS[month - 1]} ${year + 543}`;
-}
-
-// tickets.createdAt uses Buddhist-era format: "DD/MM/YYYY HH:mm:ss"
-function ticketDateInfo(createdAt: string) {
-  const [datePart] = createdAt.split(' ');
-  const [day, month, year] = datePart.split('/').map(Number);
-  if (!day || !month || !year) return null;
-  const isoMonth = `${year - 543}-${String(month).padStart(2, '0')}`;
-  return {
-    monthKey: isoMonth,
-    isoDate: `${isoMonth}-${String(day).padStart(2, '0')}`,
-  };
-}
 
 export function RealtimeReportView({
   initialTickets,
@@ -131,32 +91,28 @@ export function RealtimeReportView({
     [tickets]
   );
 
-  const reportTickets = useMemo(() => {
-    const sectionName = REPORT_SECTION_NAMES[reportSection];
-    return tickets.filter((t) => {
-      const date = ticketDateInfo(t.createdAt);
-      if (reportPeriod === 'monthly') {
-        if (!date || date.monthKey !== reportMonth) return false;
-      } else if (reportPeriod === 'range') {
-        if (!date) return false;
-        if (reportFrom && date.isoDate < reportFrom) return false;
-        if (reportTo && date.isoDate > reportTo) return false;
-      }
-      if (sectionName && t.section !== sectionName) return false;
-      if (reportStatus !== 'all' && t.status !== reportStatus) return false;
-      if (reportCategory !== 'all' && t.category !== reportCategory) return false;
-      return true;
-    });
-  }, [
-    tickets,
-    reportPeriod,
-    reportMonth,
-    reportFrom,
-    reportTo,
-    reportSection,
-    reportStatus,
-    reportCategory,
-  ]);
+  const reportTickets = useMemo(
+    () =>
+      filterReportTickets(tickets, {
+        period: reportPeriod,
+        month: reportMonth,
+        from: reportFrom,
+        to: reportTo,
+        section: reportSection as SectionKey,
+        status: reportStatus,
+        category: reportCategory,
+      }),
+    [
+      tickets,
+      reportPeriod,
+      reportMonth,
+      reportFrom,
+      reportTo,
+      reportSection,
+      reportStatus,
+      reportCategory,
+    ]
+  );
 
   const reportPeriodLabel =
     reportPeriod === 'monthly'
