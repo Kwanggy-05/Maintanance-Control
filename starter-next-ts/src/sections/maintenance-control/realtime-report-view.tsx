@@ -17,6 +17,7 @@ import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
+import { downloadXlsx } from './report-export/render';
 import { TicketDetailModal } from './components/ticket-detail-modal';
 import { type RepairTicket, LINE_REPORT_TEMPLATE } from './mock-data';
 import { saveManpowerSettings, saveLineReportSnapshot } from './actions';
@@ -30,9 +31,11 @@ import {
   TICKET_STATUS_META,
 } from './theme';
 import {
+  buildExcelRows,
   CATEGORY_COLORS,
   formatThaiMonth,
   type SectionKey,
+  formatFileTimestamp,
   filterReportTickets,
   REPORT_SECTION_OPTIONS,
 } from './report-export/report-metrics';
@@ -62,6 +65,7 @@ export function RealtimeReportView({
   const [asrsCount, setAsrsCount] = useState(initialManpower?.asrsCount ?? 2);
   const [lineText, setLineText] = useState(LINE_REPORT_TEMPLATE);
   const [toast, setToast] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
   const [reportPeriod, setReportPeriod] = useState<'all' | 'monthly' | 'range'>('all');
   const [reportMonth, setReportMonth] = useState('2026-12');
@@ -188,6 +192,32 @@ export function RealtimeReportView({
     }
     return { from: '', to: '' };
   })();
+
+  const runExport = async (key: string, successMessage: string, task: () => Promise<void>) => {
+    if (exporting) return;
+    setExporting(key);
+    try {
+      await task();
+      setToast(successMessage);
+    } catch (error) {
+      setToast(`ส่งออกไม่สำเร็จ: ${error instanceof Error ? error.message : 'เกิดข้อผิดพลาด'}`);
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleTopAction = async (key: string, label: string) => {
+    if (key === 'excel') {
+      await runExport('excel', 'ส่งออก Excel แล้ว', async () => {
+        await downloadXlsx(
+          buildExcelRows(reportTickets),
+          `maintenance-jobs_${formatFileTimestamp(new Date())}.xlsx`
+        );
+      });
+      return;
+    }
+    setToast(`โหมด Mockup: ${label}`);
+  };
 
   const handleCopyLine = async () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -319,19 +349,22 @@ export function RealtimeReportView({
 
         <Grid container spacing={1.25}>
           {[
-            { label: 'สรุป KPI ส่ง LINE', icon: 'solar:file-text-bold' as const, dark: false },
-            { label: 'ดาวน์โหลดรูป PNG', icon: 'solar:download-bold' as const, dark: false },
-            { label: 'ส่งออก PDF', icon: 'eva:cloud-download-fill' as const, dark: false },
-            { label: 'ดาวน์โหลดสรุปเดือน PNG', icon: 'solar:inbox-in-bold' as const, dark: false },
-            { label: 'ส่งออก Excel', icon: 'solar:chart-square-outline' as const, dark: false },
-            { label: 'Dashboard ผู้บริหาร', icon: 'solar:monitor-bold' as const, dark: true },
+            { key: 'line', label: 'สรุป KPI ส่ง LINE', icon: 'solar:file-text-bold' as const, dark: false },
+            { key: 'report-png', label: 'ดาวน์โหลดรูป PNG', icon: 'solar:download-bold' as const, dark: false },
+            { key: 'report-pdf', label: 'ส่งออก PDF', icon: 'eva:cloud-download-fill' as const, dark: false },
+            { key: 'monthly-png', label: 'ดาวน์โหลดสรุปเดือน PNG', icon: 'solar:inbox-in-bold' as const, dark: false },
+            { key: 'excel', label: 'ส่งออก Excel', icon: 'solar:chart-square-outline' as const, dark: false },
+            { key: 'dashboard', label: 'Dashboard ผู้บริหาร', icon: 'solar:monitor-bold' as const, dark: true },
           ].map((btn) => (
-            <Grid key={btn.label} size={{ xs: 6, sm: 4, lg: 2 }}>
+            <Grid key={btn.key} size={{ xs: 6, sm: 4, lg: 2 }}>
               <Button
                 fullWidth
                 size="small"
+                disabled={exporting !== null}
                 startIcon={<Iconify icon={btn.icon} width={16} />}
-                onClick={() => setToast(`โหมด Mockup: ${btn.label}`)}
+                onClick={() => {
+                  void handleTopAction(btn.key, btn.label);
+                }}
                 sx={btn.dark ? { ...mcDarkBtnSx, py: 1 } : { ...mcOutlinedBtnSx, color: MC_COLORS.greenText, py: 1 }}
               >
                 {btn.label}
