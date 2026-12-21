@@ -32,6 +32,23 @@ const formatBaht = (val: number) =>
 
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
+type TicketDateParts = { day: number; month: number; year: number };
+
+function parseTicketDate(createdAt: string): TicketDateParts | null {
+  const [datePart] = createdAt.split(' ');
+  const [day, month, year] = datePart.split('/').map(Number);
+  if (!day || !month || !year) return null;
+  return { day, month, year };
+}
+
+function ticketDateKey(date: TicketDateParts) {
+  return date.year * 10000 + date.month * 100 + date.day;
+}
+
+function formatTicketDate(date: TicketDateParts) {
+  return `${String(date.day).padStart(2, '0')}/${String(date.month).padStart(2, '0')}/${date.year}`;
+}
+
 export function HistoryView({
   initialTickets,
   initialMaterialRequests,
@@ -50,6 +67,27 @@ export function HistoryView({
     [tickets]
   );
 
+  const latestTicketDate = useMemo(() => {
+    let latest: { date: TicketDateParts; key: number } | null = null;
+    for (const t of tickets) {
+      const parsed = parseTicketDate(t.createdAt);
+      if (!parsed) continue;
+      const key = ticketDateKey(parsed);
+      if (!latest || key > latest.key) latest = { date: parsed, key };
+    }
+    return latest?.date ?? null;
+  }, [tickets]);
+
+  const rangeLabel = useMemo(() => {
+    if (rangeMode === 'all') return 'ทุกช่วงเวลา';
+    if (!latestTicketDate) return 'ไม่มีข้อมูลวันที่';
+    if (rangeMode === 'day') return `วันที่ ${formatTicketDate(latestTicketDate)}`;
+    if (rangeMode === 'month') {
+      return `เดือน ${THAI_MONTHS[latestTicketDate.month - 1] ?? latestTicketDate.month} ${latestTicketDate.year}`;
+    }
+    return `ปี ${latestTicketDate.year}`;
+  }, [rangeMode, latestTicketDate]);
+
   const filtered = useMemo(
     () =>
       tickets.filter((t) => {
@@ -59,10 +97,25 @@ export function HistoryView({
           !q ||
           t.id.toLowerCase().includes(q) ||
           t.issue.toLowerCase().includes(q) ||
-          t.reporterName.toLowerCase().includes(q);
-        return matchCat && matchQ;
+          t.reporterName.toLowerCase().includes(q) ||
+          TICKET_STATUS_META[t.status].label.toLowerCase().includes(q);
+        if (!matchCat || !matchQ) return false;
+
+        if (rangeMode === 'all') return true;
+        if (!latestTicketDate) return false;
+        const date = parseTicketDate(t.createdAt);
+        if (!date) return false;
+        if (rangeMode === 'year') return date.year === latestTicketDate.year;
+        if (rangeMode === 'month') {
+          return date.year === latestTicketDate.year && date.month === latestTicketDate.month;
+        }
+        return (
+          date.year === latestTicketDate.year &&
+          date.month === latestTicketDate.month &&
+          date.day === latestTicketDate.day
+        );
       }),
-    [tickets, search, category]
+    [tickets, search, category, rangeMode, latestTicketDate]
   );
 
   const totalParts = filtered.reduce((acc, t) => acc + t.partsCost, 0);
@@ -86,7 +139,7 @@ export function HistoryView({
 
   const monthlyCostSummary = useMemo(() => {
     const groups = new Map<string, { month: string; jobs: number; total: number }>();
-    tickets.forEach((t) => {
+    filtered.forEach((t) => {
       const datePart = t.createdAt.split(' ')[0];
       const [, m, y] = datePart.split('/');
       const key = `${y}-${m}`;
@@ -103,11 +156,91 @@ export function HistoryView({
       .sort((a, b) => b[0].localeCompare(a[0]))
       .slice(0, 12)
       .map(([, value]) => value);
-  }, [tickets]);
+  }, [filtered]);
 
-  const annualJobs = tickets.length;
-  const annualTotal = tickets.reduce((acc, t) => acc + t.partsCost + t.vatCost + t.extraCost, 0);
-  const annualYear = tickets[0]?.createdAt.split(' ')[0].split('/')[2] ?? '-';
+  const annualJobs = filtered.length;
+  const annualTotal = filtered.reduce((acc, t) => acc + t.partsCost + t.vatCost + t.extraCost, 0);
+  const annualYear = filtered[0]?.createdAt.split(' ')[0].split('/')[2] ?? '-';
+
+  const handleExportCsv = () => {
+    const headers = [
+      'เลขใบงาน',
+      'วันที่แจ้ง',
+      'อาการ/ปัญหา',
+      'ผู้แจ้ง',
+      'แผนกผู้แจ้ง',
+      'ประเภทงาน',
+      'สถานะ',
+      'ช่างผู้รับผิดชอบหลัก',
+      'ผู้ปฏิบัติงานร่วม',
+      'ความเร่งด่วน',
+      'วันที่ปิดงาน',
+      'ค่าอะไหล่ก่อน VAT',
+      'VAT อะไหล่',
+      'ค่าอะไหล่รวมซ่อม',
+      'ค่าแรง',
+      'ค่า Service ภายนอก',
+      'ค่าเดินทาง',
+      'ค่าผู้รับเหมา',
+      'ค่าใช้จ่ายอื่น',
+      'ค่าใช้จ่ายเพิ่มเติมรวม',
+      'ค่าใช้จ่ายรวมทั้งสิ้น',
+      'อะไหล่ที่เปลี่ยน',
+    ];
+
+    const rows = filtered.map((row) => {
+      const otherExtra = Math.max(
+        row.extraCost -
+          (row.laborCost ?? 0) -
+          (row.externalServiceCost ?? 0) -
+          (row.travelCost ?? 0) -
+          (row.vendorCost ?? 0),
+        0
+      );
+      const replacedParts = initialMaterialRequests
+        .filter((m) => m.jobId === row.id)
+        .map((p) => `${p.partName} (${p.partCode}) x ${p.qty} ${p.unit}`)
+        .join('; ');
+
+      return [
+        row.id,
+        row.createdAt,
+        row.issue,
+        row.reporterName,
+        row.reporterDept,
+        row.category,
+        TICKET_STATUS_META[row.status].label,
+        row.technicianName,
+        row.workingWith || '',
+        row.urgency ?? (row.critical ? 'วิกฤต' : 'ปกติ'),
+        row.closedAt || '',
+        row.partsCost,
+        row.vatCost,
+        row.partsCost + row.vatCost,
+        row.laborCost ?? 0,
+        row.externalServiceCost ?? 0,
+        row.travelCost ?? 0,
+        row.vendorCost ?? 0,
+        otherExtra,
+        row.extraCost,
+        row.partsCost + row.vatCost + row.extraCost,
+        replacedParts,
+      ];
+    });
+
+    const csv = [headers, ...rows]
+      .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\r\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `maintenance-history-${rangeMode}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <McPageShell
@@ -159,7 +292,7 @@ export function HistoryView({
           spacing={1.5}
           sx={{ mt: 2 }}
         >
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             {[
               { key: 'all', label: 'ทั้งหมด' },
               { key: 'day', label: 'รายวัน' },
@@ -175,12 +308,15 @@ export function HistoryView({
                 {m.label}
               </Button>
             ))}
+            <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, fontWeight: 600, ml: { sm: 0.5 } }}>
+              ช่วงข้อมูล: {rangeLabel}
+            </Typography>
           </Stack>
           <Stack direction="row" spacing={1}>
-            <Button size="small" variant="outlined" sx={mcOutlinedBtnSx}>
+            <Button size="small" variant="outlined" onClick={handleExportCsv} sx={mcOutlinedBtnSx}>
               ส่งออก CSV
             </Button>
-            <Button size="small" variant="outlined" sx={mcOutlinedBtnSx}>
+            <Button size="small" variant="outlined" onClick={() => window.print()} sx={mcOutlinedBtnSx}>
               พิมพ์รายงาน
             </Button>
           </Stack>

@@ -2,7 +2,7 @@
 
 import type { RepairTicket } from './mock-data';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -18,37 +18,84 @@ import { Iconify } from 'src/components/iconify';
 import { McPageShell } from './components/mc-shell';
 import { StatusLegend } from './components/status-legend';
 import { McTicketTable } from './components/ticket-table';
+import { useMcCurrentUser } from './context/current-user-context';
 import { TicketDetailModal } from './components/ticket-detail-modal';
 import { mcCardSx, MC_COLORS, type TicketStatus, TICKET_STATUS_META } from './theme';
 
 // ----------------------------------------------------------------------
 
-export function TrackingView({ initialTickets }: { initialTickets: RepairTicket[] }) {
+const STATUS_FILTER_ORDER: TicketStatus[] = [
+  'waiting',
+  'accepted',
+  'repairing',
+  'waiting_parts',
+  'closed',
+  'cancelled',
+];
+
+type StatusFilter = 'all' | TicketStatus;
+
+const normalizeStatusFilter = (status?: string): StatusFilter =>
+  status && (STATUS_FILTER_ORDER as string[]).includes(status) ? (status as TicketStatus) : 'all';
+
+export function TrackingView({
+  initialTickets,
+  initialStatus,
+}: {
+  initialTickets: RepairTicket[];
+  initialStatus?: string;
+}) {
+  const currentUser = useMcCurrentUser();
   const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
   const [toast, setToast] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() =>
+    normalizeStatusFilter(initialStatus)
+  );
   const [selected, setSelected] = useState<RepairTicket | null>(null);
+
+  useEffect(() => {
+    setStatusFilter(normalizeStatusFilter(initialStatus));
+  }, [initialStatus]);
 
   const openTickets = useMemo(
     () => tickets.filter((t) => t.status !== 'closed' && t.status !== 'cancelled'),
     [tickets]
   );
 
-  const filtered = useMemo(
-    () =>
-      openTickets.filter((t) => {
-        const matchStatus = statusFilter === 'all' || t.status === statusFilter;
-        const q = search.trim().toLowerCase();
-        const matchQuery =
-          !q ||
-          t.id.toLowerCase().includes(q) ||
-          t.issue.toLowerCase().includes(q) ||
-          t.reporterName.toLowerCase().includes(q);
-        return matchStatus && matchQuery;
-      }),
-    [openTickets, search, statusFilter]
+  const currentUserId = currentUser ? String(currentUser.id) : null;
+
+  const myQueueCount = useMemo(
+    () => (currentUserId ? openTickets.filter((t) => t.technicianId === currentUserId).length : 0),
+    [openTickets, currentUserId]
   );
+
+  const myOpenReportedCount = useMemo(
+    () => (currentUserId ? openTickets.filter((t) => t.reporterId === currentUserId).length : 0),
+    [openTickets, currentUserId]
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const matchesStatus = (ticket: RepairTicket) => {
+      if (statusFilter === 'all') {
+        return ticket.status !== 'closed' && ticket.status !== 'cancelled';
+      }
+      if (statusFilter === 'accepted') {
+        return ticket.status === 'accepted' || ticket.status === 'repairing';
+      }
+      return ticket.status === statusFilter;
+    };
+
+    return tickets.filter((t) => {
+      const matchQuery =
+        !q ||
+        t.id.toLowerCase().includes(q) ||
+        t.issue.toLowerCase().includes(q) ||
+        t.reporterName.toLowerCase().includes(q);
+      return matchesStatus(t) && matchQuery;
+    });
+  }, [tickets, search, statusFilter]);
 
   const handleTicketUpdated = (updated: RepairTicket) => {
     setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
@@ -125,11 +172,18 @@ export function TrackingView({ initialTickets }: { initialTickets: RepairTicket[
               <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 600 }}>
                 คิวใบงานของคุณ
               </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, lineHeight: 1.25 }}>
-                ไม่มีงานค้าง
+              <Typography
+                variant={myQueueCount > 0 ? 'h4' : 'h5'}
+                sx={{
+                  fontWeight: 800,
+                  color: MC_COLORS.textPrimary,
+                  lineHeight: myQueueCount > 0 ? 1.15 : 1.25,
+                }}
+              >
+                {myQueueCount > 0 ? myQueueCount : 'ไม่มีงานค้าง'}
               </Typography>
               <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
-                งานของคุณปิดครบแล้ว
+                {myQueueCount > 0 ? 'งาน' : 'งานของคุณปิดครบแล้ว'}
               </Typography>
             </Box>
           </Box>
@@ -156,7 +210,7 @@ export function TrackingView({ initialTickets }: { initialTickets: RepairTicket[
                 ใบงานของคุณที่ยังเปิด
               </Typography>
               <Typography variant="h4" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, lineHeight: 1.15 }}>
-                0
+                {myOpenReportedCount}
               </Typography>
               <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
                 งาน
@@ -208,13 +262,13 @@ export function TrackingView({ initialTickets }: { initialTickets: RepairTicket[
             <Select
               size="small"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
               sx={{ minWidth: 160, borderRadius: '12px', bgcolor: '#ffffff' }}
             >
               <MenuItem value="all">ทุกสถานะ</MenuItem>
-              {(['waiting', 'accepted', 'repairing', 'waiting_parts'] as TicketStatus[]).map((s) => (
+              {STATUS_FILTER_ORDER.map((s) => (
                 <MenuItem key={s} value={s}>
-                  {TICKET_STATUS_META[s].label}
+                  {s === 'accepted' ? 'รับงาน (รวมกำลังซ่อม)' : TICKET_STATUS_META[s].label}
                 </MenuItem>
               ))}
             </Select>
@@ -227,7 +281,13 @@ export function TrackingView({ initialTickets }: { initialTickets: RepairTicket[
           </Stack>
         </Stack>
 
-        <McTicketTable tickets={filtered} actionLabel="อัปเดตงาน" onAction={setSelected} />
+        <McTicketTable
+          tickets={filtered}
+          actionLabel={
+            statusFilter === 'closed' || statusFilter === 'cancelled' ? 'ดูสถานะ' : 'อัปเดตงาน'
+          }
+          onAction={setSelected}
+        />
       </Box>
 
       <TicketDetailModal

@@ -24,15 +24,16 @@ export function ClosedJobsView({ initialTickets }: { initialTickets: RepairTicke
   };
 
   return (
-    <McPageShell
-      title="ปิดงานแล้ว"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
-    >
+    <McPageShell title="ปิดงานแล้ว" subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time">
       <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
         <McTicketTable tickets={closedTickets} actionLabel="ดูสถานะ" onAction={setSelected} />
       </Box>
 
-      <TicketDetailModal ticket={selected} onClose={() => setSelected(null)} onUpdated={handleTicketUpdated} />
+      <TicketDetailModal
+        ticket={selected}
+        onClose={() => setSelected(null)}
+        onUpdated={handleTicketUpdated}
+      />
     </McPageShell>
   );
 }

@@ -2,7 +2,8 @@
 
 import type { RepairTicket } from './mock-data';
 
-import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -10,6 +11,8 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
+
+import { paths } from 'src/routes/paths';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -21,20 +24,63 @@ import { mcCardSx, MC_COLORS, type TicketStatus, TICKET_STATUS_META } from './th
 
 // ----------------------------------------------------------------------
 
+const STATUS_ROW_GRID = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) 56px 64px 16px',
+  columnGap: 1.5,
+  alignItems: 'center',
+};
+
 export function OverviewView({
   initialTickets,
   lowStockCount = 0,
+  dbConnected = true,
 }: {
   initialTickets: RepairTicket[];
   lowStockCount?: number;
+  dbConnected?: boolean;
 }) {
+  const router = useRouter();
   const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
   const [statusChip, setStatusChip] = useState<'all' | TicketStatus>('all');
+  const [showAllPending, setShowAllPending] = useState(false);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
+  const [isDbConnected, setIsDbConnected] = useState(dbConnected);
+
+  useEffect(() => {
+    setIsDbConnected(dbConnected);
+  }, [dbConnected]);
+
+  useEffect(() => {
+    let active = true;
+
+    const checkDbStatus = async () => {
+      try {
+        const res = await fetch('/api/maintenance-control/db-status', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Database status check failed');
+        const data: { connected?: boolean } = await res.json();
+        if (active) setIsDbConnected(data.connected === true);
+      } catch {
+        if (active) setIsDbConnected(false);
+      }
+    };
+
+    checkDbStatus();
+    const timer = setInterval(checkDbStatus, 30000);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   const handleTicketUpdated = (updated: RepairTicket) => {
     setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     setSelected(updated);
+  };
+
+  const handleStatusClick = (status: TicketStatus) => {
+    router.push(`${paths.dashboard.maintenanceControl.root}?status=${encodeURIComponent(status)}`);
   };
 
   const OVERVIEW_COUNTS = {
@@ -45,37 +91,42 @@ export function OverviewView({
     closed: tickets.filter((t) => t.status === 'closed').length,
     cancelled: tickets.filter((t) => t.status === 'cancelled').length,
   };
-  const pct = (n: number) => (OVERVIEW_COUNTS.total ? `${((n / OVERVIEW_COUNTS.total) * 100).toFixed(1)}%` : '0.0%');
+  const pct = (n: number) =>
+    OVERVIEW_COUNTS.total ? `${((n / OVERVIEW_COUNTS.total) * 100).toFixed(1)}%` : '0.0%';
 
   const filteredTickets = useMemo(
-    () =>
-      statusChip === 'all'
-        ? tickets
-        : tickets.filter((t) => t.status === statusChip),
+    () => (statusChip === 'all' ? tickets : tickets.filter((t) => t.status === statusChip)),
     [statusChip, tickets]
   );
 
-  const criticalTickets = tickets.filter((t) => t.critical).slice(0, 5);
+  const pendingTickets = tickets
+    .filter((t) => t.status !== 'closed' && t.status !== 'cancelled')
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.critical)) - Number(Boolean(a.critical)) ||
+        b.durationHours - a.durationHours
+    );
+  const visiblePendingTickets = showAllPending ? pendingTickets : pendingTickets.slice(0, 5);
   const closedPct = OVERVIEW_COUNTS.total
     ? ((OVERVIEW_COUNTS.closed / OVERVIEW_COUNTS.total) * 100).toFixed(1)
     : '0.0';
-  const nextTicket = criticalTickets[0] ?? tickets.find((t) => t.status === 'waiting_parts') ?? tickets[0];
+  const nextTicket =
+    pendingTickets[0] ?? tickets.find((t) => t.status === 'waiting_parts') ?? tickets[0];
   const closedTickets = tickets.filter((t) => t.status === 'closed');
   const avgClosedHours = closedTickets.length
     ? closedTickets.reduce((sum, t) => sum + t.durationHours, 0) / closedTickets.length
     : 0;
   const slaPct = closedTickets.length
-    ? Math.round((closedTickets.filter((t) => t.durationHours <= 24).length / closedTickets.length) * 100)
+    ? Math.round(
+        (closedTickets.filter((t) => t.durationHours <= 24).length / closedTickets.length) * 100
+      )
     : 0;
   const overSlaCount = tickets.filter(
     (t) => t.status !== 'closed' && t.status !== 'cancelled' && t.durationHours > 48
   ).length;
 
   return (
-    <McPageShell
-      title="ภาพรวมงานซ่อม"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
-    >
+    <McPageShell title="ภาพรวมงานซ่อม" subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time">
       {/* Hero Banner Card matching 04.png */}
       <Box sx={{ ...mcCardSx, overflow: 'hidden', mb: 3 }}>
         <Box
@@ -91,7 +142,7 @@ export function OverviewView({
         >
           <Box>
             <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)', fontWeight: 600 }}>
-              Global Control · เทคนิค Support DC (ข้อมูลจากฐานข้อมูล)
+              Global House · เทคนิค Support DC (ข้อมูลจากฐานข้อมูล)
             </Typography>
             <Typography variant="h4" sx={{ color: '#ffffff', fontWeight: 800, mt: 0.5 }}>
               สรุปสถานะใบงาน
@@ -169,60 +220,93 @@ export function OverviewView({
         <Divider />
 
         <Box sx={{ px: 3, py: 1.5 }}>
-          <Stack
-            direction="row"
-            justifyContent="space-between"
-            sx={{ py: 1, color: MC_COLORS.textMuted, fontSize: 12, fontWeight: 700 }}
+          <Box
+            sx={{
+              ...STATUS_ROW_GRID,
+              py: 1,
+              color: MC_COLORS.textMuted,
+              fontSize: 12,
+              fontWeight: 700,
+            }}
           >
-            <span>สถานะงาน</span>
-            <Stack direction="row" spacing={6}>
-              <span>ใบงาน</span>
-              <span>สัดส่วน</span>
-            </Stack>
-          </Stack>
+            <Box component="span">สถานะงาน</Box>
+            <Box component="span" sx={{ textAlign: 'right' }}>
+              ใบงาน
+            </Box>
+            <Box component="span" sx={{ textAlign: 'right' }}>
+              สัดส่วน
+            </Box>
+            <Box component="span" aria-hidden />
+          </Box>
           {[
-            { status: 'waiting' as TicketStatus, count: OVERVIEW_COUNTS.waiting, pct: pct(OVERVIEW_COUNTS.waiting) },
-            { status: 'accepted' as TicketStatus, count: OVERVIEW_COUNTS.accepted, pct: pct(OVERVIEW_COUNTS.accepted) },
-            { status: 'waiting_parts' as TicketStatus, count: OVERVIEW_COUNTS.waitingParts, pct: pct(OVERVIEW_COUNTS.waitingParts) },
-            { status: 'closed' as TicketStatus, count: OVERVIEW_COUNTS.closed, pct: pct(OVERVIEW_COUNTS.closed) },
-            { status: 'cancelled' as TicketStatus, count: OVERVIEW_COUNTS.cancelled, pct: pct(OVERVIEW_COUNTS.cancelled) },
+            {
+              status: 'waiting' as TicketStatus,
+              count: OVERVIEW_COUNTS.waiting,
+              pct: pct(OVERVIEW_COUNTS.waiting),
+            },
+            {
+              status: 'accepted' as TicketStatus,
+              count: OVERVIEW_COUNTS.accepted,
+              pct: pct(OVERVIEW_COUNTS.accepted),
+            },
+            {
+              status: 'waiting_parts' as TicketStatus,
+              count: OVERVIEW_COUNTS.waitingParts,
+              pct: pct(OVERVIEW_COUNTS.waitingParts),
+            },
+            {
+              status: 'closed' as TicketStatus,
+              count: OVERVIEW_COUNTS.closed,
+              pct: pct(OVERVIEW_COUNTS.closed),
+            },
+            {
+              status: 'cancelled' as TicketStatus,
+              count: OVERVIEW_COUNTS.cancelled,
+              pct: pct(OVERVIEW_COUNTS.cancelled),
+            },
           ].map((row) => (
-            <Stack
+            <Box
               key={row.status}
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              onClick={() => setStatusChip(row.status)}
+              onClick={() => handleStatusClick(row.status)}
               sx={{
+                ...STATUS_ROW_GRID,
                 py: 1.4,
                 cursor: 'pointer',
                 borderTop: `1px solid ${MC_COLORS.cardBorder}`,
                 '&:hover': { bgcolor: '#f8fbf9' },
               }}
             >
-              <Stack direction="row" spacing={1.25} alignItems="center">
+              <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
                 <Box
                   sx={{
                     width: 10,
                     height: 10,
                     borderRadius: '50%',
                     bgcolor: TICKET_STATUS_META[row.status].dotColor,
+                    flexShrink: 0,
                   }}
                 />
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
                   {TICKET_STATUS_META[row.status].label}
                 </Typography>
               </Stack>
-              <Stack direction="row" spacing={4} alignItems="center">
-                <Typography variant="body2" sx={{ fontWeight: 800, minWidth: 32, textAlign: 'right' }}>
-                  {row.count}
-                </Typography>
-                <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, minWidth: 42, textAlign: 'right' }}>
-                  {row.pct}
-                </Typography>
-                <Iconify icon="eva:arrow-ios-forward-fill" width={16} sx={{ color: MC_COLORS.textMuted }} />
-              </Stack>
-            </Stack>
+              <Typography variant="body2" sx={{ fontWeight: 800, textAlign: 'right' }}>
+                {row.count}
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{ color: MC_COLORS.textSecondary, textAlign: 'right' }}
+              >
+                {row.pct}
+              </Typography>
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Iconify
+                  icon="eva:arrow-ios-forward-fill"
+                  width={16}
+                  sx={{ color: MC_COLORS.textMuted }}
+                />
+              </Box>
+            </Box>
           ))}
         </Box>
       </Box>
@@ -238,9 +322,21 @@ export function OverviewView({
           boxShadow: '0 10px 28px rgba(6, 61, 34, 0.2)',
         }}
       >
-        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1.5} sx={{ mb: 2 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          justifyContent="space-between"
+          spacing={1.5}
+          sx={{ mb: 2 }}
+        >
           <Box>
-            <Typography sx={{ fontSize: 11, fontWeight: 700, color: MC_COLORS.yellowPrimary, letterSpacing: '0.08em' }}>
+            <Typography
+              sx={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: MC_COLORS.yellowPrimary,
+                letterSpacing: '0.08em',
+              }}
+            >
               SMART OPERATIONS · RULE-BASED PRIORITY
             </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.25 }}>
@@ -251,22 +347,46 @@ export function OverviewView({
             </Typography>
           </Box>
           <Box
+            role="status"
+            aria-live="polite"
             sx={{
               alignSelf: 'flex-start',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.75,
               px: 1.75,
               py: 0.75,
               borderRadius: 99,
-              bgcolor: 'rgba(255,255,255,0.1)',
-              border: '1px solid rgba(255,255,255,0.18)',
+              bgcolor: isDbConnected ? 'rgba(255,255,255,0.1)' : 'rgba(239,68,68,0.22)',
+              border: `1px solid ${
+                isDbConnected ? 'rgba(255,255,255,0.18)' : 'rgba(248,113,113,0.65)'
+              }`,
+              color: isDbConnected ? '#ffffff' : '#fecaca',
               fontSize: 12,
               fontWeight: 600,
               whiteSpace: 'nowrap',
             }}
           >
-            <Box component="span" sx={{ color: '#4ade80', mr: 0.75 }}>
-              ●
+            <Box
+              component="span"
+              aria-hidden
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: isDbConnected ? '#4ade80' : '#f87171',
+                boxShadow: `0 0 0 3px ${
+                  isDbConnected ? 'rgba(74,222,128,0.18)' : 'rgba(248,113,113,0.2)'
+                }`,
+                flexShrink: 0,
+              }}
+            />
+            {!isDbConnected && (
+              <Iconify icon="solar:danger-triangle-bold" width={15} sx={{ color: '#f87171' }} />
+            )}
+            <Box component="span">
+              {isDbConnected ? 'ข้อมูลเชื่อมต่อปกติ' : 'ข้อมูลไม่เชื่อมต่อ'}
             </Box>
-            ข้อมูลเชื่อมต่อ PostgreSQL ปกติ
           </Box>
         </Stack>
 
@@ -314,10 +434,30 @@ export function OverviewView({
           <Grid size={{ xs: 12, lg: 5 }}>
             <Grid container spacing={1.5}>
               {[
-                { label: 'งานวิกฤต', value: tickets.filter((t) => t.critical).length, sub: 'เกิน SLA หรือเร่งด่วน', color: '#ffffff' },
-                { label: 'รอรับงาน', value: OVERVIEW_COUNTS.waiting, sub: 'ต้องมอบหมายช่าง', color: '#fb923c' },
-                { label: 'รออะไหล่', value: OVERVIEW_COUNTS.waitingParts, sub: 'ต้องติดตามสต๊อก', color: '#ffffff' },
-                { label: 'สต๊อกต่ำ/หมด', value: lowStockCount, sub: 'ถึงจุดสั่งซื้อ', color: '#fde047' },
+                {
+                  label: 'งานวิกฤต',
+                  value: tickets.filter((t) => t.critical).length,
+                  sub: 'เกิน SLA หรือเร่งด่วน',
+                  color: '#ffffff',
+                },
+                {
+                  label: 'รอรับงาน',
+                  value: OVERVIEW_COUNTS.waiting,
+                  sub: 'ต้องมอบหมายช่าง',
+                  color: '#fb923c',
+                },
+                {
+                  label: 'รออะไหล่',
+                  value: OVERVIEW_COUNTS.waitingParts,
+                  sub: 'ต้องติดตามสต๊อก',
+                  color: '#ffffff',
+                },
+                {
+                  label: 'สต๊อกต่ำ/หมด',
+                  value: lowStockCount,
+                  sub: 'ถึงจุดสั่งซื้อ',
+                  color: '#fde047',
+                },
               ].map((card) => (
                 <Grid key={card.label} size={{ xs: 6 }}>
                   <Box
@@ -352,13 +492,17 @@ export function OverviewView({
                   }}
                 >
                   <Stack direction="row" spacing={1.25} alignItems="center">
-                    <Iconify icon="solar:danger-triangle-bold" width={22} sx={{ color: MC_COLORS.yellowPrimary }} />
+                    <Iconify
+                      icon="solar:danger-triangle-bold"
+                      width={22}
+                      sx={{ color: MC_COLORS.yellowPrimary }}
+                    />
                     <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                       คุณภาพข้อมูล
                     </Typography>
                   </Stack>
                   <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
-                    ข้อมูลจริงจากฐานข้อมูล PostgreSQL
+                    ข้อมูลจริงจากฐานข้อมูล
                   </Typography>
                 </Box>
               </Grid>
@@ -375,9 +519,21 @@ export function OverviewView({
                 height: '100%',
               }}
             >
-              <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                sx={{ mb: 1.5 }}
+              >
                 <Box>
-                  <Typography sx={{ fontSize: 11, fontWeight: 800, color: '#86efac', letterSpacing: '0.06em' }}>
+                  <Typography
+                    sx={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#86efac',
+                      letterSpacing: '0.06em',
+                    }}
+                  >
                     LIVE PRIORITY
                   </Typography>
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -385,88 +541,127 @@ export function OverviewView({
                   </Typography>
                 </Box>
                 <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
-                  {OVERVIEW_COUNTS.waiting + OVERVIEW_COUNTS.accepted + OVERVIEW_COUNTS.waitingParts} งานคงค้าง
+                  {pendingTickets.length} งานคงค้าง
                 </Typography>
               </Stack>
 
-              <Stack spacing={1.25}>
-                {criticalTickets.map((t, index) => (
-                  <Stack
-                    key={t.id}
-                    direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                    spacing={1.5}
-                    onClick={() => setSelected(t)}
-                    sx={{
-                      p: 1.5,
-                      borderRadius: '12px',
-                      cursor: 'pointer',
-                      bgcolor: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
-                    }}
-                  >
-                    <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
+              <Stack
+                spacing={1.25}
+                sx={
+                  showAllPending
+                    ? {
+                        maxHeight: 460,
+                        overflowY: 'auto',
+                        pr: 1,
+                        scrollbarWidth: 'thin',
+                        scrollbarColor: 'rgba(255,255,255,0.35) rgba(255,255,255,0.08)',
+                      }
+                    : undefined
+                }
+              >
+                {visiblePendingTickets.map((t, index) => {
+                  const severity = t.critical ? 'วิกฤต' : (t.urgency ?? 'ปกติ');
+                  const severityColor =
+                    severity === 'วิกฤต'
+                      ? '#b91c1c'
+                      : severity === 'เร่งด่วน'
+                        ? '#c2410c'
+                        : 'rgba(255,255,255,0.16)';
+
+                  return (
+                    <Stack
+                      key={t.id}
+                      direction="row"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      spacing={1.5}
+                      onClick={() => setSelected(t)}
+                      sx={{
+                        p: 1.5,
+                        borderRadius: '12px',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                        bgcolor: 'rgba(255,255,255,0.06)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
+                      }}
+                    >
+                      <Stack
+                        direction="row"
+                        spacing={1.5}
+                        alignItems="center"
+                        sx={{ minWidth: 0 }}
+                      >
+                        <Box
+                          sx={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: '8px',
+                            bgcolor: 'rgba(255,255,255,0.14)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {index + 1}
+                        </Box>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography
+                            variant="body2"
+                            noWrap
+                            sx={{ fontWeight: 700, color: '#ffffff' }}
+                          >
+                            {t.id} · {t.issue}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.68)' }}>
+                            ตรวจสอบสต๊อกหรือมอบหมายช่างผู้รับผิดชอบ
+                          </Typography>
+                        </Box>
+                      </Stack>
+
                       <Box
                         sx={{
-                          width: 26,
-                          height: 26,
+                          px: 1.25,
+                          py: 0.5,
                           borderRadius: '8px',
-                          bgcolor: 'rgba(255,255,255,0.14)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: 12,
-                          fontWeight: 800,
+                          bgcolor: severityColor,
+                          color: '#ffffff',
+                          textAlign: 'center',
+                          minWidth: 72,
                           flexShrink: 0,
                         }}
                       >
-                        {index + 1}
-                      </Box>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: '#ffffff' }}>
-                          {t.id} · {t.issue}
+                        <Typography sx={{ fontSize: 10.5, fontWeight: 800, lineHeight: 1.1 }}>
+                          {severity}
                         </Typography>
-                        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.68)' }}>
-                          ตรวจสอบสต๊อกหรือมอบหมายช่างผู้รับผิดชอบ
+                        <Typography sx={{ fontSize: 10, opacity: 0.9 }}>
+                          {t.durationHours} ชม.
                         </Typography>
                       </Box>
                     </Stack>
-
-                    <Box
-                      sx={{
-                        px: 1.25,
-                        py: 0.5,
-                        borderRadius: '8px',
-                        bgcolor: '#b91c1c',
-                        color: '#ffffff',
-                        textAlign: 'center',
-                        minWidth: 72,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Typography sx={{ fontSize: 10.5, fontWeight: 800, lineHeight: 1.1 }}>วิกฤต</Typography>
-                      <Typography sx={{ fontSize: 10, opacity: 0.9 }}>{t.durationHours} ชม.</Typography>
-                    </Box>
-                  </Stack>
-                ))}
+                  );
+                })}
               </Stack>
 
-              <Button
-                variant="contained"
-                onClick={() => setStatusChip('all')}
-                sx={{
-                  mt: 2,
-                  bgcolor: '#ffffff',
-                  color: MC_COLORS.greenDark,
-                  fontWeight: 700,
-                  borderRadius: '10px',
-                  '&:hover': { bgcolor: '#edf6f0' },
-                }}
-              >
-                แสดงงานคงค้างทั้งหมด
-              </Button>
+              {pendingTickets.length > 5 && (
+                <Button
+                  variant="contained"
+                  onClick={() => setShowAllPending((prev) => !prev)}
+                  sx={{
+                    mt: 2,
+                    bgcolor: '#ffffff',
+                    color: MC_COLORS.greenDark,
+                    fontWeight: 700,
+                    borderRadius: '10px',
+                    '&:hover': { bgcolor: '#edf6f0' },
+                  }}
+                >
+                  {showAllPending ? 'กลับไปแสดง 5 งานแรก' : 'แสดงงานคงค้างทั้งหมด'}
+                </Button>
+              )}
             </Box>
           </Grid>
         </Grid>
@@ -484,12 +679,48 @@ export function OverviewView({
 
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 2 }}>
             {[
-              { key: 'all', label: 'ทั้งหมด', count: tickets.length, bg: '#eef2f0', color: MC_COLORS.textPrimary },
-              { key: 'waiting', label: 'รอช่างรับ', count: OVERVIEW_COUNTS.waiting, bg: '#fef3c7', color: '#92400e' },
-              { key: 'accepted', label: 'รับงาน', count: OVERVIEW_COUNTS.accepted, bg: '#dbeafe', color: '#1d4ed8' },
-              { key: 'waiting_parts', label: 'รออะไหล่', count: OVERVIEW_COUNTS.waitingParts, bg: '#ffedd5', color: '#c2410c' },
-              { key: 'closed', label: 'ปิดงาน', count: OVERVIEW_COUNTS.closed, bg: '#dcfce7', color: '#15803d' },
-              { key: 'cancelled', label: 'ยกเลิกงาน', count: OVERVIEW_COUNTS.cancelled, bg: '#f1f5f9', color: '#475569' },
+              {
+                key: 'all',
+                label: 'ทั้งหมด',
+                count: tickets.length,
+                bg: '#eef2f0',
+                color: MC_COLORS.textPrimary,
+              },
+              {
+                key: 'waiting',
+                label: 'รอช่างรับ',
+                count: OVERVIEW_COUNTS.waiting,
+                bg: '#fef3c7',
+                color: '#92400e',
+              },
+              {
+                key: 'accepted',
+                label: 'รับงาน',
+                count: OVERVIEW_COUNTS.accepted,
+                bg: '#dbeafe',
+                color: '#1d4ed8',
+              },
+              {
+                key: 'waiting_parts',
+                label: 'รออะไหล่',
+                count: OVERVIEW_COUNTS.waitingParts,
+                bg: '#ffedd5',
+                color: '#c2410c',
+              },
+              {
+                key: 'closed',
+                label: 'ปิดงาน',
+                count: OVERVIEW_COUNTS.closed,
+                bg: '#dcfce7',
+                color: '#15803d',
+              },
+              {
+                key: 'cancelled',
+                label: 'ยกเลิกงาน',
+                count: OVERVIEW_COUNTS.cancelled,
+                bg: '#f1f5f9',
+                color: '#475569',
+              },
             ].map((chip) => {
               const active = statusChip === chip.key;
               return (
@@ -527,7 +758,10 @@ export function OverviewView({
         </Typography>
 
         <Grid container spacing={3} alignItems="center" sx={{ mt: 1 }}>
-          <Grid size={{ xs: 12, sm: 4 }} sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'center' } }}>
+          <Grid
+            size={{ xs: 12, sm: 4 }}
+            sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'center' } }}
+          >
             <McDonutChart
               size={148}
               thickness={18}
@@ -569,7 +803,11 @@ export function OverviewView({
         </Grid>
       </Box>
 
-      <TicketDetailModal ticket={selected} onClose={() => setSelected(null)} onUpdated={handleTicketUpdated} />
+      <TicketDetailModal
+        ticket={selected}
+        onClose={() => setSelected(null)}
+        onUpdated={handleTicketUpdated}
+      />
     </McPageShell>
   );
 }

@@ -13,6 +13,7 @@ const pool =
     database: process.env.DB_NAME,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
+    connectionTimeoutMillis: 5000,
   });
 
 if (process.env.NODE_ENV !== 'production') {
@@ -28,6 +29,15 @@ export async function query<T extends Record<string, unknown> = Record<string, u
   params?: unknown[]
 ) {
   return pool.query<T>(text, params);
+}
+
+export async function checkDatabaseConnection(): Promise<boolean> {
+  try {
+    await query('SELECT 1');
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
