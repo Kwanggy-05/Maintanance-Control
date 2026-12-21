@@ -20,6 +20,7 @@ import { McDonutChart } from './components/mc-charts';
 import { TicketDetailModal } from './components/ticket-detail-modal';
 import { type RepairTicket, LINE_REPORT_TEMPLATE } from './mock-data';
 import { saveManpowerSettings, saveLineReportSnapshot } from './actions';
+import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
 import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
 import {
   mountHidden,
@@ -44,6 +45,7 @@ import {
   formatFileTimestamp,
   filterReportTickets,
   REPORT_SECTION_OPTIONS,
+  computeMonthlySummaryData,
 } from './report-export/report-metrics';
 
 // ----------------------------------------------------------------------
@@ -260,6 +262,27 @@ export function RealtimeReportView({
         );
         try {
           await downloadPdfFromRoot(root, `realtime-report_${formatFileTimestamp(generatedAt)}.pdf`);
+        } finally {
+          cleanup();
+        }
+      });
+      return;
+    }
+
+    if (key === 'monthly-png') {
+      await runExport('monthly-png', 'ดาวน์โหลดสรุปเดือน PNG แล้ว', async () => {
+        const data = computeMonthlySummaryData({
+          tickets,
+          month,
+          section: section as SectionKey,
+        });
+        const { root, cleanup } = await mountHidden(<MonthlySummaryDocument data={data} />, 1920);
+        try {
+          await downloadNodeAsPng(root, {
+            width: 1920,
+            height: 1080,
+            fileName: `monthly-summary_${month}.png`,
+          });
         } finally {
           cleanup();
         }
