@@ -305,8 +305,8 @@ test('buildLineSummary writes real-data LINE text for all and single section', (
   assert.match(text, /งานคงค้าง 3 งาน/);
   assert.match(text, /อัตราปิดงาน 25\.0%/);
   assert.match(text, /ยกเลิกงาน 1 งาน/);
-  assert.match(text, /ส่วนงานซ่อมบำรุงเทคนิค: 3 งาน \| ปิด 1 \| คงค้าง 2 \| 0\.5 งาน\/คน/);
-  assert.match(text, /ส่วนงาน Support ASRS: 2 งาน \| ปิด 0 \| คงค้าง 1 \| 0\.0 งาน\/คน/);
+  assert.match(text, /ส่วนงานซ่อมบำรุงเทคนิค: 3 งาน \| ปิด 1 \| คงค้าง 2 \| 1\.5 งาน\/คน/);
+  assert.match(text, /ส่วนงาน Support ASRS: 1 งาน \| ปิด 0 \| คงค้าง 1 \| 1\.0 งาน\/คน/);
   assert.match(text, /1\. MT-2 · คอมไม่ติด \| รอช่างรับ/);
   assert.match(text, /2\. MT-5 · ไฟดับ \| รอช่างรับ/);
   assert.match(text, /3\. MT-4 · รออะไหล่ \| รออะไหล่/);

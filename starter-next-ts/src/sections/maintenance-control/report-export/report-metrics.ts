@@ -355,8 +355,9 @@ export function buildLineSummary({
   lines.push(`• อัตราปิดงาน ${kpi.closeRate.toFixed(1)}%`);
   lines.push(`• อัตรากำลังพลรวม ${manpowerTotal} คน${manpowerDetail}`);
   includedSections.forEach((s) => {
+    const sectionAssigned = s.total - s.cancelled;
     lines.push(
-      `• ${s.name}: ${s.total} งาน | ปิด ${s.closed} | คงค้าง ${s.pending} | ${s.closedPerManpower.toFixed(1)} งาน/คน`
+      `• ${s.name}: ${sectionAssigned} งาน | ปิด ${s.closed} | คงค้าง ${s.pending} | ${s.receivedPerManpower.toFixed(1)} งาน/คน`
     );
   });
   lines.push(`• ยกเลิกงาน ${kpi.cancelled} งาน (ไม่นำมาคำนวณอัตราปิดงาน)`);
