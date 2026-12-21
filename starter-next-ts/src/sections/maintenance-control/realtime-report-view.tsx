@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -15,10 +15,10 @@ import LinearProgress from '@mui/material/LinearProgress';
 
 import { Iconify } from 'src/components/iconify';
 
+import { type RepairTicket } from './mock-data';
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
 import { TicketDetailModal } from './components/ticket-detail-modal';
-import { type RepairTicket, LINE_REPORT_TEMPLATE } from './mock-data';
 import { saveManpowerSettings, saveLineReportSnapshot } from './actions';
 import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
 import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
@@ -42,6 +42,7 @@ import {
   CATEGORY_COLORS,
   formatThaiMonth,
   type SectionKey,
+  buildLineSummary,
   formatFileTimestamp,
   filterReportTickets,
   REPORT_SECTION_OPTIONS,
@@ -71,7 +72,17 @@ export function RealtimeReportView({
   const [section, setSection] = useState('all');
   const [techCount, setTechCount] = useState(initialManpower?.techCount ?? 2);
   const [asrsCount, setAsrsCount] = useState(initialManpower?.asrsCount ?? 2);
-  const [lineText, setLineText] = useState(LINE_REPORT_TEMPLATE);
+  const [lineText, setLineText] = useState(() =>
+    buildLineSummary({
+      tickets: initialTickets,
+      month: '2026-12',
+      section: 'all',
+      manpower: {
+        techCount: initialManpower?.techCount ?? 2,
+        asrsCount: initialManpower?.asrsCount ?? 2,
+      },
+    })
+  );
   const [toast, setToast] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
@@ -125,6 +136,21 @@ export function RealtimeReportView({
       reportCategory,
     ]
   );
+
+  const generatedLineText = useMemo(
+    () =>
+      buildLineSummary({
+        tickets,
+        month,
+        section: section as SectionKey,
+        manpower: { techCount, asrsCount },
+      }),
+    [tickets, month, section, techCount, asrsCount]
+  );
+
+  useEffect(() => {
+    setLineText(generatedLineText);
+  }, [generatedLineText]);
 
   const reportPeriodLabel =
     reportPeriod === 'monthly'
@@ -223,6 +249,11 @@ export function RealtimeReportView({
   });
 
   const handleTopAction = async (key: string, label: string) => {
+    if (key === 'line') {
+      await handleCopyLine();
+      return;
+    }
+
     if (key === 'excel') {
       await runExport('excel', 'ส่งออก Excel แล้ว', async () => {
         await downloadXlsx(
@@ -472,7 +503,7 @@ export function RealtimeReportView({
               สรุป KPI ประจำเดือน สำหรับส่ง LINE
             </Typography>
             <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ระบบเรียบเรียงจากข้อมูลจำลอง สามารถแก้ไขข้อความก่อนคัดลอกส่งทาง LINE ได้
+              ระบบเรียบเรียงจากข้อมูลงานจริงในระบบ สามารถแก้ไขข้อความก่อนคัดลอกส่งทาง LINE ได้
             </Typography>
           </Box>
           <Stack direction="row" spacing={1}>
@@ -481,7 +512,7 @@ export function RealtimeReportView({
               variant="outlined"
               startIcon={<Iconify icon="solar:restart-bold" width={16} />}
               onClick={() => {
-                setLineText(LINE_REPORT_TEMPLATE);
+                setLineText(generatedLineText);
                 setToast('สร้างข้อความสรุปใหม่แล้ว');
               }}
               sx={mcOutlinedBtnSx}
