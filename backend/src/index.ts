@@ -12,6 +12,7 @@ import { healthRoutes } from './routes/health';
 import { inventoryRoutes } from './routes/inventory';
 import { materialRoutes } from './routes/materials';
 import { memberRoutes } from './routes/members';
+import { notificationRoutes } from './routes/notifications';
 import { settingsRoutes } from './routes/settings';
 import { ticketRoutes } from './routes/tickets';
 
@@ -28,7 +29,8 @@ export const app = new Elysia()
   .use(memberRoutes)
   .use(materialRoutes)
   .use(inventoryRoutes)
-  .use(settingsRoutes);
+  .use(settingsRoutes)
+  .use(notificationRoutes);
 
 if (import.meta.main) {
   app.listen(env.PORT);

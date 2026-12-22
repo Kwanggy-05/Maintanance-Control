@@ -1,7 +1,9 @@
-import type { NotificationItem } from '../types';
+import type { McUser, NotificationItem } from '../types';
 
 import { query } from '../db';
 import { formatBuddhistMinutes } from '../lib/format';
+
+import { errText, requireActor } from './helpers';
 
 // ----------------------------------------------------------------------
 
@@ -34,4 +36,47 @@ export async function getNotificationsForUser(userId: number): Promise<Notificat
     read: row.read_at !== null,
     createdAt: formatBuddhistMinutes(row.created_at) ?? '',
   }));
+}
+
+// ----------------------------------------------------------------------
+// Notification actions (moved from actions.ts)
+// ----------------------------------------------------------------------
+
+export async function getMyNotifications(user: McUser | null): Promise<NotificationItem[]> {
+  if (!user) return [];
+  return getNotificationsForUser(user.id);
+}
+
+export async function markNotificationRead(user: McUser | null, notificationId: string) {
+  try {
+    const actor = requireActor(user);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const id = Number(notificationId);
+    if (!Number.isInteger(id)) return { ok: false as const, error: 'การแจ้งเตือนไม่ถูกต้อง' };
+    await query(
+      `UPDATE notifications
+       SET read_at = now()
+       WHERE id = $1 AND read_at IS NULL AND (user_id = $2 OR user_id IS NULL)`,
+      [id, actor.user.id]
+    );
+    return { ok: true as const };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'อัปเดตการแจ้งเตือนไม่สำเร็จ') };
+  }
+}
+
+export async function markAllNotificationsRead(user: McUser | null) {
+  try {
+    const actor = requireActor(user);
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    await query(
+      `UPDATE notifications
+       SET read_at = now()
+       WHERE read_at IS NULL AND (user_id = $1 OR user_id IS NULL)`,
+      [actor.user.id]
+    );
+    return { ok: true as const };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'อัปเดตการแจ้งเตือนไม่สำเร็จ') };
+  }
 }
