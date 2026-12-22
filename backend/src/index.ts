@@ -1,0 +1,20 @@
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+import { Elysia } from 'elysia';
+import { staticPlugin } from '@elysiajs/static';
+
+import { env } from './env';
+import { healthRoutes } from './routes/health';
+
+const uploadsDir = path.join(process.cwd(), 'uploads');
+mkdirSync(uploadsDir, { recursive: true });
+
+export const app = new Elysia()
+  .use(staticPlugin({ assets: uploadsDir, prefix: '/uploads' }))
+  .use(healthRoutes);
+
+if (import.meta.main) {
+  app.listen(env.PORT);
+  console.log(`Backend listening on http://localhost:${env.PORT}`);
+}
