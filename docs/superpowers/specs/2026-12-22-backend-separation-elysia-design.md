@@ -142,9 +142,16 @@ own copy only where a service needs the same logic.
 - `GET /api/auth/me` — `{ user }` or 401.
 - `POST /api/auth/heartbeat` and `POST /api/auth/offline` — same behavior as
   current routes (update `last_active_at` / `users.online`).
-- Guards: Elysia `derive`/macro resolves the current user from the cookie; routes
-  requiring login return 401; existing per-action role checks
-  (admin / supervisor / technician / reporter) are preserved in services/guards.
+- Guards: Elysia `derive`/macro resolves the current user from the cookie; existing
+  per-action role checks (admin / supervisor / technician / reporter) are preserved
+  in services/guards.
+- Failure shape on action endpoints: `ActionResult`-style endpoints keep HTTP 200
+  with `{ ok: false, error: 'กรุณาเข้าสู่ระบบ' | 'ไม่มีสิทธิ์ดำเนินการนี้' | ... }`
+  for both missing session and missing role, exactly as today's `requireActor`
+  does (views/pollers depend on this, e.g. `fetchMemberPresence`,
+  `toggleRole`, notification handlers). HTTP 401/403 is used only on
+  non-`ActionResult` endpoints: `/api/auth/me`, heartbeat, auth-only routes, and
+  read endpoints.
 
 ### API inventory / contract
 
@@ -159,7 +166,9 @@ grouped by domain and named after the current function:
 - Responses keep the exact current shapes, including `ActionResult<T>`
   (`{ ok: true, ... }` / `{ ok: false, error }`) returned as HTTP 200 so existing
   client components need no logic changes. Thrown errors keep their Thai messages;
-  frontend wrapper throws `Error(message)` as today. Auth failures return 401.
+  frontend wrapper throws `Error(message)` as today. Auth/role failures on action
+  endpoints stay HTTP 200 `{ ok: false, error }`; 401/403 is only for
+  `/api/auth/me`, heartbeat, auth-only routes, and non-`ActionResult` reads.
 - Exact route paths follow the domain convention and are documented in
   `backend/README.md` and mirrored 1:1 in `api-client.ts` / `api-server.ts`.
 
@@ -207,7 +216,12 @@ Domains and functions to cover (extracted from current code):
 - Copy DB env values to `backend/.env` (+ `.env.example`). Remove DB variables
   from frontend `.env`; frontend only needs `API_INTERNAL_URL` (plus existing
   public UI env vars that are still used).
-- Keep `tests/report-metrics.test.mts` in the frontend (pure UI metrics tests).
+- Move `tests/backup-legacy-adapter.test.mts` to `backend/tests/` alongside the
+  adapter (update its import path) and add a backend `test` script; it uses
+  `node:test` / `node:assert` and can run with Node's
+  `--experimental-strip-types --test` like the current frontend script (or be
+  adapted to `bun:test`). Keep `tests/report-metrics.test.mts` in the frontend
+  (pure UI metrics tests).
 
 ### Frontend changes
 
@@ -226,6 +240,14 @@ Domains and functions to cover (extracted from current code):
 - Update `dashboard/layout.tsx` auth check to call backend `/api/auth/me` via
   `api-server` and redirect on 401 (preserve `CONFIG.auth.skip`). Update
   `overview/page.tsx` db check to use the backend `db-status` endpoint.
+- SSR failure handling: because `dashboard/layout.tsx` and the page render in
+  parallel, `api-server` itself reacts to a 401 by calling Next's `redirect()` to
+  the sign-in route (using existing `paths`), so an expired session never surfaces
+  as an error boundary. Other non-2xx/backend-down errors throw (same as DB errors
+  do today); pages with existing `.catch()` fallbacks (e.g. `overview`) keep them.
+- `CONFIG.auth.skip` is `false` in this app and is not supported as an auth bypass
+  after separation: there is no backend bypass for sessions. The layout's existing
+  skip check may remain, but data endpoints still require a valid session.
 - Move types currently exported from `server-data.ts` (`SettingsAsset`,
   `SettingsPmPlan`, `AuditLogItem`, `BackupSummary`, `StockReportData`,
   `IntelligenceData`, `BranchIssueInitialData`, etc.) into
