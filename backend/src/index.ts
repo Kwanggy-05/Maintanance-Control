@@ -9,6 +9,11 @@ import { authPlugin } from './auth';
 import { authRoutes } from './routes/auth';
 import { backupRoutes } from './routes/backup';
 import { healthRoutes } from './routes/health';
+import { inventoryRoutes } from './routes/inventory';
+import { materialRoutes } from './routes/materials';
+import { memberRoutes } from './routes/members';
+import { settingsRoutes } from './routes/settings';
+import { ticketRoutes } from './routes/tickets';
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
 mkdirSync(uploadsDir, { recursive: true });
@@ -18,7 +23,12 @@ export const app = new Elysia()
   .use(authPlugin)
   .use(healthRoutes)
   .use(authRoutes)
-  .use(backupRoutes);
+  .use(backupRoutes)
+  .use(ticketRoutes)
+  .use(memberRoutes)
+  .use(materialRoutes)
+  .use(inventoryRoutes)
+  .use(settingsRoutes);
 
 if (import.meta.main) {
   app.listen(env.PORT);
