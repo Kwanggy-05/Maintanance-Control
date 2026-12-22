@@ -21,6 +21,7 @@
     "tsc:dev": "yarn dev & yarn tsc:watch",
     "tsc:watch": "tsc --noEmit --watch",
     "test:metrics": "node --experimental-strip-types --test tests/report-metrics.test.mts",
+    "test:api-client": "node --experimental-strip-types --test tests/api-client.test.mts",
     "tsc:print": "npx tsc --showConfig"
   },
   "engines": {

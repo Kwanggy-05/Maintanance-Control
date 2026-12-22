@@ -1,0 +1,99 @@
+import type {
+  MaterialRequestItem,
+  MasterDataItem,
+  MemberAccount,
+  NasTokenItem,
+  RepairTicket,
+  SparePartItem,
+  StockMovement,
+} from './mock-data';
+import type {
+  AuditLogItem,
+  BackupSummary,
+  BranchIssueInitialData,
+  IntelligenceData,
+  MemberSectionOption,
+  SettingsAsset,
+  SettingsPmPlan,
+  StockReportData,
+  StockReportFilters,
+} from './types';
+
+import { apiServerFetch, getCurrentUserServer } from 'src/lib/api-server';
+
+export { getCurrentUserServer };
+
+const jsonInit = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+export function getTickets(): Promise<RepairTicket[]> {
+  return apiServerFetch<RepairTicket[]>('/api/tickets');
+}
+
+export function getMemberSections(): Promise<MemberSectionOption[]> {
+  return apiServerFetch<MemberSectionOption[]>('/api/members/sections');
+}
+
+export function getMembers(): Promise<MemberAccount[]> {
+  return apiServerFetch<MemberAccount[]>('/api/members');
+}
+
+export function getSpareParts(): Promise<SparePartItem[]> {
+  return apiServerFetch<SparePartItem[]>('/api/spare-parts');
+}
+
+export function getStockMovements(): Promise<StockMovement[]> {
+  return apiServerFetch<StockMovement[]>('/api/stock-movements');
+}
+
+export function getMaterialRequests(): Promise<MaterialRequestItem[]> {
+  return apiServerFetch<MaterialRequestItem[]>('/api/material-requests');
+}
+
+export function getMasterData(): Promise<MasterDataItem[]> {
+  return apiServerFetch<MasterDataItem[]>('/api/master-data');
+}
+
+export function getAssetsForSettings(): Promise<SettingsAsset[]> {
+  return apiServerFetch<SettingsAsset[]>('/api/assets');
+}
+
+export function getPmPlans(): Promise<SettingsPmPlan[]> {
+  return apiServerFetch<SettingsPmPlan[]>('/api/pm-plans');
+}
+
+export function getAuditLogs(): Promise<AuditLogItem[]> {
+  return apiServerFetch<AuditLogItem[]>('/api/audit-logs');
+}
+
+export function getNasTokens(): Promise<NasTokenItem[]> {
+  return apiServerFetch<NasTokenItem[]>('/api/nas-tokens');
+}
+
+export function getBackupSummary(): Promise<BackupSummary> {
+  return apiServerFetch<BackupSummary>('/api/backup/summary');
+}
+
+export function getIntelligenceData(): Promise<IntelligenceData> {
+  return apiServerFetch<IntelligenceData>('/api/intelligence');
+}
+
+export function getStockReport(filters: StockReportFilters): Promise<StockReportData> {
+  return apiServerFetch<StockReportData>('/api/reports/stock', jsonInit(filters));
+}
+
+export function getBranchIssueInitialData(): Promise<BranchIssueInitialData> {
+  return apiServerFetch<BranchIssueInitialData>('/api/branch-issue');
+}
+
+export function getAppSetting<T>(key: string, fallback: T): Promise<T> {
+  const query = `key=${encodeURIComponent(key)}&fallback=${encodeURIComponent(JSON.stringify(fallback))}`;
+  return apiServerFetch<T>(`/api/settings/app?${query}`);
+}
+
+export function getDbStatus(): Promise<{ connected: boolean }> {
+  return apiServerFetch<{ connected: boolean }>('/api/maintenance-control/db-status');
+}

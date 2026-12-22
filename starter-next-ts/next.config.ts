@@ -17,11 +17,19 @@ const isStaticExport = false;
 
 // ----------------------------------------------------------------------
 
+const backendUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
+
 const nextConfig: NextConfig = {
   trailingSlash: true,
   output: isStaticExport ? 'export' : undefined,
   env: {
     BUILD_STATIC_EXPORT: JSON.stringify(isStaticExport),
+  },
+  async rewrites() {
+    return [
+      { source: '/api/:path*', destination: `${backendUrl}/api/:path*` },
+      { source: '/uploads/:path*', destination: `${backendUrl}/uploads/:path*` },
+    ];
   },
   // Without --turbopack (next dev)
   webpack(config) {
