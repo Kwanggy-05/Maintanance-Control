@@ -290,7 +290,7 @@ export async function createMember(user: McUser | null, payload: MemberFormInput
         ]
       );
       const id = inserted.rows[0].id;
-      await audit(client, actorUser, 'actorUser.create', 'user', id, {
+      await audit(client, actorUser, 'user.create', 'user', id, {
         employeeCode: input.employeeCode,
         roles,
       });
@@ -359,7 +359,7 @@ export async function updateMember(user: McUser | null, userId: string, payload:
         ]
       );
       if (res.rowCount === 0) throw new Error('ไม่พบผู้ใช้งาน');
-      await audit(client, actorUser, 'actorUser.update', 'user', id, {
+      await audit(client, actorUser, 'user.update', 'user', id, {
         employeeCode: input.employeeCode,
         fullName: input.fullName,
       });

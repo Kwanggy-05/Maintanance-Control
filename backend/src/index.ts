@@ -1,11 +1,9 @@
 import { mkdirSync } from 'node:fs';
-import path from 'node:path';
 
 import { Elysia } from 'elysia';
 import { staticPlugin } from '@elysiajs/static';
 
-import { env } from './env';
-import { authPlugin } from './auth';
+import { env, uploadRoot } from './env';
 import { authRoutes } from './routes/auth';
 import { backupRoutes } from './routes/backup';
 import { healthRoutes } from './routes/health';
@@ -16,12 +14,10 @@ import { notificationRoutes } from './routes/notifications';
 import { settingsRoutes } from './routes/settings';
 import { ticketRoutes } from './routes/tickets';
 
-const uploadsDir = path.join(process.cwd(), 'uploads');
-mkdirSync(uploadsDir, { recursive: true });
+mkdirSync(uploadRoot, { recursive: true });
 
 export const app = new Elysia()
-  .use(staticPlugin({ assets: uploadsDir, prefix: '/uploads' }))
-  .use(authPlugin)
+  .use(staticPlugin({ assets: uploadRoot, prefix: '/uploads', alwaysStatic: false }))
   .use(healthRoutes)
   .use(authRoutes)
   .use(backupRoutes)

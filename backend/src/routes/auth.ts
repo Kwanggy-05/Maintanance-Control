@@ -2,7 +2,6 @@ import { Elysia } from 'elysia';
 
 import { query } from '../db';
 import {
-  authPlugin,
   parseCookie,
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
@@ -44,7 +43,6 @@ function clientIp(request: Request) {
 }
 
 export const authRoutes = new Elysia()
-  .use(authPlugin)
   .post('/api/auth/sign-in', async ({ request, cookie, set }) => {
     let body: { employeeCode?: string; email?: string; password?: string };
     try {

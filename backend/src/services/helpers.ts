@@ -7,6 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import type { PoolClient } from 'pg';
 
 import { query } from '../db';
+import { uploadRoot } from '../env';
 
 // ----------------------------------------------------------------------
 
@@ -191,7 +192,6 @@ export function fileCapturedAt(file: File) {
 export async function saveImageFile(file: File, folder: string) {
   const { mime, ext } = validateImageFile(file);
   const safeFolder = folder.replace(/[^a-zA-Z0-9_/-]/g, '');
-  const uploadRoot = process.env.UPLOAD_DIR ?? path.join(process.cwd(), 'uploads');
   const dir = path.join(uploadRoot, safeFolder);
   await mkdir(dir, { recursive: true });
   const storedName = `${crypto.randomUUID()}.${ext}`;

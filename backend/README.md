@@ -22,7 +22,9 @@ DB_USER=postgres
 DB_PASSWORD=
 ```
 
-- `UPLOAD_DIR` (ไม่บังคับ): โฟลเดอร์เก็บไฟล์อัปโหลด ค่าเริ่มต้นคือ `backend/uploads`
+- `UPLOAD_DIR` (ไม่บังคับ): โฟลเดอร์เก็บไฟล์อัปโหลด ค่าเริ่มต้นคือ `<backend>/uploads`
+  (อ้างอิงจากตำแหน่งโปรเจกต์ backend ไม่ขึ้นกับ cwd; ถ้าตั้งเป็น relative path จะ resolve จาก cwd)
+  ใช้ทั้งการเขียนไฟล์และ static serving ที่ `/uploads/*`
 - ไฟล์อัปโหลดถูกเสิร์ฟที่ `/uploads/*` และเก็บ path ใน DB เป็น `/uploads/...` เหมือนเดิม
 
 ## Run
@@ -159,6 +161,7 @@ backend/
 - `backend/scripts/ensure-demo-user.mjs` — สร้าง/อัปเดตบัญชี demo
 - `backend/scripts/import-mock-data.mjs`, `backend/scripts/apply-data-fixes.mjs` — สคริปต์จัดการข้อมูล
 - สคริปต์อ่านค่า DB จาก `backend/.env` อัตโนมัติ (สามารถส่งผ่าน env ของ shell ได้เช่นกัน)
+- รันสคริปต์ด้วย `bun scripts/<script>.mjs` (หรือ `node --experimental-strip-types` สำหรับ `import-mock-data.mjs` ที่ import ไฟล์ `.ts`)
 
 ## Tests
 
@@ -171,5 +174,7 @@ bun run typecheck              # tsc --noEmit
 
 - Frontend เรียกผ่าน relative URL (`/api/...`, `/uploads/...`) แล้วให้ Next.js rewrite
   ต่อไปยัง `API_INTERNAL_URL` (same-origin cookie ทำงานเหมือนเดิม)
+- Next rewrite proxy ตั้ง `experimental.proxyClientMaxBodySize = '50mb'` ใน `next.config.ts`
+  เพื่อรองรับอัปโหลดหลายไฟล์ (ไฟล์ละไม่เกิน 10 MB)
 - Server components เรียก backend โดยตรงพร้อมส่ง cookie ต่อ (`src/lib/api-server.ts`)
 - ดูรายละเอียด design ได้ที่ `docs/superpowers/specs/2026-12-22-backend-separation-elysia-design.md`

@@ -1,3 +1,12 @@
+import path from 'node:path';
+
+export function resolveUploadRoot(value: string | undefined = process.env.UPLOAD_DIR) {
+  if (value) return path.resolve(value);
+  return path.resolve(import.meta.dir, '..', 'uploads');
+}
+
+export const uploadRoot = resolveUploadRoot();
+
 export const env = {
   PORT: Number(process.env.PORT) || 3001,
   DATABASE_URL: process.env.DATABASE_URL,

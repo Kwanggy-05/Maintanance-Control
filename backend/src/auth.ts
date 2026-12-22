@@ -186,6 +186,6 @@ export function toAuthUserPayload(user: McUser): AuthUserPayload {
 }
 
 export const authPlugin = new Elysia({ name: 'auth' }).derive(
-  { as: 'global' },
+  { as: 'scoped' },
   async ({ request }) => ({ user: await getCurrentUser(request) })
 );

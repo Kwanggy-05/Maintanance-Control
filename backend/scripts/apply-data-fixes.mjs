@@ -1,7 +1,14 @@
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 
 import pg from 'pg';
+
+try {
+  process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url)));
+} catch {
+  // Fall back to environment variables supplied by the shell.
+}
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,

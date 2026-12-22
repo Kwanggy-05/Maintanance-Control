@@ -1,9 +1,16 @@
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 
 import pg from 'pg';
 
-const mock = await import('../src/sections/maintenance-control/mock-data.ts');
+try {
+  process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url)));
+} catch {
+  // Fall back to environment variables supplied by the shell.
+}
+
+const mock = await import('../../starter-next-ts/src/sections/maintenance-control/mock-data.ts');
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
@@ -619,7 +626,7 @@ try {
   {
     const result = { inserted: 0, skipped: 0, failed: [], warnings: [] };
     const src = await readFile(
-      new URL('../src/sections/maintenance-control/settings-view.tsx', import.meta.url),
+      new URL('../../starter-next-ts/src/sections/maintenance-control/settings-view.tsx', import.meta.url),
       'utf8'
     );
     const block = src.match(/const AUDIT_LOGS = \[([\s\S]*?)\n\];/)?.[1] ?? '';
