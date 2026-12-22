@@ -7,6 +7,7 @@ import { staticPlugin } from '@elysiajs/static';
 import { env } from './env';
 import { authPlugin } from './auth';
 import { authRoutes } from './routes/auth';
+import { backupRoutes } from './routes/backup';
 import { healthRoutes } from './routes/health';
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
@@ -16,7 +17,8 @@ export const app = new Elysia()
   .use(staticPlugin({ assets: uploadsDir, prefix: '/uploads' }))
   .use(authPlugin)
   .use(healthRoutes)
-  .use(authRoutes);
+  .use(authRoutes)
+  .use(backupRoutes);
 
 if (import.meta.main) {
   app.listen(env.PORT);

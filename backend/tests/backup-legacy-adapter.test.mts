@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'bun:test';
 
 import {
   LEGACY_BACKUP_FORMAT,
   LEGACY_BACKUP_WARNING,
   toLegacyBackupPayload,
-} from '../src/sections/maintenance-control/backup-legacy-adapter.ts';
+} from '../src/services/backup-legacy-adapter.ts';
 
 const ORIGINAL_TOP_LEVEL_KEYS = [
   'format',
