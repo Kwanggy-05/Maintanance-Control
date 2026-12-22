@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 
 import { Elysia } from 'elysia';
 import { staticPlugin } from '@elysiajs/static';
+import { swagger } from '@elysiajs/swagger';
 
 import { env, uploadRoot } from './env';
 import { authRoutes } from './routes/auth';
@@ -17,6 +18,18 @@ import { ticketRoutes } from './routes/tickets';
 mkdirSync(uploadRoot, { recursive: true });
 
 export const app = new Elysia()
+  .use(
+    swagger({
+      path: '/docs',
+      documentation: {
+        info: {
+          title: 'Maintenance Control API',
+          version: '1.0.0',
+        },
+      },
+    }),
+  )
+  .get('/', ({ redirect }) => redirect('/docs'))
   .use(staticPlugin({ assets: uploadRoot, prefix: '/uploads', alwaysStatic: false }))
   .use(healthRoutes)
   .use(authRoutes)
