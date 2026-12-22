@@ -2,9 +2,10 @@
 
 import type { MemberAccount } from './mock-data';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, type ReactNode } from 'react';
 
 import Box from '@mui/material/Box';
+import Grid from '@mui/material/Grid';
 import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
@@ -35,6 +36,7 @@ import {
   createMember,
   updateMember,
   updateMemberRole,
+  fetchMemberPresence,
   resetMemberPassword,
   refreshOnlineStatuses,
   updateMemberAccountStatus,
@@ -79,9 +81,62 @@ const ACCOUNT_TYPE_OPTIONS: { key: MemberAccountType; title: string; description
   },
 ];
 
-const memberInputSx = {
-  '& .MuiOutlinedInput-root': { borderRadius: '10px' },
+const memberOutlineSx = {
+  borderRadius: '10px',
+  bgcolor: '#ffffff',
+  fontWeight: 600,
+  '& .MuiOutlinedInput-notchedOutline': {
+    borderColor: '#c9d4ce',
+    borderWidth: '1px',
+  },
+  '&:hover .MuiOutlinedInput-notchedOutline': {
+    borderColor: MC_COLORS.greenMid,
+  },
+  '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+    borderColor: MC_COLORS.greenMid,
+    borderWidth: '1.5px',
+  },
 };
+
+const memberInputSx = {
+  '& .MuiOutlinedInput-root': memberOutlineSx,
+  '& .MuiInputBase-input': { fontWeight: 600 },
+};
+
+const memberFieldLabelSx = {
+  display: 'block',
+  mb: 0.75,
+  fontSize: 13,
+  fontWeight: 700,
+  color: MC_COLORS.textPrimary,
+};
+
+function MemberField({
+  label,
+  helperText,
+  children,
+}: {
+  label: string;
+  helperText?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Box>
+      <Typography variant="caption" sx={memberFieldLabelSx}>
+        {label}
+      </Typography>
+      {children}
+      {helperText ? (
+        <Typography
+          variant="caption"
+          sx={{ display: 'block', mt: 0.75, color: MC_COLORS.textSecondary }}
+        >
+          {helperText}
+        </Typography>
+      ) : null}
+    </Box>
+  );
+}
 
 function emptyMemberForm(): MemberFormState {
   return {
@@ -146,7 +201,10 @@ export function MembersView({
   const [members, setMembers] = useState<MemberAccount[]>(initialMembers);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
-  const [resetResult, setResetResult] = useState<{ name: string; password: string } | null>(null);
+  const [resetTarget, setResetTarget] = useState<MemberAccount | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -171,6 +229,38 @@ export function MembersView({
 
   const onlineCount = members.filter((m) => m.online).length;
 
+  useEffect(() => {
+    let active = true;
+
+    const pollPresence = async () => {
+      const res = await fetchMemberPresence();
+      if (!active || !res.ok) return;
+      setMembers((prev) =>
+        prev.map((m) => {
+          const status = res.statuses[m.id];
+          return status && (status.online !== m.online || status.lastSeen !== m.lastSeen)
+            ? { ...m, online: status.online, lastSeen: status.lastSeen }
+            : m;
+        })
+      );
+    };
+
+    void pollPresence();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void pollPresence();
+    }, 15000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void pollPresence();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
   const toggleRole = async (id: string, role: keyof MemberAccount['roles']) => {
     const current = members.find((m) => m.id === id);
     if (!current) return;
@@ -185,14 +275,41 @@ export function MembersView({
     );
   };
 
-  const handleResetPassword = async (member: MemberAccount) => {
-    const res = await resetMemberPassword(member.id);
-    if (!res.ok) {
-      setToast(res.error);
+  const openResetPassword = (member: MemberAccount) => {
+    setResetTarget(member);
+    setResetPassword('');
+    setResetError(null);
+  };
+
+  const closeResetPassword = () => {
+    if (resetting) return;
+    setResetTarget(null);
+    setResetPassword('');
+    setResetError(null);
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetTarget) return;
+    setResetError(null);
+    const password = resetPassword.trim();
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      setResetError(passwordError);
       return;
     }
-    setResetResult({ name: res.memberName, password: res.tempPassword });
-    setToast(`รีเซ็ตรหัสผ่านของ ${member.fullName} เรียบร้อยแล้ว`);
+    setResetting(true);
+    try {
+      const res = await resetMemberPassword(resetTarget.id, password);
+      if (!res.ok) {
+        setResetError(res.error);
+        return;
+      }
+      setResetTarget(null);
+      setResetPassword('');
+      setToast(`เปลี่ยนรหัสผ่านของ ${resetTarget.fullName} เรียบร้อยแล้ว`);
+    } finally {
+      setResetting(false);
+    }
   };
 
   const handleStatusChange = async (id: string, status: MemberAccount['accountStatus']) => {
@@ -427,7 +544,7 @@ export function MembersView({
                       </Button>
                       <Button
                         size="small"
-                        onClick={() => handleResetPassword(m)}
+                        onClick={() => openResetPassword(m)}
                         sx={{
                           bgcolor: MC_COLORS.yellowSoft,
                           border: `1px solid ${MC_COLORS.yellowBorder}`,
@@ -451,27 +568,41 @@ export function MembersView({
         </TableContainer>
       </Box>
 
-      <Dialog open={formOpen} onClose={closeForm} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ position: 'relative', pb: 1, pr: 6 }}>
+      <Dialog
+        open={formOpen}
+        onClose={closeForm}
+        maxWidth="md"
+        fullWidth
+        slotProps={{
+          paper: {
+            sx: {
+              width: 780,
+              maxWidth: 'calc(100vw - 32px)',
+              borderRadius: '18px',
+            },
+          },
+        }}
+      >
+        <DialogTitle component="div" sx={{ position: 'relative', px: { xs: 2.5, sm: 4 }, pt: { xs: 3, sm: 4 }, pb: 1.5, pr: 7 }}>
           <Typography variant="h6" sx={{ fontWeight: 800 }}>
-            {editingId ? 'แก้ไขข้อมูลสมาชิก' : 'เพิ่มบัญชีใหม่'}
+            {editingId ? 'แก้ไขข้อมูลบัญชี' : 'เพิ่มบัญชีใหม่'}
           </Typography>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+          <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary, mt: 0.5 }}>
             {editingId
-              ? 'แก้ไขข้อมูลส่วนตัวและข้อมูลติดต่อของผู้ใช้งาน'
+              ? form.employeeCode || '-'
               : 'เลือกประเภทบัญชีและกำหนดรหัสผ่านเริ่มต้นให้ผู้ใช้งาน'}
           </Typography>
           <IconButton
             aria-label="ปิด"
             onClick={closeForm}
             disabled={saving}
-            sx={{ position: 'absolute', top: 12, right: 12 }}
+            sx={{ position: 'absolute', top: 16, right: 16 }}
           >
             <Iconify icon="mingcute:close-line" width={20} />
           </IconButton>
         </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
+        <DialogContent sx={{ px: { xs: 2.5, sm: 4 }, pt: 1 }}>
+          <Stack spacing={2.25} sx={{ pt: 1 }}>
             {formError && <Alert severity="error">{formError}</Alert>}
 
             {!editingId && (
@@ -508,111 +639,129 @@ export function MembersView({
               </Stack>
             )}
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField
-                label="รหัสพนักงาน"
-                placeholder="เช่น 65001234"
-                size="small"
-                fullWidth
-                value={form.employeeCode}
-                onChange={(e) => setField('employeeCode', e.target.value)}
-                sx={memberInputSx}
-              />
-              <TextField
-                label="เบอร์โทร"
-                placeholder="0812345678 หรือ 1234"
-                helperText="เบอร์มือถือ 10 หลัก หรือเบอร์ภายใน 3-6 หลัก"
-                size="small"
-                fullWidth
-                value={form.phone}
-                onChange={(e) => setField('phone', e.target.value)}
-                sx={memberInputSx}
-              />
-            </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField
-                label="ชื่อ"
-                size="small"
-                fullWidth
-                value={form.firstName}
-                onChange={(e) => setField('firstName', e.target.value)}
-                sx={memberInputSx}
-              />
-              <TextField
-                label="นามสกุล"
-                size="small"
-                fullWidth
-                value={form.lastName}
-                onChange={(e) => setField('lastName', e.target.value)}
-                sx={memberInputSx}
-              />
-            </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField
-                label="ชื่อเล่น"
-                size="small"
-                fullWidth
-                value={form.nickname}
-                onChange={(e) => setField('nickname', e.target.value)}
-                sx={memberInputSx}
-              />
-              <TextField
-                label="แผนก"
-                placeholder="เช่น ASRS"
-                size="small"
-                fullWidth
-                value={form.department}
-                onChange={(e) => setField('department', e.target.value)}
-                sx={memberInputSx}
-              />
-            </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
-                  ส่วนงาน
-                </Typography>
-                <Select
-                  size="small"
-                  fullWidth
-                  displayEmpty
-                  value={form.sectionId}
-                  onChange={(e) => setField('sectionId', e.target.value)}
-                  sx={{ borderRadius: '10px' }}
-                >
-                  <MenuItem value="">ไม่ระบุ</MenuItem>
-                  {sections.map((section) => (
-                    <MenuItem key={section.id} value={section.id}>
-                      {section.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </Box>
-              <TextField
-                label="ตำแหน่ง"
-                placeholder="เช่น Technician"
-                size="small"
-                fullWidth
-                value={form.position}
-                onChange={(e) => setField('position', e.target.value)}
-                sx={{ ...memberInputSx, flex: 1 }}
-              />
-            </Stack>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <MemberField label="รหัสพนักงาน">
+                  <TextField
+                    placeholder="เช่น 65001234"
+                    size="small"
+                    fullWidth
+                    value={form.employeeCode}
+                    onChange={(e) => setField('employeeCode', e.target.value)}
+                    sx={memberInputSx}
+                  />
+                </MemberField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <MemberField label="ชื่อ">
+                  <TextField
+                    placeholder="ชื่อ"
+                    size="small"
+                    fullWidth
+                    value={form.firstName}
+                    onChange={(e) => setField('firstName', e.target.value)}
+                    sx={memberInputSx}
+                  />
+                </MemberField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <MemberField label="นามสกุล">
+                  <TextField
+                    placeholder="นามสกุล"
+                    size="small"
+                    fullWidth
+                    value={form.lastName}
+                    onChange={(e) => setField('lastName', e.target.value)}
+                    sx={memberInputSx}
+                  />
+                </MemberField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <MemberField label="ชื่อเล่น">
+                  <TextField
+                    placeholder="ชื่อเล่น"
+                    size="small"
+                    fullWidth
+                    value={form.nickname}
+                    onChange={(e) => setField('nickname', e.target.value)}
+                    sx={memberInputSx}
+                  />
+                </MemberField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <MemberField label="แผนก">
+                  <TextField
+                    placeholder="เช่น ASRS"
+                    size="small"
+                    fullWidth
+                    value={form.department}
+                    onChange={(e) => setField('department', e.target.value)}
+                    sx={memberInputSx}
+                  />
+                </MemberField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <MemberField label="ส่วนงาน">
+                  <Select
+                    size="small"
+                    fullWidth
+                    displayEmpty
+                    value={form.sectionId}
+                    onChange={(e) => setField('sectionId', e.target.value)}
+                    sx={memberOutlineSx}
+                  >
+                    <MenuItem value="">ไม่ระบุ</MenuItem>
+                    {sections.map((section) => (
+                      <MenuItem key={section.id} value={section.id}>
+                        {section.name}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </MemberField>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <MemberField label="ตำแหน่ง">
+                  <TextField
+                    placeholder="เช่น Technician"
+                    size="small"
+                    fullWidth
+                    value={form.position}
+                    onChange={(e) => setField('position', e.target.value)}
+                    sx={memberInputSx}
+                  />
+                </MemberField>
+              </Grid>
+              <Grid size={{ xs: 12 }}>
+                <MemberField label="เบอร์โทร" helperText="เบอร์มือถือ 10 หลัก หรือเบอร์ภายใน 3-6 หลัก">
+                  <TextField
+                    placeholder="0812345678 หรือ 1234"
+                    size="small"
+                    fullWidth
+                    value={form.phone}
+                    onChange={(e) => setField('phone', e.target.value)}
+                    sx={memberInputSx}
+                  />
+                </MemberField>
+              </Grid>
 
-            {!editingId && (
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <TextField
-                  label="รหัสผ่านเริ่มต้น"
-                  placeholder="อย่างน้อย 8 ตัวอักษร"
-                  helperText="ต้องมี A-Z, a-z, ตัวเลข และอักขระพิเศษ"
-                  size="small"
-                  fullWidth
-                  value={form.password}
-                  onChange={(e) => setField('password', e.target.value)}
-                  sx={{ ...memberInputSx, flex: 1 }}
-                />
-                <Box sx={{ flex: 1, display: { xs: 'none', sm: 'block' } }} />
-              </Stack>
-            )}
+              {!editingId && (
+                <Grid size={{ xs: 12 }}>
+                  <MemberField
+                    label="รหัสผ่านเริ่มต้น"
+                    helperText="ต้องมี A-Z, a-z, ตัวเลข และอักขระพิเศษ"
+                  >
+                    <TextField
+                      placeholder="อย่างน้อย 8 ตัวอักษร"
+                      size="small"
+                      fullWidth
+                      value={form.password}
+                      onChange={(e) => setField('password', e.target.value)}
+                      sx={memberInputSx}
+                    />
+                  </MemberField>
+                </Grid>
+              )}
+            </Grid>
 
             {!editingId && (
               <Box
@@ -631,60 +780,130 @@ export function MembersView({
             )}
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 3, pt: 0 }}>
+        <DialogActions sx={{ px: { xs: 2.5, sm: 4 }, pb: { xs: 3, sm: 4 }, pt: 2 }}>
           <Button
             variant="contained"
             onClick={handleSubmit}
             disabled={saving}
-            sx={{ ...mcPrimaryBtnSx, width: '100%', py: 1.25, fontSize: 15 }}
+            sx={{ ...mcPrimaryBtnSx, width: '100%', py: 1.4, fontSize: 15 }}
           >
-            {saving ? 'กำลังบันทึก...' : editingId ? 'บันทึกการแก้ไข' : 'เพิ่มบัญชีและเปิดใช้งาน'}
+            {saving ? 'กำลังบันทึก...' : editingId ? 'บันทึกข้อมูลบัญชี' : 'เพิ่มบัญชีและเปิดใช้งาน'}
           </Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(resetResult)} onClose={() => setResetResult(null)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>รหัสผ่านชั่วคราว (แสดงเพียงครั้งเดียว)</DialogTitle>
-        <DialogContent>
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            ผู้ใช้จะถูกบังคับให้เปลี่ยนรหัสผ่านหลังเข้าสู่ระบบ และ session เดิมทั้งหมดถูกยกเลิกแล้ว
-          </Alert>
-          <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
-            ผู้ใช้: {resetResult?.name}
+      <Dialog
+        open={Boolean(resetTarget)}
+        onClose={closeResetPassword}
+        maxWidth="md"
+        fullWidth
+        slotProps={{
+          paper: {
+            sx: {
+              width: 600,
+              maxWidth: 'calc(100vw - 32px)',
+              borderRadius: '18px',
+            },
+          },
+        }}
+      >
+        <DialogTitle component="div" sx={{ position: 'relative', px: { xs: 2.5, sm: 4 }, pt: { xs: 3, sm: 4 }, pb: 1.5, pr: 7 }}>
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>
+            รีเซ็ตรหัสผ่าน
           </Typography>
-          <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
-            รหัสผ่านชั่วคราว
+          <Typography variant="body1" sx={{ color: MC_COLORS.textSecondary, mt: 0.75 }}>
+            {resetTarget?.fullName} · {resetTarget?.employeeCode}
           </Typography>
-          <Box
-            sx={{
-              p: 1.5,
-              borderRadius: '10px',
-              border: `1px solid ${MC_COLORS.cardBorder}`,
-              bgcolor: '#f6f8f6',
-              fontFamily: 'monospace',
-              fontSize: 15,
-              fontWeight: 700,
-              letterSpacing: 1,
-            }}
+          <IconButton
+            aria-label="ปิด"
+            onClick={closeResetPassword}
+            disabled={resetting}
+            sx={{ position: 'absolute', top: 16, right: 16 }}
           >
-            {resetResult?.password}
-          </Box>
+            <Iconify icon="mingcute:close-line" width={20} />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent sx={{ px: { xs: 2.5, sm: 4 }, pt: 1 }}>
+          <Stack spacing={1.75} sx={{ pt: 1.5 }}>
+            {resetError && <Alert severity="error">{resetError}</Alert>}
+
+            <Box>
+              <Typography variant="caption" sx={memberFieldLabelSx}>
+                รหัสผ่านใหม่
+              </Typography>
+              <TextField
+                autoFocus
+                type="text"
+                placeholder="อย่างน้อย 8 ตัวอักษร"
+                fullWidth
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleResetPassword();
+                }}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    borderRadius: '12px',
+                    bgcolor: '#ffffff',
+                    '& .MuiOutlinedInput-notchedOutline': {
+                      borderColor: '#cfd8d3',
+                      borderWidth: '1px',
+                    },
+                    '&:hover .MuiOutlinedInput-notchedOutline': {
+                      borderColor: MC_COLORS.yellowPrimary,
+                    },
+                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                      borderColor: MC_COLORS.yellowPrimary,
+                      borderWidth: '2px',
+                    },
+                  },
+                  '& .MuiInputBase-input': {
+                    py: 1.6,
+                    fontWeight: 600,
+                    '&::placeholder': { color: MC_COLORS.textSecondary, opacity: 1, fontWeight: 500 },
+                  },
+                }}
+              />
+            </Box>
+
+            <Box
+              sx={{
+                px: 2,
+                py: 1.4,
+                borderRadius: '10px',
+                bgcolor: MC_COLORS.greenSoft,
+                color: MC_COLORS.greenText,
+                fontSize: 13.5,
+                fontWeight: 500,
+              }}
+            >
+              ต้องมี A–Z, a–z, ตัวเลข และอักขระพิเศษ
+            </Box>
+
+            <Box
+              sx={{
+                px: 2,
+                py: 1.4,
+                borderRadius: '10px',
+                bgcolor: MC_COLORS.yellowSoft,
+                border: `1px solid ${MC_COLORS.yellowBorder}`,
+                color: MC_COLORS.yellowText,
+                fontSize: 13.5,
+                fontWeight: 500,
+              }}
+            >
+              บัญชีนี้จะถูกออกจากระบบทุกอุปกรณ์ และต้องเข้าสู่ระบบด้วยรหัสผ่านใหม่
+            </Box>
+          </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setResetResult(null)} sx={mcOutlinedBtnSx}>
-            ปิด
-          </Button>
+        <DialogActions sx={{ px: { xs: 2.5, sm: 4 }, pb: { xs: 3, sm: 4 }, pt: 2 }}>
           <Button
             variant="contained"
-            onClick={() => {
-              if (resetResult && navigator.clipboard) {
-                navigator.clipboard.writeText(resetResult.password).catch(() => {});
-              }
-              setToast('คัดลอกรหัสผ่านชั่วคราวแล้ว');
-            }}
-            sx={mcPrimaryBtnSx}
+            onClick={handleResetPassword}
+            disabled={resetting}
+            sx={{ ...mcPrimaryBtnSx, width: '100%', py: 1.5, fontSize: 15 }}
           >
-            คัดลอกรหัสผ่าน
+            {resetting ? 'กำลังบันทึก...' : 'ยืนยันเปลี่ยนรหัสผ่าน'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -2,7 +2,7 @@
 
 import type { SparePartItem, StockMovement } from './mock-data';
 
-import { useMemo, useState } from 'react';
+import { useRef, useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -10,9 +10,9 @@ import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
 import Select from '@mui/material/Select';
 import TableRow from '@mui/material/TableRow';
+import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TableBody from '@mui/material/TableBody';
@@ -20,138 +20,101 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
 import TableContainer from '@mui/material/TableContainer';
 
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
+import { SparePartPrintPanel } from './spare-part-print-panel';
 import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
 import { createSparePart, receiveStockBatch, receiveStockByBarcode } from './actions';
+import {
+  calculatePartCost,
+  type SparePartPriceMode,
+  DEFAULT_STORAGE_LOCATION,
+} from './spare-part-pricing';
 
 // ----------------------------------------------------------------------
 
-type CategoryOption = { id: string; code: string; name: string };
-
-const EMPTY_PART_FORM = {
-  code: '',
-  barcode: '',
-  name: '',
-  unit: '',
-  costPerUnit: '0',
-  reorderPoint: '0',
-  stockQty: '0',
-  categoryId: '',
+type SparePartForm = {
+  code: string;
+  barcode: string;
+  erpMaterialCode: string;
+  name: string;
+  unit: string;
+  costInput: string;
+  priceMode: SparePartPriceMode;
+  vatRate: string;
+  reorderPoint: string;
+  stockQty: string;
+  supplierName: string;
+  storageLocation: string;
+  isExternalPurchase: boolean;
 };
 
-function PrintableLabel({
-  part,
-  onClose,
-}: {
-  part: SparePartItem | null;
-  onClose: () => void;
-}) {
-  if (!part) return null;
-  const value = part.barcode || part.code;
-  const bars = Array.from(value).flatMap((ch, idx) => {
-    const n = ch.charCodeAt(0) + idx * 7;
-    return [1 + (n % 3), 1 + (Math.floor(n / 4) % 2), 1 + (Math.floor(n / 8) % 3)];
-  });
-  const totalBars = bars.reduce((a, b) => a + b, 0);
+const EMPTY_PART_FORM: SparePartForm = {
+  code: '',
+  barcode: '',
+  erpMaterialCode: '',
+  name: '',
+  unit: '',
+  costInput: '0.00',
+  priceMode: 'excl',
+  vatRate: '',
+  reorderPoint: '5',
+  stockQty: '0',
+  supplierName: '',
+  storageLocation: DEFAULT_STORAGE_LOCATION,
+  isExternalPurchase: false,
+};
 
-  return (
-    <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 800 }}>ตัวอย่างฉลากบาร์โค้ด / QR Code</DialogTitle>
-      <DialogContent>
-        <Box
-          id="mc-print-label"
-          sx={{
-            border: `1px solid ${MC_COLORS.cardBorder}`,
-            borderRadius: '12px',
-            p: 2,
-            textAlign: 'center',
-            bgcolor: '#ffffff',
-          }}
-        >
-          <Typography sx={{ fontWeight: 800, mb: 0.5 }}>{part.name}</Typography>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, display: 'block', mb: 1 }}>
-            {part.code} · ราคา {part.costPerUnit.toLocaleString()} บาท
-          </Typography>
-          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
-            <Box
-              component="img"
-              alt="QR Code"
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(
-                `${part.code}|${value}`
-              )}`}
-              sx={{ width: 110, height: 110, border: '1px solid #eeeeee' }}
-            />
-            <Box sx={{ textAlign: 'left' }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'stretch',
-                  height: 52,
-                  width: 190,
-                  bgcolor: '#ffffff',
-                  '& > span': { display: 'block', bgcolor: '#111111' },
-                }}
-              >
-                {bars.map((w, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      width: `${(w / totalBars) * 100}%`,
-                      marginRight: i % 2 === 0 ? 0 : 0,
-                      opacity: i % 2 === 0 ? 1 : 0,
-                    }}
-                  />
-                ))}
-              </Box>
-              <Typography
-                sx={{
-                  fontSize: 11,
-                  letterSpacing: 1.5,
-                  fontFamily: 'monospace',
-                  mt: 0.5,
-                }}
-              >
-                {value}
-              </Typography>
-            </Box>
-          </Box>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, display: 'block', mt: 1 }}>
-            หน่วยนับ {part.unit}
-          </Typography>
-        </Box>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} sx={mcOutlinedBtnSx}>
-          ปิด
-        </Button>
-        <Button
-          variant="contained"
-          startIcon={<Iconify icon="solar:printer-minimalistic-bold" width={18} />}
-          onClick={() => window.print()}
-          sx={mcPrimaryBtnSx}
-        >
-          พิมพ์
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
+const INPUT_SX = { '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f8faf9' } };
+
+const SPARE_PART_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function formatMoney(value: number) {
+  return value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function compressImageFile(file: File): Promise<File> {
+  if (typeof document === 'undefined') return file;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('decode failed'));
+      el.src = objectUrl;
+    });
+    const maxSide = 1200;
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/webp', 0.82)
+    );
+    if (!blob) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'part-image';
+    return new File([blob], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export function SparePartsView({
   initialParts,
   initialMovements,
-  categories,
 }: {
   initialParts: SparePartItem[];
   initialMovements: StockMovement[];
-  categories: CategoryOption[];
 }) {
   const [parts, setParts] = useState<SparePartItem[]>(initialParts);
   const [movements, setMovements] = useState<StockMovement[]>(initialMovements);
@@ -165,21 +128,45 @@ export function SparePartsView({
   const [batchQty, setBatchQty] = useState('1');
   const [batchRefDoc, setBatchRefDoc] = useState('');
 
-  const [addOpen, setAddOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  const [partForm, setPartForm] = useState({ ...EMPTY_PART_FORM });
+  const [partForm, setPartForm] = useState<SparePartForm>({ ...EMPTY_PART_FORM });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
-  const [printPartId, setPrintPartId] = useState('');
-  const [printPreviewPart, setPrintPreviewPart] = useState<SparePartItem | null>(null);
+  useEffect(
+    () => () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    },
+    [imagePreview]
+  );
 
   const filteredParts = useMemo(
     () =>
       parts.filter((p) => {
         const q = search.trim().toLowerCase();
-        return !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q) || p.barcode.includes(q);
+        return (
+          !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.code.toLowerCase().includes(q) ||
+          p.barcode.includes(q)
+        );
       }),
     [parts, search]
   );
+
+  const costPreview = useMemo(() => {
+    const costInput = Number(partForm.costInput);
+    if (partForm.costInput.trim() === '' || !Number.isFinite(costInput) || costInput < 0)
+      return null;
+    const rawVat = partForm.vatRate.trim();
+    const parsedVat = rawVat === '' ? null : Number(rawVat);
+    const vatRate =
+      parsedVat !== null && Number.isFinite(parsedVat) && parsedVat >= 0 && parsedVat <= 100
+        ? parsedVat
+        : null;
+    return calculatePartCost({ costInput, priceMode: partForm.priceMode, vatRate });
+  }, [partForm.costInput, partForm.priceMode, partForm.vatRate]);
 
   const applyPartUpdate = (part: SparePartItem, movement?: StockMovement | null) => {
     setParts((prev) => prev.map((p) => (p.id === part.id ? part : p)));
@@ -233,57 +220,109 @@ export function SparePartsView({
     setToast(`รับเข้า ${res.part.name} จำนวน ${qty} (คงเหลือ ${res.part.stockQty})`);
   };
 
-  const openAddDialog = () => {
-    setPartForm({
-      ...EMPTY_PART_FORM,
-      categoryId: categories[0]?.id ?? '',
-    });
+  const resetAddForm = () => {
+    setPartForm({ ...EMPTY_PART_FORM });
     setAddError(null);
-    setAddOpen(true);
+    setImageFile(null);
+    setImagePreview('');
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
+
+  const openAddForm = () => {
+    resetAddForm();
     setMode('add');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleImagePicked = (file: File | null | undefined) => {
+    if (!file) return;
+    if (!SPARE_PART_IMAGE_TYPES.includes(file.type)) {
+      setAddError('รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WebP');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setAddError('ไฟล์รูปภาพต้องมีขนาดไม่เกิน 10 MB');
+      return;
+    }
+    setAddError(null);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const clearImage = () => {
+    setImageFile(null);
+    setImagePreview('');
+    if (imageInputRef.current) imageInputRef.current.value = '';
   };
 
   const handleCreatePart = async () => {
     if (busy) return;
-    if (!partForm.code.trim() || !partForm.name.trim() || !partForm.unit.trim()) {
-      setAddError('กรุณากรอกรหัส ชื่อ และหน่วยนับ');
+    const name = partForm.name.trim();
+    const unit = partForm.unit.trim();
+    if (!name || !unit) {
+      setAddError('กรุณากรอกชื่ออะไหล่และหน่วยนับ');
       return;
     }
-    if (!partForm.categoryId) {
-      setAddError('กรุณาเลือกหมวดอะไหล่');
+    const costInput = Number(partForm.costInput);
+    if (partForm.costInput.trim() === '' || !Number.isFinite(costInput) || costInput < 0) {
+      setAddError('ราคาต้นทุนต่อหน่วยไม่ถูกต้อง');
       return;
     }
+    let vatRate: number | null = null;
+    if (partForm.vatRate.trim() !== '') {
+      vatRate = Number(partForm.vatRate);
+      if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100) {
+        setAddError('VAT ต้องอยู่ระหว่าง 0 ถึง 100');
+        return;
+      }
+    }
+    const reorderPoint = Math.floor(Number(partForm.reorderPoint));
+    const stockQty = Math.floor(Number(partForm.stockQty));
+    if (!Number.isFinite(reorderPoint) || reorderPoint < 0) {
+      setAddError('จุดสั่งซื้อขั้นต่ำไม่ถูกต้อง');
+      return;
+    }
+    if (!Number.isFinite(stockQty) || stockQty < 0) {
+      setAddError('ยอดตั้งต้นไม่ถูกต้อง');
+      return;
+    }
+
     setBusy(true);
     setAddError(null);
-    const res = await createSparePart({
-      code: partForm.code,
-      barcode: partForm.barcode,
-      name: partForm.name,
-      unit: partForm.unit,
-      costPerUnit: Number(partForm.costPerUnit),
-      reorderPoint: Number(partForm.reorderPoint),
-      stockQty: Number(partForm.stockQty),
-      categoryId: partForm.categoryId,
-    });
-    setBusy(false);
-    if (!res.ok) {
-      setAddError(res.error);
-      return;
+    try {
+      const uploadFile = imageFile ? await compressImageFile(imageFile) : null;
+      const res = await createSparePart({
+        code: partForm.code,
+        barcode: partForm.barcode,
+        erpMaterialCode: partForm.erpMaterialCode,
+        name,
+        unit,
+        costInput,
+        priceMode: partForm.priceMode,
+        vatRate,
+        reorderPoint,
+        stockQty,
+        supplierName: partForm.supplierName,
+        storageLocation: partForm.storageLocation,
+        isExternalPurchase: partForm.isExternalPurchase,
+        image: uploadFile,
+      });
+      if (!res.ok) {
+        setAddError(res.error);
+        return;
+      }
+      setParts((prev) => [res.item, ...prev]);
+      const createdMovement = res.movement;
+      if (createdMovement) setMovements((prev) => [createdMovement, ...prev]);
+      resetAddForm();
+      setMode('in');
+      setToast(`เพิ่มสินค้า ${res.item.code} เรียบร้อยแล้ว`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : 'เพิ่มสินค้าไม่สำเร็จ');
+    } finally {
+      setBusy(false);
     }
-    setParts((prev) => [res.item, ...prev]);
-    const createdMovement = res.movement;
-    if (createdMovement) setMovements((prev) => [createdMovement, ...prev]);
-    setAddOpen(false);
-    setToast(`เพิ่มสินค้า ${res.item.code} เรียบร้อยแล้ว`);
-  };
-
-  const handlePrintLabel = () => {
-    const part = parts.find((p) => p.id === printPartId);
-    if (!part) {
-      setToast('กรุณาเลือกสินค้าที่ต้องการพิมพ์ฉลาก');
-      return;
-    }
-    setPrintPreviewPart(part);
   };
 
   return (
@@ -304,9 +343,9 @@ export function SparePartsView({
               <Box
                 onClick={() => {
                   if (item.key === 'add') {
-                    openAddDialog();
+                    openAddForm();
                   } else {
-                    setMode(item.key as 'in' | 'add' | 'qr');
+                    setMode(item.key as 'in' | 'qr');
                   }
                 }}
                 sx={{
@@ -344,33 +383,529 @@ export function SparePartsView({
         })}
       </Grid>
 
-      {mode === 'qr' && (
-        <Box sx={{ ...mcCardSx, p: 2.5, mb: 2.5 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 1.5 }}>
-            เลือกสินค้าเพื่อพิมพ์ฉลากบาร์โค้ด / QR Code
-          </Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
-            <Select
-              size="small"
-              displayEmpty
-              value={printPartId}
-              onChange={(e) => setPrintPartId(e.target.value)}
-              sx={{ minWidth: 280, borderRadius: '10px' }}
+      {mode === 'add' ? (
+        <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
+          <Box sx={{ p: { xs: 2.5, md: 3.5 }, pb: { xs: 1.5, md: 2 } }}>
+            <Box
+              sx={{
+                display: 'inline-block',
+                px: 1.5,
+                py: 0.35,
+                borderRadius: 99,
+                bgcolor: MC_COLORS.greenSoft,
+                color: MC_COLORS.greenText,
+                fontSize: 11.5,
+                fontWeight: 700,
+                mb: 1,
+              }}
             >
-              <MenuItem value="">เลือกสินค้า</MenuItem>
-              {parts.map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  {p.code} · {p.name}
-                </MenuItem>
-              ))}
-            </Select>
-            <Button variant="contained" onClick={handlePrintLabel} sx={mcPrimaryBtnSx}>
-              แสดงฉลาก / พิมพ์
-            </Button>
-          </Stack>
-        </Box>
-      )}
+              คลังพื้นห้องเทคนิค
+            </Box>
+            <Typography variant="h5" sx={{ fontWeight: 800 }}>
+              เพิ่มสินค้าใหม่
+            </Typography>
+            <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary, mt: 0.5 }}>
+              สร้างข้อมูลสินค้าใหม่ก่อนนำไปรับเข้าหรือเลือกใช้ในงานซ่อม
+            </Typography>
+          </Box>
 
+          <Box sx={{ px: { xs: 2.5, md: 3.5 }, pb: 3.5 }}>
+            {addError && (
+              <Alert severity="error" sx={{ mb: 2.5 }}>
+                {addError}
+              </Alert>
+            )}
+            <Grid container spacing={2} sx={{ mt: 1 }}>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  รหัสอะไหล่
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{ display: 'block', mb: 0.75, color: MC_COLORS.textSecondary, fontSize: 11 }}
+                >
+                  ระบบสร้างรหัส SP ต่อเนื่องให้อัตโนมัติ
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="สร้างอัตโนมัติ เช่น SP-00001"
+                  value={partForm.code}
+                  onChange={(e) => setPartForm((p) => ({ ...p, code: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
+                <Box
+                  component="label"
+                  sx={{
+                    position: 'relative',
+                    flex: 1,
+                    minHeight: 96,
+                    borderRadius: '12px',
+                    border: `1px solid ${MC_COLORS.greenBorder}`,
+                    bgcolor: '#f3faf5',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    px: 2,
+                    pt: 2.5,
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      position: 'absolute',
+                      top: 10,
+                      right: 14,
+                      color: MC_COLORS.textSecondary,
+                      fontSize: 11,
+                    }}
+                  >
+                    ใช้บาร์โค้ดที่มีมากับสินค้า
+                  </Typography>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Checkbox
+                      checked={partForm.isExternalPurchase}
+                      onChange={(e) =>
+                        setPartForm((p) => ({ ...p, isExternalPurchase: e.target.checked }))
+                      }
+                      sx={{
+                        p: 0.5,
+                        color: MC_COLORS.greenBorder,
+                        '&.Mui-checked': { color: MC_COLORS.greenPrimary },
+                      }}
+                    />
+                    <Typography
+                      sx={{ fontWeight: 800, color: MC_COLORS.greenDark, fontSize: 14.5 }}
+                    >
+                      สินค้าซื้อจากภายนอก
+                    </Typography>
+                  </Stack>
+                </Box>
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  บาร์โค้ด
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="ยิงหรือกรอกบาร์โค้ดสินค้า"
+                  value={partForm.barcode}
+                  onChange={(e) => setPartForm((p) => ({ ...p, barcode: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  ERP Material Code
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="รหัสวัตถุดิบใน ERP (ถ้ามี)"
+                  value={partForm.erpMaterialCode}
+                  onChange={(e) => setPartForm((p) => ({ ...p, erpMaterialCode: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  ชื่ออะไหล่
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="เช่น ลูกปืน 6204"
+                  value={partForm.name}
+                  onChange={(e) => setPartForm((p) => ({ ...p, name: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  หน่วยนับ
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="ชิ้น"
+                  value={partForm.unit}
+                  onChange={(e) => setPartForm((p) => ({ ...p, unit: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  ยอดตั้งต้น
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  value={partForm.stockQty}
+                  onChange={(e) => setPartForm((p) => ({ ...p, stockQty: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  จุดสั่งซื้อขั้นต่ำ
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  value={partForm.reorderPoint}
+                  onChange={(e) => setPartForm((p) => ({ ...p, reorderPoint: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  ผู้ขายหลัก
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="ชื่อ Supplier (ถ้ามี)"
+                  value={partForm.supplierName}
+                  onChange={(e) => setPartForm((p) => ({ ...p, supplierName: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  ที่จัดเก็บ
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  value={partForm.storageLocation}
+                  InputProps={{ readOnly: true }}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  รูปแบบราคาที่ได้รับ
+                </Typography>
+                <Select
+                  fullWidth
+                  size="small"
+                  value={partForm.priceMode}
+                  onChange={(e) =>
+                    setPartForm((p) => ({ ...p, priceMode: e.target.value as SparePartPriceMode }))
+                  }
+                  sx={{ borderRadius: '10px', bgcolor: '#f8faf9' }}
+                >
+                  <MenuItem value="excl">ราคาก่อน VAT</MenuItem>
+                  <MenuItem value="incl">ราคารวม VAT</MenuItem>
+                </Select>
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  {partForm.priceMode === 'incl'
+                    ? 'ราคาต้นทุน/หน่วย รวม VAT (บาท)'
+                    : 'ราคาต้นทุน/หน่วย ก่อน VAT (บาท)'}
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  inputProps={{ min: 0, step: 0.01 }}
+                  value={partForm.costInput}
+                  onChange={(e) => setPartForm((p) => ({ ...p, costInput: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    display: 'block',
+                    mb: 0.75,
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 12.5,
+                  }}
+                >
+                  VAT (%) — ไม่บังคับ
+                </Typography>
+                <TextField
+                  fullWidth
+                  size="small"
+                  type="number"
+                  inputProps={{ min: 0, max: 100, step: 0.01 }}
+                  placeholder="เช่น 7 หรือเว้นว่าง"
+                  value={partForm.vatRate}
+                  onChange={(e) => setPartForm((p) => ({ ...p, vatRate: e.target.value }))}
+                  sx={INPUT_SX}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'column', md: 'row' },
+                    justifyContent: 'space-between',
+                    alignItems: { md: 'center' },
+                    gap: 1,
+                    px: 1.75,
+                    py: 1.25,
+                    borderRadius: '10px',
+                    bgcolor: MC_COLORS.yellowSoft,
+                    color: MC_COLORS.yellowText,
+                    fontSize: 11.5,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  <Box component="span">
+                    หากใบกำกับแสดงราคารวม VAT ให้เลือก “ราคารวม VAT” และกรอกยอดรวมจริง เช่น 130.00
+                    ระบบจะถอด VAT และรักษายอดรวมไว้ตรง 130.00 บาท
+                  </Box>
+                  {costPreview &&
+                    (Number(partForm.costInput) > 0 || partForm.vatRate.trim() !== '') && (
+                      <Box component="span" sx={{ fontWeight: 800, whiteSpace: { md: 'nowrap' } }}>
+                        ก่อน VAT ฿{formatMoney(costPreview.costPerUnit)} · VAT ฿
+                        {formatMoney(costPreview.vatAmount)} · รวม ฿
+                        {formatMoney(costPreview.costInclVat)}
+                      </Box>
+                    )}
+                </Box>
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={(e) => {
+                    handleImagePicked(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                <Box
+                  onClick={() => imageInputRef.current?.click()}
+                  sx={{
+                    border: `1.5px dashed ${MC_COLORS.greenBorder}`,
+                    borderRadius: '12px',
+                    bgcolor: '#f8fbf9',
+                    py: imagePreview ? 1.5 : 2.25,
+                    px: 2,
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                    '&:hover': { bgcolor: '#f3faf5' },
+                  }}
+                >
+                  {imagePreview ? (
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      spacing={1.5}
+                      alignItems="center"
+                      justifyContent="center"
+                    >
+                      <Box
+                        component="img"
+                        src={imagePreview}
+                        alt="ตัวอย่างรูปภาพอะไหล่"
+                        sx={{
+                          width: 92,
+                          height: 92,
+                          objectFit: 'cover',
+                          borderRadius: '10px',
+                          border: `1px solid ${MC_COLORS.cardBorder}`,
+                          bgcolor: '#ffffff',
+                        }}
+                      />
+                      <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
+                        <Typography
+                          sx={{ fontWeight: 800, color: MC_COLORS.greenDark, fontSize: 13.5 }}
+                        >
+                          {imageFile?.name}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          sx={{ color: MC_COLORS.textSecondary, display: 'block' }}
+                        >
+                          {imageFile
+                            ? `${Math.max(1, Math.round(imageFile.size / 1024))} KB · คลิกเพื่อเปลี่ยนรูป`
+                            : ''}
+                        </Typography>
+                        <Button
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            clearImage();
+                          }}
+                          sx={{ mt: 0.5, color: '#b91c1c', fontWeight: 700 }}
+                        >
+                          ลบรูปภาพ
+                        </Button>
+                      </Box>
+                    </Stack>
+                  ) : (
+                    <>
+                      <Typography
+                        sx={{ fontWeight: 800, color: MC_COLORS.greenDark, fontSize: 13.5 }}
+                      >
+                        + แนบรูปภาพอะไหล่
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        sx={{ color: MC_COLORS.textSecondary, display: 'block', mt: 0.5 }}
+                      >
+                        รองรับ JPG, PNG หรือ WebP ระบบจะลดขนาดไฟล์ให้อัตโนมัติ
+                      </Typography>
+                    </>
+                  )}
+                </Box>
+              </Grid>
+            </Grid>
+          </Box>
+
+          <Box
+            sx={{
+              px: { xs: 2.5, md: 3.5 },
+              py: 2.25,
+              borderTop: `1px solid ${MC_COLORS.cardBorder}`,
+              display: 'flex',
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              gap: 1.5,
+            }}
+          >
+            <Button onClick={() => setMode('in')} disabled={busy} sx={mcOutlinedBtnSx}>
+              กลับหน้าสต็อกรับเข้า
+            </Button>
+            <Button
+              variant="contained"
+              onClick={handleCreatePart}
+              disabled={busy}
+              sx={mcPrimaryBtnSx}
+            >
+              {busy ? 'กำลังบันทึก...' : 'บันทึกสินค้าใหม่'}
+            </Button>
+          </Box>
+        </Box>
+      ) : mode === 'qr' ? (
+        <SparePartPrintPanel parts={parts} onToast={setToast} />
+      ) : (
+        <>
       {/* 2-Column Receive cards matching 23.png */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         <Grid size={{ xs: 12, lg: 6 }}>
@@ -490,7 +1025,7 @@ export function SparePartsView({
           <Button
             variant="contained"
             startIcon={<Iconify icon="mingcute:add-line" width={18} />}
-            onClick={openAddDialog}
+            onClick={openAddForm}
             sx={mcPrimaryBtnSx}
           >
             เพิ่มสินค้าใหม่
@@ -591,119 +1126,8 @@ export function SparePartsView({
         </TableContainer>
       </Box>
 
-      {/* Add new spare part dialog */}
-      <Dialog open={addOpen} onClose={() => setAddOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>เพิ่มสินค้าใหม่</DialogTitle>
-        <DialogContent>
-          {addError && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {addError}
-            </Alert>
-          )}
-          <Grid container spacing={1.5} sx={{ mt: 0.5 }}>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>รหัสอะไหล่</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                value={partForm.code}
-                onChange={(e) => setPartForm((p) => ({ ...p, code: e.target.value }))}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>บาร์โค้ด</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                value={partForm.barcode}
-                onChange={(e) => setPartForm((p) => ({ ...p, barcode: e.target.value }))}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ชื่ออะไหล่</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                value={partForm.name}
-                onChange={(e) => setPartForm((p) => ({ ...p, name: e.target.value }))}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>หมวดอะไหล่</Typography>
-              <Select
-                fullWidth
-                size="small"
-                value={partForm.categoryId}
-                onChange={(e) => setPartForm((p) => ({ ...p, categoryId: e.target.value }))}
-                sx={{ borderRadius: '10px' }}
-              >
-                {categories.map((c) => (
-                  <MenuItem key={c.id} value={c.id}>
-                    {c.name}
-                  </MenuItem>
-                ))}
-              </Select>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>หน่วยนับ</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                placeholder="เช่น ตัว / ชิ้น / เมตร"
-                value={partForm.unit}
-                onChange={(e) => setPartForm((p) => ({ ...p, unit: e.target.value }))}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ต้นทุน/หน่วย</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                value={partForm.costPerUnit}
-                onChange={(e) => setPartForm((p) => ({ ...p, costPerUnit: e.target.value }))}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>จุดสั่งซื้อ</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                value={partForm.reorderPoint}
-                onChange={(e) => setPartForm((p) => ({ ...p, reorderPoint: e.target.value }))}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ยอดตั้งต้น</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                type="number"
-                value={partForm.stockQty}
-                onChange={(e) => setPartForm((p) => ({ ...p, stockQty: e.target.value }))}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setAddOpen(false)} sx={mcOutlinedBtnSx}>
-            ยกเลิก
-          </Button>
-          <Button variant="contained" onClick={handleCreatePart} disabled={busy} sx={mcPrimaryBtnSx}>
-            {busy ? 'กำลังบันทึก...' : 'บันทึกสินค้า'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <PrintableLabel part={printPreviewPart} onClose={() => setPrintPreviewPart(null)} />
+        </>
+      )}
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

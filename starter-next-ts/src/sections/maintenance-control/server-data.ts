@@ -11,6 +11,7 @@ import type {
 
 import { query } from 'src/lib/db';
 
+import { ALL_BRANCHES } from './branches';
 import { BACKUP_TABLES } from './backup-service';
 
 // ----------------------------------------------------------------------
@@ -399,7 +400,18 @@ export async function getMembers(): Promise<MemberAccount[]> {
     is_admin: boolean;
   }>(
     `SELECT u.id, u.employee_code, u.full_name, u.nickname, u.department, u.position,
-            s.name AS section_name, u.phone, u.account_status, u.online, u.last_seen_at,
+            s.name AS section_name, u.phone, u.account_status,
+            EXISTS (
+              SELECT 1 FROM user_sessions us
+              WHERE us.user_id = u.id
+                AND us.revoked_at IS NULL
+                AND us.expires_at > now()
+                AND us.last_active_at > now() - interval '2 minutes'
+            ) AS online,
+            GREATEST(
+              u.last_seen_at,
+              (SELECT MAX(us.last_active_at) FROM user_sessions us WHERE us.user_id = u.id)
+            ) AS last_seen_at,
             u.is_reporter, u.is_technician, u.is_supervisor, u.is_admin
      FROM users u
      LEFT JOIN master_data s ON s.id = u.section_id
@@ -435,12 +447,22 @@ export async function getSpareParts(): Promise<SparePartItem[]> {
     name: string;
     unit: string;
     cost_per_unit: string | number;
+    cost_incl_vat: string | number;
+    price_mode: string;
+    vat_rate: string | number | null;
     reorder_point: number;
     stock_qty: number;
     category_name: string | null;
+    image_url: string | null;
+    erp_material_code: string | null;
+    supplier_name: string | null;
+    storage_location: string | null;
+    is_external_purchase: boolean;
   }>(
-    `SELECT p.id, p.code, p.barcode, p.name, p.unit, p.cost_per_unit,
-            p.reorder_point, p.stock_qty, m.name AS category_name
+    `SELECT p.id, p.code, p.barcode, p.name, p.unit, p.cost_per_unit, p.cost_incl_vat,
+            p.price_mode, p.vat_rate, p.reorder_point, p.stock_qty, m.name AS category_name,
+            p.image_url, p.erp_material_code, p.supplier_name, p.storage_location,
+            p.is_external_purchase
      FROM spare_parts p
      LEFT JOIN master_data m ON m.id = p.category_id
      ORDER BY p.code`
@@ -456,6 +478,14 @@ export async function getSpareParts(): Promise<SparePartItem[]> {
     reorderPoint: row.reorder_point,
     stockQty: row.stock_qty,
     category: row.category_name ?? '',
+    imageUrl: row.image_url ?? '',
+    erpMaterialCode: row.erp_material_code ?? '',
+    supplierName: row.supplier_name ?? '',
+    storageLocation: row.storage_location ?? 'คลังพื้นห้องเทคนิค',
+    isExternalPurchase: row.is_external_purchase,
+    priceMode: row.price_mode === 'incl' ? 'incl' : 'excl',
+    vatRate: row.vat_rate === null ? null : Number(row.vat_rate),
+    costInclVat: Number(row.cost_incl_vat),
   }));
 }
 
@@ -1186,13 +1216,7 @@ export type BranchIssueInitialData = {
 export async function getBranchIssueInitialData(): Promise<BranchIssueInitialData> {
   const today = todayBangkok();
   const month = today.slice(0, 7);
-  const [branchesRes, parts, docsRes, itemsRes, initialReport] = await Promise.all([
-    query<{ id: number; code: string; name: string }>(
-      `SELECT id, code, name
-       FROM master_data
-       WHERE group_code = 'location' AND is_active
-       ORDER BY sort_order, code`
-    ),
+  const [parts, docsRes, itemsRes, initialReport] = await Promise.all([
     getSpareParts(),
     query<{
       id: number;
@@ -1272,10 +1296,10 @@ export async function getBranchIssueInitialData(): Promise<BranchIssueInitialDat
   }));
 
   return {
-    branches: branchesRes.rows.map((row) => ({
-      id: String(row.id),
-      code: row.code,
-      name: row.name,
+    branches: ALL_BRANCHES.map((name, index) => ({
+      id: String(index + 1),
+      code: '',
+      name,
     })),
     parts,
     docs,

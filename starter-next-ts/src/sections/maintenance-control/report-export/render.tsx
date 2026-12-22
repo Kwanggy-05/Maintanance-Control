@@ -111,6 +111,11 @@ export async function downloadPdfFromRoot(root: HTMLElement, fileName: string) {
   pdf.save(fileName);
 }
 
+export function downloadTextFile(text: string, fileName: string) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  triggerDownload(blob, fileName);
+}
+
 export async function downloadXlsx(rows: (string | number)[][], fileName: string) {
   const XLSX = await import('xlsx');
   const worksheet = XLSX.utils.aoa_to_sheet(rows);

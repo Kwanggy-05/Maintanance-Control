@@ -810,6 +810,13 @@ CACHE 1
   "stock_qty" int4 NOT NULL DEFAULT 0,
   "category_id" int8,
   "image_url" text COLLATE "pg_catalog"."default",
+  "erp_material_code" varchar(100) COLLATE "pg_catalog"."default",
+  "supplier_name" varchar(200) COLLATE "pg_catalog"."default",
+  "storage_location" varchar(150) COLLATE "pg_catalog"."default" NOT NULL DEFAULT 'คลังพื้นห้องเทคนิค'::character varying,
+  "is_external_purchase" bool NOT NULL DEFAULT false,
+  "price_mode" varchar(10) COLLATE "pg_catalog"."default" NOT NULL DEFAULT 'excl'::character varying,
+  "vat_rate" numeric(5,2),
+  "cost_incl_vat" numeric(12,2) NOT NULL DEFAULT 0,
   "is_active" bool NOT NULL DEFAULT true,
   "created_at" timestamptz(6) NOT NULL DEFAULT now(),
   "updated_at" timestamptz(6) NOT NULL DEFAULT now()
@@ -819,11 +826,11 @@ CACHE 1
 -- ----------------------------
 -- Records of spare_parts
 -- ----------------------------
-INSERT INTO "public"."spare_parts" VALUES (3, 'MT-BLT-62', '8859001003628', 'สายพานลำเลียงหน้ากว้าง 62 มม.', 'เส้น', 620.00, 6, 12, 34, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 09:17:55.424341+07');
-INSERT INTO "public"."spare_parts" VALUES (5, 'IT-TH-203', '8859001005202', 'หัวพิมพ์สติกเกอร์ความร้อน 203 dpi', 'ชิ้น', 2950.00, 2, 5, 36, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 09:17:55.424341+07');
-INSERT INTO "public"."spare_parts" VALUES (1, 'EL-LED-120', '8859001001204', 'หลอดไฟ High Bay LED 120W', 'ดวง', 890.00, 10, 13, 32, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 15:04:56.088026+07');
-INSERT INTO "public"."spare_parts" VALUES (4, 'PL-SL-08', '8859001004083', 'ซีลยางกันซึมปั๊มน้ำ 1 นิ้ว', 'ชุด', 170.00, 8, 15, 35, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 15:37:09.906075+07');
-INSERT INTO "public"."spare_parts" VALUES (2, 'AS-SNS-04', '8859001002041', 'Photoelectric Sensor โซนสายพาน', 'ตัว', 1450.00, 4, 1, 33, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 16:00:24.621191+07');
+INSERT INTO "public"."spare_parts" ("id", "code", "barcode", "name", "unit", "cost_per_unit", "cost_incl_vat", "reorder_point", "stock_qty", "category_id", "image_url", "is_active", "created_at", "updated_at") VALUES (3, 'MT-BLT-62', '8859001003628', 'สายพานลำเลียงหน้ากว้าง 62 มม.', 'เส้น', 620.00, 620.00, 6, 12, 34, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 09:17:55.424341+07');
+INSERT INTO "public"."spare_parts" ("id", "code", "barcode", "name", "unit", "cost_per_unit", "cost_incl_vat", "reorder_point", "stock_qty", "category_id", "image_url", "is_active", "created_at", "updated_at") VALUES (5, 'IT-TH-203', '8859001005202', 'หัวพิมพ์สติกเกอร์ความร้อน 203 dpi', 'ชิ้น', 2950.00, 2950.00, 2, 5, 36, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 09:17:55.424341+07');
+INSERT INTO "public"."spare_parts" ("id", "code", "barcode", "name", "unit", "cost_per_unit", "cost_incl_vat", "reorder_point", "stock_qty", "category_id", "image_url", "is_active", "created_at", "updated_at") VALUES (1, 'EL-LED-120', '8859001001204', 'หลอดไฟ High Bay LED 120W', 'ดวง', 890.00, 890.00, 10, 13, 32, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 15:04:56.088026+07');
+INSERT INTO "public"."spare_parts" ("id", "code", "barcode", "name", "unit", "cost_per_unit", "cost_incl_vat", "reorder_point", "stock_qty", "category_id", "image_url", "is_active", "created_at", "updated_at") VALUES (4, 'PL-SL-08', '8859001004083', 'ซีลยางกันซึมปั๊มน้ำ 1 นิ้ว', 'ชุด', 170.00, 170.00, 8, 15, 35, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 15:37:09.906075+07');
+INSERT INTO "public"."spare_parts" ("id", "code", "barcode", "name", "unit", "cost_per_unit", "cost_incl_vat", "reorder_point", "stock_qty", "category_id", "image_url", "is_active", "created_at", "updated_at") VALUES (2, 'AS-SNS-04', '8859001002041', 'Photoelectric Sensor โซนสายพาน', 'ตัว', 1450.00, 1450.00, 4, 1, 33, NULL, 't', '2026-12-17 09:17:55.424341+07', '2026-12-17 16:00:24.621191+07');
 
 -- ----------------------------
 -- Table structure for stock_movements
@@ -1639,6 +1646,9 @@ ALTER TABLE "public"."spare_parts" ADD CONSTRAINT "spare_parts_barcode_key" UNIQ
 ALTER TABLE "public"."spare_parts" ADD CONSTRAINT "spare_parts_cost_per_unit_check" CHECK (cost_per_unit >= 0::numeric);
 ALTER TABLE "public"."spare_parts" ADD CONSTRAINT "spare_parts_reorder_point_check" CHECK (reorder_point >= 0);
 ALTER TABLE "public"."spare_parts" ADD CONSTRAINT "spare_parts_stock_qty_check" CHECK (stock_qty >= 0);
+ALTER TABLE "public"."spare_parts" ADD CONSTRAINT "spare_parts_price_mode_check" CHECK (price_mode::text = ANY (ARRAY['excl'::character varying, 'incl'::character varying]::text[]));
+ALTER TABLE "public"."spare_parts" ADD CONSTRAINT "spare_parts_vat_rate_check" CHECK (vat_rate IS NULL OR (vat_rate >= 0::numeric AND vat_rate <= 100::numeric));
+ALTER TABLE "public"."spare_parts" ADD CONSTRAINT "spare_parts_cost_incl_vat_check" CHECK (cost_incl_vat >= 0::numeric);
 
 -- ----------------------------
 -- Primary Key structure for table spare_parts

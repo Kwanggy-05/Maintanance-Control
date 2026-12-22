@@ -112,6 +112,14 @@ export type SparePartItem = {
   reorderPoint: number;
   stockQty: number;
   category: string;
+  imageUrl?: string;
+  erpMaterialCode?: string;
+  supplierName?: string;
+  storageLocation?: string;
+  isExternalPurchase?: boolean;
+  priceMode?: 'excl' | 'incl';
+  vatRate?: number | null;
+  costInclVat?: number;
 };
 
 export type StockMovement = {

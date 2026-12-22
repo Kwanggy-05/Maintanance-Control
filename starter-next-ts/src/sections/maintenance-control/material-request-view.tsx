@@ -43,14 +43,15 @@ export function MaterialRequestView({
   initialTicketNo?: string;
 }) {
   const [requests, setRequests] = useState<MaterialRequestItem[]>(initialRequests);
-  const preselectedTicket = tickets.find((t) => t.id === initialTicketNo);
+  const mtTickets = tickets.filter((t) => t.id.startsWith('MT-'));
+  const preselectedTicket = mtTickets.find((t) => t.id === initialTicketNo);
   const [jobId, setJobId] = useState(preselectedTicket?.id ?? '');
   const [partId, setPartId] = useState('');
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
-  const ticketOptions = [...tickets].sort((a, b) => {
+  const ticketOptions = [...mtTickets].sort((a, b) => {
     const aClosed = a.status === 'closed' || a.status === 'cancelled';
     const bClosed = b.status === 'closed' || b.status === 'cancelled';
     if (aClosed !== bClosed) return aClosed ? 1 : -1;
@@ -60,8 +61,8 @@ export function MaterialRequestView({
   });
 
   const handleCreate = async () => {
-    if (!tickets.length || !parts.length) {
-      setToast('ไม่มีข้อมูล Job หรืออะไหล่ในฐานข้อมูล');
+    if (!mtTickets.length || !parts.length) {
+      setToast('ไม่มีข้อมูล Job MT หรืออะไหล่ในฐานข้อมูล');
       return;
     }
     if (!jobId) {
@@ -73,7 +74,7 @@ export function MaterialRequestView({
       return;
     }
     const part = parts.find((p) => p.id === partId);
-    const ticket = tickets.find((t) => t.id === jobId);
+    const ticket = mtTickets.find((t) => t.id === jobId);
     if (!part || !ticket) {
       setToast('ไม่พบ Job หรืออะไหล่ที่เลือก');
       return;

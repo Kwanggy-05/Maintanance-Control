@@ -259,6 +259,14 @@ CREATE TABLE spare_parts (
   stock_qty      INTEGER        NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),
   category_id    BIGINT         REFERENCES master_data(id),
   image_url      TEXT,
+  erp_material_code    VARCHAR(100),
+  supplier_name        VARCHAR(200),
+  storage_location     VARCHAR(150)   NOT NULL DEFAULT 'คลังพื้นห้องเทคนิค',
+  is_external_purchase BOOLEAN        NOT NULL DEFAULT FALSE,
+  price_mode           VARCHAR(10)    NOT NULL DEFAULT 'excl'
+                         CHECK (price_mode IN ('excl', 'incl')),
+  vat_rate             NUMERIC(5, 2)  CHECK (vat_rate IS NULL OR (vat_rate >= 0 AND vat_rate <= 100)),
+  cost_incl_vat        NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (cost_incl_vat >= 0),
   is_active      BOOLEAN        NOT NULL DEFAULT TRUE,
   created_at     TIMESTAMPTZ    NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ    NOT NULL DEFAULT now()

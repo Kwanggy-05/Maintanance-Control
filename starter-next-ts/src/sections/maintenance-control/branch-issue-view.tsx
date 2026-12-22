@@ -18,6 +18,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import Autocomplete from '@mui/material/Autocomplete';
 import TableContainer from '@mui/material/TableContainer';
 
 import { Iconify } from 'src/components/iconify';
@@ -82,8 +83,8 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const parts = data.parts;
   const [items, setItems] = useState<{ partId: string; qty: number }[]>([]);
   const [issueMode, setIssueMode] = useState<IssueMode>('branch');
-  const [sourceBranchId, setSourceBranchId] = useState(data.branches[0]?.id ?? '');
-  const [destBranchId, setDestBranchId] = useState(data.branches[1]?.id ?? data.branches[0]?.id ?? '');
+  const [sourceBranchName, setSourceBranchName] = useState(data.branches[0]?.name ?? '');
+  const [destBranchName, setDestBranchName] = useState('');
   const [sourceAddress, setSourceAddress] = useState('');
   const [transferAt, setTransferAt] = useState(defaultBangkokDateTime);
   const [barcode, setBarcode] = useState('');
@@ -122,6 +123,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const sigReceiverInputRef = useRef<HTMLInputElement>(null);
 
   const partMap = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
+  const branchNames = useMemo(() => data.branches.map((b) => b.name), [data.branches]);
   const itemLines = useMemo(
     () =>
       items.map((item) => {
@@ -239,8 +241,16 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
 
   const handleConfirm = async () => {
     if (submitting) return;
-    if (!sourceBranchId || !destBranchId) {
-      setToast('กรุณาเลือกสาขาต้นทางและปลายทาง');
+    if (!sourceBranchName) {
+      setToast('กรุณาเลือกสาขาต้นทาง');
+      return;
+    }
+    if (issueMode !== 'assembly' && !destBranchName) {
+      setToast(
+        issueMode === 'loan'
+          ? 'กรุณาเลือกสถานที่/สาขาที่นำไปทดสอบ'
+          : 'กรุณาเลือกสาขาปลายทาง'
+      );
       return;
     }
     if (items.length === 0) {
@@ -256,8 +266,8 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
     try {
       const formData = new FormData();
       formData.append('mode', issueMode);
-      formData.append('sourceBranchId', sourceBranchId);
-      formData.append('destBranchId', destBranchId);
+      formData.append('sourceBranchName', sourceBranchName);
+      if (issueMode !== 'assembly') formData.append('destBranchName', destBranchName);
       formData.append('sourceAddress', sourceAddress);
       formData.append('transferAt', transferAt);
       formData.append('senderName', senderName);
@@ -359,15 +369,20 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
     const headers =
       reportTab === 'stock'
         ? ['รหัส', 'ชื่อ', 'หน่วย', 'คงเหลือ', 'จุดสั่งซื้อ', 'ต้นทุน/หน่วย', 'มูลค่า']
-        : reportTab === 'move'
-          ? ['วันเวลา', 'รหัส', 'ชื่อ', 'ประเภท', 'เปลี่ยนแปลง', 'คงเหลือ', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ']
-          : ['วันเวลา', 'รหัส', 'ชื่อ', 'จำนวน', 'หน่วย', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ'];
+        : ['วันที่-เวลา', 'ประเภท', 'รายการ', 'รับเข้า', 'จ่ายออก', 'คงเหลือ', 'เอกสาร', 'ผู้ทำรายการ'];
     const lines = report.rows.map((row) =>
       reportTab === 'stock'
         ? [row.code, row.name, row.unit, row.stockQty, row.reorderPoint, row.costPerUnit, row.value]
-        : reportTab === 'move'
-          ? [row.date, row.code, row.name, row.movementType, row.change, row.balance, row.refDoc, row.actor]
-          : [row.date, row.code, row.name, row.qty, row.unit, row.refDoc, row.actor]
+        : [
+            row.date,
+            row.movementType,
+            `${row.code} · ${row.name}`,
+            row.change > 0 ? row.change : '-',
+            row.change < 0 ? Math.abs(row.change) : '-',
+            row.balance,
+            row.refDoc,
+            row.actor,
+          ]
     );
     const csv = [headers, ...lines]
       .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
@@ -386,9 +401,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const reportHeaders =
     reportTab === 'stock'
       ? ['รหัส', 'ชื่ออะไหล่', 'หน่วย', 'คงเหลือ', 'จุดสั่งซื้อ', 'ต้นทุน/หน่วย', 'มูลค่า']
-      : reportTab === 'move'
-        ? ['วันเวลา', 'รหัส', 'ชื่ออะไหล่', 'ประเภท', 'เปลี่ยนแปลง', 'คงเหลือ', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ']
-        : ['วันเวลา', 'รหัส', 'ชื่ออะไหล่', 'จำนวน', 'หน่วย', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ'];
+      : ['วันที่-เวลา', 'ประเภท', 'รายการ', 'รับเข้า', 'จ่ายออก', 'คงเหลือ', 'เอกสาร', 'ผู้ทำรายการ'];
 
   return (
     <McPageShell
@@ -456,35 +469,57 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
         <Grid container spacing={2} sx={{ mb: 2 }}>
           <Grid size={{ xs: 12, md: 6 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สาขาต้นทาง</Typography>
-            <Select
+            <Autocomplete
               fullWidth
               size="small"
-              value={sourceBranchId}
-              onChange={(e) => setSourceBranchId(e.target.value)}
-              sx={{ borderRadius: '10px' }}
-            >
-              {data.branches.map((b) => (
-                <MenuItem key={b.id} value={b.id}>
-                  {b.code} · {b.name}
-                </MenuItem>
-              ))}
-            </Select>
+              options={branchNames}
+              value={sourceBranchName || null}
+              onChange={(_, value) => setSourceBranchName(value ?? '')}
+              noOptionsText="ไม่พบสาขา"
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  size="small"
+                  placeholder="พิมพ์ค้นหา หรือเลือกสาขาต้นทาง"
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
+              )}
+            />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
-            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สาขาปลายทาง</Typography>
-            <Select
-              fullWidth
-              size="small"
-              value={destBranchId}
-              onChange={(e) => setDestBranchId(e.target.value)}
-              sx={{ borderRadius: '10px' }}
-            >
-              {data.branches.map((b) => (
-                <MenuItem key={b.id} value={b.id}>
-                  {b.code} · {b.name}
-                </MenuItem>
-              ))}
-            </Select>
+            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
+              {issueMode === 'assembly'
+                ? 'ปลายทาง'
+                : issueMode === 'loan'
+                  ? 'สถานที่/สาขาที่นำไปทดสอบ'
+                  : 'สาขาปลายทาง'}
+            </Typography>
+            {issueMode === 'assembly' ? (
+              <TextField
+                fullWidth
+                size="small"
+                value="งานประกอบภายใน"
+                disabled
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f6f8f6' } }}
+              />
+            ) : (
+              <Autocomplete
+                fullWidth
+                size="small"
+                options={branchNames}
+                value={destBranchName || null}
+                onChange={(_, value) => setDestBranchName(value ?? '')}
+                noOptionsText="ไม่พบสาขา"
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    size="small"
+                    placeholder="พิมพ์ค้นหา หรือเลือกสาขาปลายทาง"
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                  />
+                )}
+              />
+            )}
           </Grid>
           <Grid size={{ xs: 12 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ที่อยู่สาขาต้นทาง</Typography>
@@ -999,26 +1034,24 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
                         <TableCell>{formatBaht(row.costPerUnit)}</TableCell>
                         <TableCell>{formatBaht(row.value)}</TableCell>
                       </TableRow>
-                    ) : reportTab === 'move' ? (
-                      <TableRow key={row.key}>
-                        <TableCell>{row.date}</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>{row.code}</TableCell>
-                        <TableCell>{row.name}</TableCell>
-                        <TableCell>{row.movementType}</TableCell>
-                        <TableCell sx={{ fontWeight: 800, color: row.change > 0 ? '#15803d' : '#c2410c' }}>
-                          {row.change > 0 ? `+${row.change}` : row.change}
-                        </TableCell>
-                        <TableCell>{row.balance}</TableCell>
-                        <TableCell>{row.refDoc}</TableCell>
-                        <TableCell>{row.actor}</TableCell>
-                      </TableRow>
                     ) : (
                       <TableRow key={row.key}>
                         <TableCell>{row.date}</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>{row.code}</TableCell>
-                        <TableCell>{row.name}</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>{row.qty}</TableCell>
-                        <TableCell>{row.unit}</TableCell>
+                        <TableCell>{row.movementType}</TableCell>
+                        <TableCell>
+                          <Box component="span" sx={{ fontWeight: 700, color: MC_COLORS.greenDark }}>
+                            {row.code}
+                          </Box>
+                          {' · '}
+                          {row.name}
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700, color: '#15803d' }}>
+                          {row.change > 0 ? row.change : '-'}
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700, color: '#c2410c' }}>
+                          {row.change < 0 ? Math.abs(row.change) : '-'}
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>{row.balance}</TableCell>
                         <TableCell>{row.refDoc}</TableCell>
                         <TableCell>{row.actor}</TableCell>
                       </TableRow>

@@ -20,6 +20,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { query, withTransaction } from 'src/lib/db';
 import { type McRole, type McUser, hashPassword, getCurrentUser, generateTempPassword } from 'src/lib/auth';
 
+import { isKnownBranch } from './branches';
+import {
+  calculatePartCost,
+  type SparePartPriceMode,
+  DEFAULT_STORAGE_LOCATION,
+} from './spare-part-pricing';
 import {
   getMembers,
   getNasTokens,
@@ -381,6 +387,14 @@ type SparePartDbRow = {
   reorder_point: number;
   stock_qty: number;
   category_name?: string | null;
+  image_url?: string | null;
+  erp_material_code?: string | null;
+  supplier_name?: string | null;
+  storage_location?: string | null;
+  is_external_purchase?: boolean | null;
+  price_mode?: string | null;
+  vat_rate?: string | number | null;
+  cost_incl_vat?: string | number | null;
 };
 
 function mapSparePartRow(row: SparePartDbRow): SparePartItem {
@@ -394,6 +408,14 @@ function mapSparePartRow(row: SparePartDbRow): SparePartItem {
     reorderPoint: row.reorder_point,
     stockQty: row.stock_qty,
     category: row.category_name ?? '',
+    imageUrl: row.image_url ?? '',
+    erpMaterialCode: row.erp_material_code ?? '',
+    supplierName: row.supplier_name ?? '',
+    storageLocation: row.storage_location ?? DEFAULT_STORAGE_LOCATION,
+    isExternalPurchase: Boolean(row.is_external_purchase),
+    priceMode: row.price_mode === 'incl' ? 'incl' : 'excl',
+    vatRate: row.vat_rate === null || row.vat_rate === undefined ? null : Number(row.vat_rate),
+    costInclVat: Number(row.cost_incl_vat ?? row.cost_per_unit ?? 0),
   };
 }
 
@@ -1707,8 +1729,21 @@ export async function resetMemberPassword(userId: string, newPassword?: string) 
     if (userRes.rowCount === 0) return { ok: false as const, error: 'ไม่พบผู้ใช้งาน' };
 
     const custom = (newPassword ?? '').trim();
-    if (custom && custom.length < 6) {
-      return { ok: false as const, error: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' };
+    if (custom) {
+      if (custom.length < 8) {
+        return { ok: false as const, error: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' };
+      }
+      if (
+        !/[A-Z]/.test(custom) ||
+        !/[a-z]/.test(custom) ||
+        !/[0-9]/.test(custom) ||
+        !/[^A-Za-z0-9]/.test(custom)
+      ) {
+        return {
+          ok: false as const,
+          error: 'รหัสผ่านต้องประกอบด้วย A-Z, a-z, ตัวเลข และอักขระพิเศษ',
+        };
+      }
     }
     const password = custom || generateTempPassword();
     const passwordHash = hashPassword(password);
@@ -1948,7 +1983,10 @@ export async function refreshOnlineStatuses() {
       `UPDATE users u
        SET online = EXISTS (
              SELECT 1 FROM user_sessions s
-             WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > now()
+             WHERE s.user_id = u.id
+               AND s.revoked_at IS NULL
+               AND s.expires_at > now()
+               AND s.last_active_at > now() - interval '2 minutes'
            ),
            last_seen_at = GREATEST(
              u.last_seen_at,
@@ -1959,6 +1997,21 @@ export async function refreshOnlineStatuses() {
     const members = await getMembers();
     revalidatePath('/dashboard/maintenance-control/members');
     return { ok: true as const, members };
+  } catch (err) {
+    return { ok: false as const, error: errText(err, 'อัปเดตสถานะไม่สำเร็จ') };
+  }
+}
+
+export async function fetchMemberPresence() {
+  try {
+    const actor = await requireActor();
+    if ('error' in actor) return { ok: false as const, error: actor.error };
+    const members = await getMembers();
+    const statuses: Record<string, { online: boolean; lastSeen: string }> = {};
+    for (const member of members) {
+      statuses[member.id] = { online: member.online, lastSeen: member.lastSeen };
+    }
+    return { ok: true as const, statuses };
   } catch (err) {
     return { ok: false as const, error: errText(err, 'อัปเดตสถานะไม่สำเร็จ') };
   }
@@ -2251,7 +2304,9 @@ export async function receiveStockByBarcode(barcode: string) {
     const result = await withTransaction(async (client) => {
       const partRes = await client.query<SparePartDbRow>(
         `SELECT p.id, p.code, p.barcode, p.name, p.unit, p.cost_per_unit, p.reorder_point,
-                p.stock_qty, m.name AS category_name
+                p.stock_qty, m.name AS category_name, p.image_url, p.erp_material_code,
+                p.supplier_name, p.storage_location, p.is_external_purchase, p.price_mode,
+                p.vat_rate, p.cost_incl_vat
          FROM spare_parts p
          LEFT JOIN master_data m ON m.id = p.category_id
          WHERE (p.barcode = $1 OR p.code = $1) AND p.is_active
@@ -2311,7 +2366,9 @@ export async function receiveStockBatch(payload: { barcode: string; qty: number;
     const result = await withTransaction(async (client) => {
       const partRes = await client.query<SparePartDbRow>(
         `SELECT p.id, p.code, p.barcode, p.name, p.unit, p.cost_per_unit, p.reorder_point,
-                p.stock_qty, m.name AS category_name
+                p.stock_qty, m.name AS category_name, p.image_url, p.erp_material_code,
+                p.supplier_name, p.storage_location, p.is_external_purchase, p.price_mode,
+                p.vat_rate, p.cost_incl_vat
          FROM spare_parts p
          LEFT JOIN master_data m ON m.id = p.category_id
          WHERE (p.barcode = $1 OR p.code = $1) AND p.is_active
@@ -2356,35 +2413,71 @@ export async function receiveStockBatch(payload: { barcode: string; qty: number;
   }
 }
 
+async function nextSparePartCode(client: PoolClient) {
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('spare_part_code')::bigint)`);
+  const res = await client.query<{ max_seq: number }>(
+    `SELECT COALESCE(MAX(SUBSTRING(code FROM 4)::int), 0)::int AS max_seq
+     FROM spare_parts
+     WHERE code ~ '^SP-[0-9]+$'`
+  );
+  return `SP-${String(Number(res.rows[0]?.max_seq ?? 0) + 1).padStart(5, '0')}`;
+}
+
 export async function createSparePart(payload: {
-  code: string;
+  code?: string;
   barcode?: string;
+  erpMaterialCode?: string;
   name: string;
   unit: string;
-  costPerUnit: number;
+  costInput: number;
+  priceMode: SparePartPriceMode;
+  vatRate?: number | string | null;
   reorderPoint: number;
   stockQty: number;
-  categoryId: string;
+  supplierName?: string;
+  storageLocation?: string;
+  isExternalPurchase?: boolean;
+  categoryId?: string;
+  image?: File | null;
 }) {
   try {
     const actor = await requireActor(['technician', 'supervisor', 'admin']);
     if ('error' in actor) return { ok: false as const, error: actor.error };
     const user = actor.user;
 
-    const code = payload.code.trim();
+    let code = (payload.code ?? '').trim();
     const name = payload.name.trim();
     const unit = payload.unit.trim();
     const barcode = (payload.barcode ?? '').trim() || null;
-    const costPerUnit = Number(payload.costPerUnit);
+    const erpMaterialCode = (payload.erpMaterialCode ?? '').trim() || null;
+    const supplierName = (payload.supplierName ?? '').trim() || null;
+    const storageLocation = (payload.storageLocation ?? '').trim() || DEFAULT_STORAGE_LOCATION;
+    const isExternalPurchase = Boolean(payload.isExternalPurchase);
+    const costInput = Number(payload.costInput);
     const reorderPoint = Math.floor(Number(payload.reorderPoint));
     const stockQty = Math.floor(Number(payload.stockQty));
-    const categoryId = Number(payload.categoryId);
+    const priceMode = payload.priceMode;
+    const imageFile = isFileEntry(payload.image) ? payload.image : null;
 
-    if (!code || !name || !unit) {
-      return { ok: false as const, error: 'กรุณากรอกรหัส ชื่อ และหน่วยนับ' };
+    if (!name || !unit) {
+      return { ok: false as const, error: 'กรุณากรอกชื่ออะไหล่และหน่วยนับ' };
     }
-    if (!Number.isFinite(costPerUnit) || costPerUnit < 0) {
-      return { ok: false as const, error: 'ต้นทุนต่อหน่วยไม่ถูกต้อง' };
+    if (priceMode !== 'excl' && priceMode !== 'incl') {
+      return { ok: false as const, error: 'รูปแบบราคาไม่ถูกต้อง' };
+    }
+    if (!Number.isFinite(costInput) || costInput < 0) {
+      return { ok: false as const, error: 'ราคาต้นทุนต่อหน่วยไม่ถูกต้อง' };
+    }
+    let vatRate: number | null = null;
+    if (
+      payload.vatRate !== null &&
+      payload.vatRate !== undefined &&
+      String(payload.vatRate).trim() !== ''
+    ) {
+      vatRate = Number(payload.vatRate);
+      if (!Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100) {
+        return { ok: false as const, error: 'VAT ต้องอยู่ระหว่าง 0 ถึง 100' };
+      }
     }
     if (!Number.isFinite(reorderPoint) || reorderPoint < 0) {
       return { ok: false as const, error: 'จุดสั่งซื้อไม่ถูกต้อง' };
@@ -2392,16 +2485,25 @@ export async function createSparePart(payload: {
     if (!Number.isFinite(stockQty) || stockQty < 0) {
       return { ok: false as const, error: 'จำนวนคงเหลือไม่ถูกต้อง' };
     }
-    if (!payload.categoryId || !Number.isInteger(categoryId)) {
-      return { ok: false as const, error: 'กรุณาเลือกหมวดอะไหล่' };
-    }
+
+    const cost = calculatePartCost({ costInput, priceMode, vatRate });
 
     const result = await withTransaction(async (client) => {
-      const catRes = await client.query<{ name: string }>(
-        `SELECT name FROM master_data WHERE id = $1 AND group_code = 'part_category' AND is_active LIMIT 1`,
-        [categoryId]
-      );
-      if (catRes.rowCount === 0) throw new Error('ไม่พบหมวดอะไหล่ที่เลือก');
+      let categoryId: number | null = null;
+      let categoryName = '';
+      const categoryIdRaw = (payload.categoryId ?? '').trim();
+      if (categoryIdRaw) {
+        categoryId = Number(categoryIdRaw);
+        if (!Number.isInteger(categoryId)) throw new Error('หมวดอะไหล่ไม่ถูกต้อง');
+        const catRes = await client.query<{ name: string }>(
+          `SELECT name FROM master_data WHERE id = $1 AND group_code = 'part_category' AND is_active LIMIT 1`,
+          [categoryId]
+        );
+        if (catRes.rowCount === 0) throw new Error('ไม่พบหมวดอะไหล่ที่เลือก');
+        categoryName = catRes.rows[0].name;
+      }
+
+      if (!code) code = await nextSparePartCode(client);
 
       const dupRes = await client.query<{ code: string; barcode: string | null }>(
         `SELECT code, barcode FROM spare_parts
@@ -2414,13 +2516,34 @@ export async function createSparePart(payload: {
         throw new Error(dup.code === code ? 'รหัสอะไหล่นี้มีอยู่แล้ว' : 'บาร์โค้ดนี้มีอยู่แล้ว');
       }
 
+      const savedImage = imageFile ? await saveImageFile(imageFile, 'spare-parts') : null;
+
       const inserted = await client.query<{ id: number }>(
         `INSERT INTO spare_parts (
-           code, barcode, name, unit, cost_per_unit, reorder_point, stock_qty, category_id
+           code, barcode, name, unit, cost_per_unit, cost_incl_vat, price_mode, vat_rate,
+           reorder_point, stock_qty, category_id, erp_material_code, supplier_name,
+           storage_location, is_external_purchase, image_url
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING id`,
-        [code, barcode, name, unit, costPerUnit, reorderPoint, stockQty, categoryId]
+        [
+          code,
+          barcode,
+          name,
+          unit,
+          cost.costPerUnit,
+          cost.costInclVat,
+          priceMode,
+          vatRate,
+          reorderPoint,
+          stockQty,
+          categoryId,
+          erpMaterialCode,
+          supplierName,
+          storageLocation,
+          isExternalPurchase,
+          savedImage?.filePath ?? null,
+        ]
       );
       const partId = inserted.rows[0].id;
 
@@ -2443,8 +2566,17 @@ export async function createSparePart(payload: {
         barcode,
         name,
         unit,
+        costPerUnit: cost.costPerUnit,
+        costInclVat: cost.costInclVat,
+        priceMode,
+        vatRate,
         stockQty,
         categoryId,
+        erpMaterialCode,
+        supplierName,
+        storageLocation,
+        isExternalPurchase,
+        imageUrl: savedImage?.filePath ?? null,
       });
 
       return {
@@ -2454,10 +2586,18 @@ export async function createSparePart(payload: {
           barcode,
           name,
           unit,
-          cost_per_unit: costPerUnit,
+          cost_per_unit: cost.costPerUnit,
+          cost_incl_vat: cost.costInclVat,
+          price_mode: priceMode,
+          vat_rate: vatRate,
           reorder_point: reorderPoint,
           stock_qty: stockQty,
-          category_name: catRes.rows[0].name,
+          category_name: categoryName,
+          image_url: savedImage?.filePath ?? null,
+          erp_material_code: erpMaterialCode,
+          supplier_name: supplierName,
+          storage_location: storageLocation,
+          is_external_purchase: isExternalPurchase,
         }),
         movement,
       };
@@ -2574,7 +2714,26 @@ export async function createAsset(payload: {
       locationId = locRes.rows[0].id;
       locationName = locRes.rows[0].name;
     } else if (locText) {
-      return { ok: false, error: 'กรุณาเลือกสถานที่จากรายการ master data' };
+      const existingLoc = await query<{ id: number; name: string }>(
+        `SELECT id, name FROM master_data
+         WHERE group_code = 'location' AND name = $1 AND is_active
+         ORDER BY id LIMIT 1`,
+        [locText]
+      );
+      if (existingLoc.rows.length > 0) {
+        locationId = existingLoc.rows[0].id;
+        locationName = existingLoc.rows[0].name;
+      } else {
+        const newLoc = await query<{ id: number; name: string }>(
+          `INSERT INTO master_data (group_code, code, name, sort_order)
+           VALUES ('location', $1, $2, 0)
+           ON CONFLICT (group_code, code) DO UPDATE SET name = EXCLUDED.name
+           RETURNING id, name`,
+          [locText.slice(0, 50), locText]
+        );
+        locationId = newLoc.rows[0].id;
+        locationName = newLoc.rows[0].name;
+      }
     }
 
     let zoneId: number | null = null;
@@ -2590,7 +2749,26 @@ export async function createAsset(payload: {
       zoneId = zoneRes.rows[0].id;
       zoneName = zoneRes.rows[0].name;
     } else if (zoneText) {
-      return { ok: false, error: 'กรุณาเลือกโซนจากรายการ master data' };
+      const existingZone = await query<{ id: number; name: string }>(
+        `SELECT id, name FROM master_data
+         WHERE group_code = 'zone' AND name = $1 AND is_active
+         ORDER BY id LIMIT 1`,
+        [zoneText]
+      );
+      if (existingZone.rows.length > 0) {
+        zoneId = existingZone.rows[0].id;
+        zoneName = existingZone.rows[0].name;
+      } else {
+        const newZone = await query<{ id: number; name: string }>(
+          `INSERT INTO master_data (group_code, code, name, sort_order)
+           VALUES ('zone', $1, $2, 0)
+           ON CONFLICT (group_code, code) DO UPDATE SET name = EXCLUDED.name
+           RETURNING id, name`,
+          [zoneText.slice(0, 50), zoneText]
+        );
+        zoneId = newZone.rows[0].id;
+        zoneName = newZone.rows[0].name;
+      }
     }
 
     const warrantyEnd = (payload.warrantyEnd ?? '').trim();
@@ -3087,10 +3265,23 @@ export async function createStockTransfer(formData: FormData) {
     }
     const mode = modeRaw as 'branch' | 'loan' | 'assembly';
 
-    const sourceBranchId = Number(formString(formData, 'sourceBranchId'));
-    const destBranchId = Number(formString(formData, 'destBranchId'));
-    if (!Number.isInteger(sourceBranchId) || !Number.isInteger(destBranchId)) {
-      return { ok: false as const, error: 'กรุณาเลือกสาขาต้นทางและปลายทาง' };
+    const sourceBranchName = formString(formData, 'sourceBranchName');
+    if (!isKnownBranch(sourceBranchName)) {
+      return { ok: false as const, error: 'กรุณาเลือกสาขาต้นทาง' };
+    }
+
+    let destBranchName = 'งานประกอบภายใน';
+    if (mode !== 'assembly') {
+      destBranchName = formString(formData, 'destBranchName');
+      if (!isKnownBranch(destBranchName)) {
+        return {
+          ok: false as const,
+          error:
+            mode === 'loan'
+              ? 'กรุณาเลือกสถานที่/สาขาที่นำไปทดสอบ'
+              : 'กรุณาเลือกสาขาปลายทาง',
+        };
+      }
     }
 
     const sourceAddress = formString(formData, 'sourceAddress') || null;
@@ -3121,17 +3312,6 @@ export async function createStockTransfer(formData: FormData) {
     }
 
     const result = await withTransaction(async (client) => {
-      const branchesRes = await client.query<{ id: number; name: string }>(
-        `SELECT id, name FROM master_data
-         WHERE id = ANY($1::bigint[]) AND group_code = 'location' AND is_active`,
-        [[sourceBranchId, destBranchId]]
-      );
-      const branchMap = new Map(branchesRes.rows.map((b) => [Number(b.id), b.name]));
-      const sourceBranchName = branchMap.get(sourceBranchId);
-      const destBranchName = branchMap.get(destBranchId);
-      if (!sourceBranchName) throw new Error('ไม่พบสาขาต้นทางที่เลือก');
-      if (!destBranchName) throw new Error('ไม่พบสาขาปลายทางที่เลือก');
-
       const partIds = [...merged.keys()];
       const partsRes = await client.query<{
         id: number;
@@ -3174,14 +3354,12 @@ export async function createStockTransfer(formData: FormData) {
            source_address, transfer_at, keyer_user_id, keyer_name, sender_name, receiver_name,
            note, status, total_qty, total_amount, created_by
          )
-         VALUES ($1, $2::transfer_mode, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'confirmed', $14, $15, $9)
+         VALUES ($1, $2::transfer_mode, NULL, $3, NULL, $4, $5, $6, $7, $8, $9, $10, $11, 'confirmed', $12, $13, $7)
          RETURNING id`,
         [
           docNo,
           mode,
-          sourceBranchId,
           sourceBranchName,
-          destBranchId,
           destBranchName,
           sourceAddress,
           transferAt,

@@ -16,16 +16,17 @@ import LinearProgress from '@mui/material/LinearProgress';
 import { Iconify } from 'src/components/iconify';
 
 import { type RepairTicket } from './mock-data';
+import { saveManpowerSettings } from './actions';
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
 import { TicketDetailModal } from './components/ticket-detail-modal';
-import { saveManpowerSettings, saveLineReportSnapshot } from './actions';
 import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
 import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
 import { ExecutiveDashboardDocument } from './report-export/templates/executive-dashboard-document';
 import {
   mountHidden,
   downloadXlsx,
+  downloadTextFile,
   downloadNodeAsPng,
   downloadPdfFromRoot,
 } from './report-export/render';
@@ -217,18 +218,6 @@ export function RealtimeReportView({
     }
   };
 
-  const monthRange = (() => {
-    if (/^\d{4}-\d{2}$/.test(month)) {
-      const [y, m] = month.split('-').map(Number);
-      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-      return {
-        from: `${month}-01`,
-        to: `${month}-${String(last).padStart(2, '0')}`,
-      };
-    }
-    return { from: '', to: '' };
-  })();
-
   const runExport = async (key: string, successMessage: string, task: () => Promise<void>) => {
     if (exporting) return;
     setExporting(key);
@@ -348,23 +337,19 @@ export function RealtimeReportView({
     setToast(`โหมด Mockup: ${label}`);
   };
 
+  const handleDownloadLineText = () => {
+    downloadTextFile(
+      lineText,
+      `line-kpi-summary_${month || formatFileTimestamp(new Date())}.txt`
+    );
+    setToast('ดาวน์โหลดเอกสาร .txt แล้ว');
+  };
+
   const handleCopyLine = async () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(lineText).catch(() => {});
     }
-    const res = await saveLineReportSnapshot({
-      content: lineText,
-      periodType,
-      periodFrom: monthRange.from,
-      periodTo: monthRange.to,
-      section,
-      filters: { month, section, techCount, asrsCount, periodType },
-    });
-    setToast(
-      res.ok
-        ? 'คัดลอกข้อความสรุป KPI สำหรับส่ง LINE และบันทึก snapshot แล้ว'
-        : `คัดลอกแล้ว แต่บันทึก snapshot ไม่สำเร็จ: ${res.error}`
-    );
+    setToast('คัดลอกข้อความสรุป KPI สำหรับส่ง LINE แล้ว');
   };
 
   return (
@@ -547,7 +532,7 @@ export function RealtimeReportView({
               size="small"
               variant="outlined"
               startIcon={<Iconify icon="solar:download-bold" width={16} />}
-              onClick={() => setToast('จำลองการดาวน์โหลดเอกสารรายงาน')}
+              onClick={handleDownloadLineText}
               sx={mcOutlinedBtnSx}
             >
               ดาวน์โหลดเอกสาร

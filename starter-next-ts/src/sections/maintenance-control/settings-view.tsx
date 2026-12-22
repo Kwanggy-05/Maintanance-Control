@@ -42,7 +42,7 @@ export function SettingsView({
   const [group, setGroup] = useState<MasterDataItem['group']>('สถานที่');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  const [parentId, setParentId] = useState('');
+  const [parentCode, setParentCode] = useState('');
   const [order, setOrder] = useState(0);
   const [assetCode, setAssetCode] = useState('');
   const [assetName, setAssetName] = useState('');
@@ -60,10 +60,6 @@ export function SettingsView({
   const [pmPlans, setPmPlans] = useState<SettingsPmPlan[]>(initialPmPlans);
   const [toast, setToast] = useState<string | null>(null);
   const [generatingPm, setGeneratingPm] = useState(false);
-
-  const locationOptions = items.filter((item) => item.group === 'สถานที่');
-  const zoneOptions = items.filter((item) => item.group === 'โซน');
-  const parentOptions = items.filter((item) => item.group === group);
 
   const handleGeneratePm = async () => {
     if (generatingPm) return;
@@ -124,8 +120,8 @@ export function SettingsView({
       name: assetName,
       model: assetModel,
       serial: assetSerial,
-      locationId: assetLocation,
-      zoneId: assetZone,
+      location: assetLocation,
+      zone: assetZone,
       warrantyEnd,
     });
     if (!res.ok) {
@@ -152,7 +148,7 @@ export function SettingsView({
       group,
       code,
       name,
-      parentId,
+      parentCode,
       order,
     });
     if (!res.ok) {
@@ -162,7 +158,7 @@ export function SettingsView({
     setItems((prev) => [res.item, ...prev]);
     setCode('');
     setName('');
-    setParentId('');
+    setParentCode('');
     setOrder(0);
     setToast('บันทึกข้อมูลกลางเรียบร้อย');
   };
@@ -217,7 +213,7 @@ export function SettingsView({
                   value={group}
                   onChange={(e) => {
                     setGroup(e.target.value as MasterDataItem['group']);
-                    setParentId('');
+                    setParentCode('');
                   }}
                   sx={{ borderRadius: '10px' }}
                 >
@@ -228,9 +224,6 @@ export function SettingsView({
                   <MenuItem value="หน่วยนับ">หน่วยนับ</MenuItem>
                   <MenuItem value="แผนก">แผนก</MenuItem>
                   <MenuItem value="ตำแหน่ง">ตำแหน่ง</MenuItem>
-                  <MenuItem value="ส่วนงาน">ส่วนงาน</MenuItem>
-                  <MenuItem value="กลุ่ม Breakdown">กลุ่ม Breakdown</MenuItem>
-                  <MenuItem value="ประเภทอะไหล่">ประเภทอะไหล่</MenuItem>
                 </Select>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -242,22 +235,14 @@ export function SettingsView({
                 <TextField fullWidth size="small" value={name} onChange={(e) => setName(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>รายการแม่ (เลือกจาก master data)</Typography>
-                <Select
+                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>รหัสแม่</Typography>
+                <TextField
                   fullWidth
                   size="small"
-                  displayEmpty
-                  value={parentId}
-                  onChange={(e) => setParentId(e.target.value)}
-                  sx={{ borderRadius: '10px' }}
-                >
-                  <MenuItem value="">- ไม่มีรายการแม่ -</MenuItem>
-                  {parentOptions.map((item) => (
-                    <MenuItem key={item.id} value={item.id}>
-                      {item.code} · {item.name}
-                    </MenuItem>
-                  ))}
-                </Select>
+                  value={parentCode}
+                  onChange={(e) => setParentCode(e.target.value)}
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ลำดับ</Typography>
@@ -321,39 +306,23 @@ export function SettingsView({
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สถานที่</Typography>
-                <Select
+                <TextField
                   fullWidth
                   size="small"
-                  displayEmpty
                   value={assetLocation}
                   onChange={(e) => setAssetLocation(e.target.value)}
-                  sx={{ borderRadius: '10px' }}
-                >
-                  <MenuItem value="">ไม่ระบุสถานที่</MenuItem>
-                  {locationOptions.map((item) => (
-                    <MenuItem key={item.id} value={item.id}>
-                      {item.name}
-                    </MenuItem>
-                  ))}
-                </Select>
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>โซน</Typography>
-                <Select
+                <TextField
                   fullWidth
                   size="small"
-                  displayEmpty
                   value={assetZone}
                   onChange={(e) => setAssetZone(e.target.value)}
-                  sx={{ borderRadius: '10px' }}
-                >
-                  <MenuItem value="">ไม่ระบุโซน</MenuItem>
-                  {zoneOptions.map((item) => (
-                    <MenuItem key={item.id} value={item.id}>
-                      {item.name}
-                    </MenuItem>
-                  ))}
-                </Select>
+                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สิ้นสุดประกัน</Typography>

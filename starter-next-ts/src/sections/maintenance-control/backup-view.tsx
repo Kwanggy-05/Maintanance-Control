@@ -69,7 +69,7 @@ export function BackupView({
       const blob = await res.blob();
       const disposition = res.headers.get('content-disposition') ?? '';
       const match = disposition.match(/filename="([^"]+)"/);
-      const filename = match?.[1] ?? 'maintenance-control-backup.json';
+      const filename = match?.[1] ?? 'maintenance-backup.json';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;

@@ -15,7 +15,17 @@ export async function POST(request: Request) {
     const userId = await revokeSessionByToken(token);
     if (userId) {
       await query(
-        `UPDATE users SET online = FALSE, last_seen_at = now(), updated_at = now() WHERE id = $1`,
+        `UPDATE users u
+         SET online = EXISTS (
+               SELECT 1 FROM user_sessions s
+               WHERE s.user_id = u.id
+                 AND s.revoked_at IS NULL
+                 AND s.expires_at > now()
+                 AND s.last_active_at > now() - interval '2 minutes'
+             ),
+             last_seen_at = now(),
+             updated_at = now()
+         WHERE u.id = $1`,
         [userId]
       );
     }

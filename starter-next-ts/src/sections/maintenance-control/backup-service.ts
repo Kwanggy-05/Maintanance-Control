@@ -1,5 +1,7 @@
 import { query } from 'src/lib/db';
 
+import { toLegacyBackupPayload } from './backup-legacy-adapter';
+
 // ----------------------------------------------------------------------
 
 type BackupMode = 'manual' | 'auto_pull';
@@ -43,10 +45,8 @@ export type BackupResult = {
   durationMs: number;
 };
 
-function makeFilename() {
-  const iso = new Date().toISOString();
-  const stamp = iso.replace(/[-:]/g, '').replace('T', '').slice(0, 14);
-  return `maintenance-control-backup-${stamp}.json`;
+function makeFilename(exportedAt: string) {
+  return `maintenance-backup-${exportedAt.slice(0, 10)}.json`;
 }
 
 export async function createBackup(opts: {
@@ -97,20 +97,11 @@ export async function createBackup(opts: {
     const imageCount = Number(imageRes.rows[0]?.image_count ?? 0);
     const imageSizeBytes = Number(imageRes.rows[0]?.image_size_bytes ?? 0);
 
-    const filename = makeFilename();
-    const payload = {
-      metadata: {
-        app: 'Maintenance Control',
-        schema: 'maintenance_control',
-        version: 1,
-        mode: opts.mode,
-        source: opts.source,
-        exportedAt: startedAtIso,
-        excluded: ['users.password_hash', 'user_sessions', 'nas_tokens'],
-      },
-      table_counts: counts,
+    const filename = makeFilename(startedAtIso);
+    const payload = toLegacyBackupPayload({
+      exportedAt: startedAtIso,
       tables,
-    };
+    });
     const json = JSON.stringify(payload, null, 2);
     const sizeBytes = Buffer.byteLength(json, 'utf8');
     const durationMs = Date.now() - startedAt;
