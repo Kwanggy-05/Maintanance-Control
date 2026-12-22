@@ -1,7 +1,7 @@
 import { CONFIG } from 'src/global-config';
 
 import { BranchIssueView } from 'src/sections/maintenance-control/branch-issue-view';
-import { getBranchIssueInitialData } from 'src/sections/maintenance-control/server-data';
+import { getBranchIssueInitialData } from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 

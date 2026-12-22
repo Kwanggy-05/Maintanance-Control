@@ -1,19 +1,23 @@
 import { CONFIG } from 'src/global-config';
-import { checkDatabaseConnection } from 'src/lib/db';
 
 import { OverviewView } from 'src/sections/maintenance-control/overview-view';
-import { getTickets, getSpareParts } from 'src/sections/maintenance-control/server-data';
+import {
+  getTickets,
+  getDbStatus,
+  getSpareParts,
+} from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 
 export const metadata = { title: `ภาพรวมงานซ่อม | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page() {
-  const [tickets, parts, dbConnected] = await Promise.all([
+  const [tickets, parts, dbStatus] = await Promise.all([
     getTickets().catch(() => []),
     getSpareParts().catch(() => []),
-    checkDatabaseConnection(),
+    getDbStatus().catch(() => ({ connected: false })),
   ]);
+  const dbConnected = dbStatus.connected;
   const lowStockCount = parts.filter((p) => p.stockQty <= p.reorderPoint).length;
   return (
     <OverviewView

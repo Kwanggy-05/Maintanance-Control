@@ -2,6 +2,7 @@
 
 import type { SparePartItem, StockMovement } from './mock-data';
 
+import { useRouter } from 'next/navigation';
 import { useRef, useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
@@ -27,7 +28,7 @@ import { Iconify } from 'src/components/iconify';
 import { McPageShell } from './components/mc-shell';
 import { SparePartPrintPanel } from './spare-part-print-panel';
 import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
-import { createSparePart, receiveStockBatch, receiveStockByBarcode } from './actions';
+import { createSparePart, receiveStockBatch, receiveStockByBarcode } from './api-client';
 import {
   calculatePartCost,
   type SparePartPriceMode,
@@ -116,6 +117,7 @@ export function SparePartsView({
   initialParts: SparePartItem[];
   initialMovements: StockMovement[];
 }) {
+  const router = useRouter();
   const [parts, setParts] = useState<SparePartItem[]>(initialParts);
   const [movements, setMovements] = useState<StockMovement[]>(initialMovements);
   const [mode, setMode] = useState<'in' | 'add' | 'qr'>('in');
@@ -189,6 +191,7 @@ export function SparePartsView({
     applyPartUpdate(res.part, res.movement);
     setSingleBarcode('');
     setToast(`รับเข้า ${res.part.name} +1 (คงเหลือ ${res.part.stockQty})`);
+    router.refresh();
   };
 
   const handleReceiveBatch = async () => {
@@ -218,6 +221,7 @@ export function SparePartsView({
     setBatchQty('1');
     setBatchRefDoc('');
     setToast(`รับเข้า ${res.part.name} จำนวน ${qty} (คงเหลือ ${res.part.stockQty})`);
+    router.refresh();
   };
 
   const resetAddForm = () => {
@@ -317,6 +321,7 @@ export function SparePartsView({
       resetAddForm();
       setMode('in');
       setToast(`เพิ่มสินค้า ${res.item.code} เรียบร้อยแล้ว`);
+      router.refresh();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setAddError(err instanceof Error ? err.message : 'เพิ่มสินค้าไม่สำเร็จ');

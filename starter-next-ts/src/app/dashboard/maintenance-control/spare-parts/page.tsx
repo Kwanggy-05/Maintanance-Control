@@ -1,7 +1,7 @@
 import { CONFIG } from 'src/global-config';
 
 import { SparePartsView } from 'src/sections/maintenance-control/spare-parts-view';
-import { getSpareParts, getStockMovements } from 'src/sections/maintenance-control/server-data';
+import { getSpareParts, getStockMovements } from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 

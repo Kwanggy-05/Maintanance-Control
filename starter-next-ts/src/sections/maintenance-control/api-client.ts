@@ -1,27 +1,27 @@
 import type {
-  CreateAssetPayload,
-  CreateMasterDataPayload,
-  CreateMaterialRequestPayload,
-  CreatePmPlanPayload,
-  CreateSparePartPayload,
   MemberFormInput,
-  NotificationItem,
-  ReplacementDetailsPayload,
-  SaveLineReportSnapshotPayload,
-  SaveManpowerSettingsPayload,
   StockReportData,
+  NotificationItem,
+  TicketFormOptions,
+  CreateAssetPayload,
   StockReportFilters,
   TicketExpenseInput,
-  TicketFormOptions,
-  UpdateTicketDetailsPayload,
+  CreatePmPlanPayload,
   VendorDetailsPayload,
+  CreateSparePartPayload,
+  CreateMasterDataPayload,
+  ReplacementDetailsPayload,
+  UpdateTicketDetailsPayload,
+  SaveManpowerSettingsPayload,
+  CreateMaterialRequestPayload,
+  SaveLineReportSnapshotPayload,
 } from './types';
 
 import { apiFetch, jsonInit } from 'src/lib/api-client';
 
 // ----------------------------------------------------------------------
 
-type ActionResultLike = { ok: boolean; error?: string; [key: string]: any };
+type ActionResultLike = { ok: boolean; error: string; [key: string]: any };
 
 const ticketPath = (ticketNo: string) => `/api/tickets/${encodeURIComponent(ticketNo)}`;
 const memberPath = (userId: string) => `/api/members/${encodeURIComponent(userId)}`;
@@ -265,8 +265,13 @@ export function createPmPlan(payload: CreatePmPlanPayload): Promise<ActionResult
   return apiFetch<ActionResultLike>('/api/pm-plans', jsonInit('POST', payload));
 }
 
-export function generateDuePmTickets(): Promise<ActionResultLike> {
-  return apiFetch<ActionResultLike>('/api/pm-plans/generate-due', { method: 'POST' });
+export function generateDuePmTickets(): Promise<{
+  ok: boolean;
+  error: string;
+  count: number;
+  created: { planId: string; ticketNo: string; nextDue: string }[];
+}> {
+  return apiFetch('/api/pm-plans/generate-due', { method: 'POST' });
 }
 
 export function saveManpowerSettings(payload: SaveManpowerSettingsPayload): Promise<ActionResultLike> {

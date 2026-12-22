@@ -2,6 +2,7 @@
 
 import type { MemberAccount } from './mock-data';
 
+import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect, type ReactNode } from 'react';
 
 import Box from '@mui/material/Box';
@@ -40,7 +41,7 @@ import {
   resetMemberPassword,
   refreshOnlineStatuses,
   updateMemberAccountStatus,
-} from './actions';
+} from './api-client';
 
 // ----------------------------------------------------------------------
 
@@ -198,6 +199,7 @@ export function MembersView({
   initialMembers: MemberAccount[];
   sections: MemberSectionOption[];
 }) {
+  const router = useRouter();
   const [members, setMembers] = useState<MemberAccount[]>(initialMembers);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -273,6 +275,7 @@ export function MembersView({
     setMembers((prev) =>
       prev.map((m) => (m.id === id ? { ...m, roles: { ...m.roles, [role]: nextValue } } : m))
     );
+    router.refresh();
   };
 
   const openResetPassword = (member: MemberAccount) => {
@@ -307,6 +310,7 @@ export function MembersView({
       setResetTarget(null);
       setResetPassword('');
       setToast(`เปลี่ยนรหัสผ่านของ ${resetTarget.fullName} เรียบร้อยแล้ว`);
+      router.refresh();
     } finally {
       setResetting(false);
     }
@@ -319,6 +323,7 @@ export function MembersView({
       return;
     }
     setMembers((prev) => prev.map((item) => (item.id === id ? { ...item, accountStatus: status } : item)));
+    router.refresh();
   };
 
   const openCreate = () => {
@@ -393,6 +398,7 @@ export function MembersView({
         setMembers((prev) => prev.map((m) => (m.id === editingId ? { ...m, ...res.member } : m)));
         setFormOpen(false);
         setToast(`บันทึกข้อมูลของ ${res.member.fullName} เรียบร้อยแล้ว`);
+        router.refresh();
       } else {
         const res = await createMember(payload);
         if (!res.ok) {
@@ -404,6 +410,7 @@ export function MembersView({
         );
         setFormOpen(false);
         setToast(`เพิ่มบัญชีของ ${res.member.fullName} เรียบร้อยแล้ว`);
+        router.refresh();
       }
     } finally {
       setSaving(false);
@@ -418,6 +425,7 @@ export function MembersView({
     }
     setMembers(res.members);
     setToast('อัปเดตสถานะออนไลน์เรียบร้อย');
+    router.refresh();
   };
 
   return (

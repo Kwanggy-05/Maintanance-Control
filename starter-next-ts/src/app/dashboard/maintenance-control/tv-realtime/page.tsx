@@ -1,6 +1,6 @@
 import { CONFIG } from 'src/global-config';
 
-import { getTickets } from 'src/sections/maintenance-control/server-data';
+import { getTickets } from 'src/sections/maintenance-control/api-server';
 import { TvRealtimeView } from 'src/sections/maintenance-control/tv-realtime-view';
 
 // ----------------------------------------------------------------------

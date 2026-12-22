@@ -1,6 +1,6 @@
 import { CONFIG } from 'src/global-config';
 
-import { getIntelligenceData } from 'src/sections/maintenance-control/server-data';
+import { getIntelligenceData } from 'src/sections/maintenance-control/api-server';
 import { IntelligenceView } from 'src/sections/maintenance-control/intelligence-view';
 
 // ----------------------------------------------------------------------

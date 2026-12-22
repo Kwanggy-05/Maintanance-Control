@@ -4,7 +4,7 @@ import { RealtimeReportView } from 'src/sections/maintenance-control/realtime-re
 import {
   getTickets,
   getAppSetting,
-} from 'src/sections/maintenance-control/server-data';
+} from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 

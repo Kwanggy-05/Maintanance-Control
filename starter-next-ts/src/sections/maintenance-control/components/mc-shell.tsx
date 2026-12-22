@@ -1,6 +1,6 @@
 'use client';
 
-import type { NotificationItem } from '../server-data';
+import type { NotificationItem } from '../types';
 
 import { useState, useEffect, useCallback } from 'react';
 
@@ -19,7 +19,7 @@ import { Iconify } from 'src/components/iconify';
 import { NewTicketModal } from './new-ticket-modal';
 import { MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
 import { mcRoleLabel, useMcCurrentUser } from '../context/current-user-context';
-import { getMyNotifications, markNotificationRead, markAllNotificationsRead } from '../actions';
+import { getMyNotifications, markNotificationRead, markAllNotificationsRead } from '../api-client';
 
 // ----------------------------------------------------------------------
 

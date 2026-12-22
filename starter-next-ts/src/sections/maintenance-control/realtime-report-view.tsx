@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
@@ -16,7 +17,7 @@ import LinearProgress from '@mui/material/LinearProgress';
 import { Iconify } from 'src/components/iconify';
 
 import { type RepairTicket } from './mock-data';
-import { saveManpowerSettings } from './actions';
+import { saveManpowerSettings } from './api-client';
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
 import { TicketDetailModal } from './components/ticket-detail-modal';
@@ -69,6 +70,7 @@ export function RealtimeReportView({
   initialTickets: RepairTicket[];
   initialManpower?: { techCount: number; asrsCount: number };
 }) {
+  const router = useRouter();
   const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
   const [periodType, setPeriodType] = useState('monthly');
   const [month, setMonth] = useState('2026-12');
@@ -215,6 +217,8 @@ export function RealtimeReportView({
     const res = await saveManpowerSettings({ techCount, asrsCount });
     if (!res.ok) {
       setToast(res.error);
+    } else {
+      router.refresh();
     }
   };
 

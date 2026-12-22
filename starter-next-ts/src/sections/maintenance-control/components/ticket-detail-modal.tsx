@@ -1,7 +1,7 @@
 'use client';
 
 import type { RepairTicket } from '../mock-data';
-import type { TicketFormOptions } from '../actions';
+import type { TicketFormOptions } from '../types';
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useEffect } from 'react';
@@ -47,7 +47,7 @@ import {
   submitRepairToReporter,
   saveReplacementDetails,
   submitReporterInspection,
-} from '../actions';
+} from '../api-client';
 
 // ----------------------------------------------------------------------
 
@@ -506,6 +506,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         return;
       }
       if (skip) setExpenses([]);
+      router.refresh();
       onUpdated?.({ ...ticket, extraCost: res.extraCost });
       setRepairStep(2);
     } catch (err) {
@@ -534,6 +535,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({ ...ticket, repairLogs: [...(ticket.repairLogs ?? []), res.log] });
       setRepairStep(3);
     } catch (err) {
@@ -558,6 +560,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({
         ...ticket,
         workingWith: res.workingWith,
@@ -597,6 +600,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         return;
       }
       setClosingFiles([]);
+      router.refresh();
       onUpdated?.({
         ...ticket,
         status: res.status,
@@ -646,6 +650,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
           (ticket.vendorCost ?? 0),
         0
       );
+      router.refresh();
       onUpdated?.({
         ...ticket,
         vendorName: res.vendorName,
@@ -694,6 +699,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({
         ...ticket,
         replacementReason: res.replacementReason,
@@ -734,6 +740,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({
         ...ticket,
         status: res.status,
@@ -774,6 +781,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({
         ...ticket,
         technicianId: res.technicianId,
@@ -808,6 +816,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({
         ...ticket,
         technicianId: res.technicianId,
@@ -842,6 +851,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({ ...ticket, status: 'cancelled', queueNo: null });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ยกเลิกใบงานไม่สำเร็จ');
@@ -879,6 +889,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         setError(res.error);
         return;
       }
+      router.refresh();
       onUpdated?.({
         ...ticket,
         status,
@@ -951,6 +962,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         urgency: form.urgency as RepairTicket['urgency'],
         issue: form.issue.trim(),
       };
+
+      router.refresh();
 
       onUpdated?.(updated);
       setSavedNotice(true);

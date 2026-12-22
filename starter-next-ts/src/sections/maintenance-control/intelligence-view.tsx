@@ -1,6 +1,6 @@
 'use client';
 
-import type { IntelligenceData } from './server-data';
+import type { IntelligenceData } from './types';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';

@@ -1,5 +1,7 @@
 'use client';
 
+import type { TicketFormOptions } from '../types';
+
 import { useRef, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
@@ -20,8 +22,8 @@ import { Iconify } from 'src/components/iconify';
 
 import { CameraCaptureModal } from './camera-capture-modal';
 import { useMcCurrentUser } from '../context/current-user-context';
+import { createTicket, getTicketFormOptions } from '../api-client';
 import { MC_COLORS, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
-import { createTicket, getTicketFormOptions, type TicketFormOptions } from '../actions';
 
 // ----------------------------------------------------------------------
 

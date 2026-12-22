@@ -1,9 +1,10 @@
 'use client';
 
 import type { MasterDataItem } from './mock-data';
-import type { AuditLogItem, SettingsAsset, SettingsPmPlan } from './server-data';
+import type { AuditLogItem, SettingsAsset, SettingsPmPlan } from './types';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -22,7 +23,7 @@ import TableContainer from '@mui/material/TableContainer';
 
 import { McPageShell } from './components/mc-shell';
 import { mcCardSx, MC_COLORS, mcPrimaryBtnSx } from './theme';
-import { createAsset, createPmPlan, createMasterData, generateDuePmTickets } from './actions';
+import { createAsset, createPmPlan, createMasterData, generateDuePmTickets } from './api-client';
 
 // ----------------------------------------------------------------------
 
@@ -37,6 +38,7 @@ export function SettingsView({
   initialPmPlans: SettingsPmPlan[];
   auditLogs: AuditLogItem[];
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<'master' | 'machine' | 'pm' | 'audit'>('master');
   const [items, setItems] = useState<MasterDataItem[]>(initialMasterData);
   const [group, setGroup] = useState<MasterDataItem['group']>('สถานที่');
@@ -83,6 +85,7 @@ export function SettingsView({
     setToast(
       `สร้างใบงาน PM ${res.count} ใบงาน: ${res.created.map((c) => c.ticketNo).join(', ')}`
     );
+    router.refresh();
   };
 
   const handleSavePm = async () => {
@@ -108,6 +111,7 @@ export function SettingsView({
     setPmNextDue('');
     setPmChecklist('');
     setToast('บันทึกแผน PM เรียบร้อย');
+    router.refresh();
   };
 
   const handleSaveMachine = async () => {
@@ -137,6 +141,7 @@ export function SettingsView({
     setAssetZone('');
     setWarrantyEnd('');
     setToast('บันทึกอุปกรณ์เรียบร้อย');
+    router.refresh();
   };
 
   const handleSave = async () => {
@@ -161,6 +166,7 @@ export function SettingsView({
     setParentCode('');
     setOrder(0);
     setToast('บันทึกข้อมูลกลางเรียบร้อย');
+    router.refresh();
   };
 
   return (

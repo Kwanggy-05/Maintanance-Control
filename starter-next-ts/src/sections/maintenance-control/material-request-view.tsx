@@ -3,6 +3,7 @@
 import type { RepairTicket, SparePartItem, MaterialRequestItem } from './mock-data';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -27,7 +28,7 @@ import {
   createMaterialRequest,
   rejectMaterialRequest,
   approveMaterialRequest,
-} from './actions';
+} from './api-client';
 
 // ----------------------------------------------------------------------
 
@@ -42,6 +43,7 @@ export function MaterialRequestView({
   parts: SparePartItem[];
   initialTicketNo?: string;
 }) {
+  const router = useRouter();
   const [requests, setRequests] = useState<MaterialRequestItem[]>(initialRequests);
   const mtTickets = tickets.filter((t) => t.id.startsWith('MT-'));
   const preselectedTicket = mtTickets.find((t) => t.id === initialTicketNo);
@@ -93,6 +95,7 @@ export function MaterialRequestView({
     setNote('');
     setQty(1);
     setToast(`สร้างรายการขอเบิก ${res.item.id} เรียบร้อยแล้ว`);
+    router.refresh();
   };
 
   const handleApprove = async (requestNo: string) => {
@@ -112,6 +115,7 @@ export function MaterialRequestView({
         { minimumFractionDigits: 2, maximumFractionDigits: 2 }
       )}${res.ticketStatus === 'repairing' ? ' · กลับสู่กำลังซ่อม' : ''})`
     );
+    router.refresh();
   };
 
   const handleIssue = async (requestNo: string) => {
@@ -131,6 +135,7 @@ export function MaterialRequestView({
         { minimumFractionDigits: 2, maximumFractionDigits: 2 }
       )}${res.ticketStatus === 'repairing' ? ' · กลับสู่กำลังซ่อม' : ''})`
     );
+    router.refresh();
   };
 
   const handleReject = async (requestNo: string) => {
@@ -143,6 +148,7 @@ export function MaterialRequestView({
       prev.map((item) => (item.id === requestNo ? { ...item, status: res.status } : item))
     );
     setToast(`ปฏิเสธรายการ ${requestNo} เรียบร้อยแล้ว`);
+    router.refresh();
   };
 
   return (

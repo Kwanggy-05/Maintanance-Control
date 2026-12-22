@@ -5,7 +5,7 @@ import {
   getTickets,
   getSpareParts,
   getMaterialRequests,
-} from 'src/sections/maintenance-control/server-data';
+} from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 

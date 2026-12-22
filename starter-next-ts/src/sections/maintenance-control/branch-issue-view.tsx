@@ -1,7 +1,8 @@
 'use client';
 
-import type { StockReportData, BranchIssueInitialData } from './server-data';
+import type { StockReportData, BranchIssueInitialData } from './types';
 
+import { useRouter } from 'next/navigation';
 import { useRef, useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
@@ -29,7 +30,7 @@ import {
   fetchStockReport,
   createStockReturn,
   createStockTransfer,
-} from './actions';
+} from './api-client';
 import {
   mcCardSx,
   MC_COLORS,
@@ -79,6 +80,7 @@ function formatBaht(value: number) {
 
 export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const user = useMcCurrentUser();
+  const router = useRouter();
 
   const parts = data.parts;
   const [items, setItems] = useState<{ partId: string; qty: number }[]>([]);
@@ -296,6 +298,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
       if (receiverName) setReceiverName('');
       setNote('');
       setToast(`ยืนยันเอกสาร ${res.docNo} และตัดสต๊อกเรียบร้อยแล้ว`);
+      router.refresh();
       setTimeout(() => window.location.reload(), 900);
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'ยืนยันเบิกจ่ายไม่สำเร็จ');
@@ -354,6 +357,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
         return;
       }
       setToast(`บันทึกเอกสาร ${res.docNo} และคืนสต๊อกเรียบร้อยแล้ว`);
+      router.refresh();
       setReturnRefDocNo('');
       setReturnQty({});
       setReturnNote('');

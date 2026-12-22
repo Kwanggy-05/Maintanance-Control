@@ -4,7 +4,7 @@ import { MembersView } from 'src/sections/maintenance-control/members-view';
 import {
   getMembers,
   getMemberSections,
-} from 'src/sections/maintenance-control/server-data';
+} from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 

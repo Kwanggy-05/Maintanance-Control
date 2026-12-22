@@ -1,7 +1,7 @@
 'use client';
 
+import type { BackupSummary } from './types';
 import type { NasTokenItem } from './mock-data';
-import type { BackupSummary } from './server-data';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -21,8 +21,8 @@ import DialogActions from '@mui/material/DialogActions';
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
-import { createNasToken, revokeNasToken, refreshNasTokens } from './actions';
 import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
+import { createNasToken, revokeNasToken, refreshNasTokens } from './api-client';
 
 // ----------------------------------------------------------------------
 
@@ -96,6 +96,7 @@ export function BackupView({
     setTokens((prev) => [res.item, ...prev]);
     setNewToken({ name: res.item.name, plaintext: res.plaintextToken });
     setToast('สร้าง NAS Token เรียบร้อยแล้ว (แสดง Token ครั้งเดียว)');
+    router.refresh();
   };
 
   const handleRevokeToken = async (tokenId: string) => {
@@ -108,6 +109,7 @@ export function BackupView({
       prev.map((item) => (item.id === tokenId ? { ...item, status: 'ยกเลิกแล้ว' } : item))
     );
     setToast('ยกเลิก NAS Token เรียบร้อยแล้ว');
+    router.refresh();
   };
 
   const handleRefreshTokens = async () => {
@@ -118,6 +120,7 @@ export function BackupView({
     }
     setTokens(res.items);
     setToast(`ตรวจสอบสถานะ Token เรียบร้อย (${res.items.length} รายการ)`);
+    router.refresh();
   };
 
   const handleCopyNewToken = () => {
