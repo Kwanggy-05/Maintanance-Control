@@ -2,12 +2,18 @@ import { Elysia } from 'elysia';
 
 import { authPlugin } from '../auth';
 import {
+  createAsset,
+  createMasterData,
+  createPmPlan,
+  generateDuePmTickets,
   getAppSetting,
   getAssetsForSettings,
   getAuditLogs,
   getIntelligenceData,
   getMasterData,
   getPmPlans,
+  saveLineReportSnapshot,
+  saveManpowerSettings,
 } from '../services/settings';
 
 // ----------------------------------------------------------------------
@@ -69,4 +75,28 @@ export const settingsRoutes = new Elysia()
       }
     }
     return getAppSetting(key, fallback);
+  })
+  .post('/api/master-data', async ({ body, user }) => {
+    return createMasterData(user, (body ?? {}) as Parameters<typeof createMasterData>[1]);
+  })
+  .post('/api/assets', async ({ body, user }) => {
+    return createAsset(user, (body ?? {}) as Parameters<typeof createAsset>[1]);
+  })
+  .post('/api/pm-plans', async ({ body, user }) => {
+    return createPmPlan(user, (body ?? {}) as Parameters<typeof createPmPlan>[1]);
+  })
+  .post('/api/pm-plans/generate-due', async ({ user }) => {
+    return generateDuePmTickets(user);
+  })
+  .put('/api/settings/manpower', async ({ body, user }) => {
+    return saveManpowerSettings(
+      user,
+      (body ?? {}) as Parameters<typeof saveManpowerSettings>[1]
+    );
+  })
+  .post('/api/reports/line-snapshot', async ({ body, user }) => {
+    return saveLineReportSnapshot(
+      user,
+      (body ?? {}) as Parameters<typeof saveLineReportSnapshot>[1]
+    );
   });

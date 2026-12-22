@@ -43,6 +43,7 @@ export const ticketRoutes = new Elysia()
   .post(
     '/api/tickets',
     async ({ request, user }) => {
+      if (!user) return createTicket(user, new FormData());
       const formData = (await request.formData()) as unknown as FormData;
       return createTicket(user, formData);
     },
@@ -108,6 +109,7 @@ export const ticketRoutes = new Elysia()
   .post(
     '/api/tickets/:ticketNo/submit-repair',
     async ({ request, params, user }) => {
+      if (!user) return submitRepairToReporter(user, params.ticketNo, undefined);
       const contentType = request.headers.get('content-type') ?? '';
       const formData =
         contentType.includes('multipart/form-data') || contentType.includes('application/x-www-form-urlencoded')
@@ -120,6 +122,7 @@ export const ticketRoutes = new Elysia()
   .post(
     '/api/tickets/:ticketNo/inspection',
     async ({ request, params, user }) => {
+      if (!user) return submitReporterInspection(user, params.ticketNo, new FormData());
       const formData = (await request.formData()) as unknown as FormData;
       return submitReporterInspection(user, params.ticketNo, formData);
     },
