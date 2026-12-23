@@ -15,6 +15,7 @@ coverage
 
 # production
 .next
+.next-fresh
 .swc
 _static
 out
