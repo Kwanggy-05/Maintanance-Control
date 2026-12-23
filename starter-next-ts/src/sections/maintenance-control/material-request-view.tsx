@@ -1,5 +1,6 @@
 'use client';
 
+import type { GridColDef } from '@mui/x-data-grid';
 import type { RepairTicket, SparePartItem, MaterialRequestItem } from './mock-data';
 
 import { useState } from 'react';
@@ -7,28 +8,30 @@ import { useRouter } from 'next/navigation';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
-import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
-import TableRow from '@mui/material/TableRow';
+import { DataGrid } from '@mui/x-data-grid';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import TableContainer from '@mui/material/TableContainer';
 
 import { McPageShell } from './components/mc-shell';
-import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, TICKET_STATUS_META } from './theme';
 import {
   issueMaterialRequest,
   createMaterialRequest,
   rejectMaterialRequest,
   approveMaterialRequest,
 } from './api-client';
+import {
+  mcCardSx,
+  MC_COLORS,
+  mcDataGridSx,
+  mcPrimaryBtnSx,
+  TICKET_STATUS_META,
+  mcDataGridLocaleText,
+} from './theme';
 
 // ----------------------------------------------------------------------
 
@@ -151,6 +154,144 @@ export function MaterialRequestView({
     router.refresh();
   };
 
+  const statusBadgeSx = (status: MaterialRequestItem['status']) => ({
+    display: 'inline-block',
+    px: 1.25,
+    py: 0.3,
+    borderRadius: 99,
+    fontSize: 11.5,
+    fontWeight: 700,
+    whiteSpace: 'nowrap',
+    bgcolor:
+      status === 'เบิก ERP แล้ว'
+        ? '#dcfce7'
+        : status === 'อนุมัติแล้ว'
+          ? '#dbeafe'
+          : status === 'ปฏิเสธ'
+            ? '#fee2e2'
+            : '#fef3c7',
+    color:
+      status === 'เบิก ERP แล้ว'
+        ? '#15803d'
+        : status === 'อนุมัติแล้ว'
+          ? '#1d4ed8'
+          : status === 'ปฏิเสธ'
+            ? '#b91c1c'
+            : '#92400e',
+  });
+
+  const columns: GridColDef<MaterialRequestItem>[] = [
+    {
+      field: 'id',
+      headerName: 'เลขที่',
+      flex: 0.85,
+      minWidth: 112,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.id}</Typography>
+      ),
+    },
+    {
+      field: 'jobId',
+      headerName: 'Job',
+      flex: 0.8,
+      minWidth: 106,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{row.jobId}</Typography>
+      ),
+    },
+    {
+      field: 'partName',
+      headerName: 'อะไหล่ / ERP',
+      flex: 1.35,
+      minWidth: 150,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>{row.partName}</Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{row.partCode}</Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'qty',
+      headerName: 'จำนวน',
+      flex: 0.6,
+      minWidth: 64,
+      renderCell: ({ row }) => `${row.qty} ${row.unit}`,
+    },
+    {
+      field: 'requester',
+      headerName: 'ผู้ขอ',
+      flex: 0.85,
+      minWidth: 88,
+    },
+    {
+      field: 'status',
+      headerName: 'สถานะ',
+      flex: 0.78,
+      minWidth: 94,
+      renderCell: ({ row }) => (
+        <Box component="span" sx={{ ...statusBadgeSx(row.status), display: 'inline-block' }}>
+          {row.status}
+        </Box>
+      ),
+    },
+    {
+      field: 'erpDocNo',
+      headerName: 'ERP Document',
+      flex: 0.85,
+      minWidth: 104,
+    },
+    {
+      field: 'actions',
+      headerName: 'ดำเนินการ',
+      flex: 1.5,
+      minWidth: 226,
+      sortable: false,
+      filterable: false,
+      disableColumnMenu: true,
+      renderCell: ({ row }) => (
+        <Stack direction="row" spacing={1} alignItems="center">
+          {row.status === 'รออนุมัติ' && (
+            <>
+              <Button
+                size="small"
+                onClick={() => handleApprove(row.id)}
+                sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+              >
+                อนุมัติ + เบิก ERP
+              </Button>
+              <Button
+                size="small"
+                onClick={() => handleReject(row.id)}
+                sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+              >
+                ปฏิเสธ
+              </Button>
+            </>
+          )}
+          {row.status === 'อนุมัติแล้ว' && (
+            <>
+              <Button
+                size="small"
+                onClick={() => handleIssue(row.id)}
+                sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+              >
+                เบิก ERP / ตัดสต๊อก
+              </Button>
+              <Button
+                size="small"
+                onClick={() => handleReject(row.id)}
+                sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+              >
+                ปฏิเสธ
+              </Button>
+            </>
+          )}
+        </Stack>
+      ),
+    },
+  ];
+
   return (
     <McPageShell
       title="Material Request / ERP Approval"
@@ -250,102 +391,20 @@ export function MaterialRequestView({
           </Typography>
         </Box>
 
-        <TableContainer>
-          <Table sx={{ minWidth: 880 }}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                {['เลขที่', 'Job', 'อะไหล่ / ERP', 'จำนวน', 'ผู้ขอ', 'สถานะ', 'ERP Document', 'ดำเนินการ'].map((h) => (
-                  <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {requests.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{r.id}</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>{r.jobId}</TableCell>
-                  <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{r.partName}</Typography>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{r.partCode}</Typography>
-                  </TableCell>
-                  <TableCell>{r.qty} {r.unit}</TableCell>
-                  <TableCell>{r.requester}</TableCell>
-                  <TableCell>
-                    <Box
-                      sx={{
-                        display: 'inline-block',
-                        px: 1.25,
-                        py: 0.3,
-                        borderRadius: 99,
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        bgcolor:
-                          r.status === 'เบิก ERP แล้ว'
-                            ? '#dcfce7'
-                            : r.status === 'อนุมัติแล้ว'
-                              ? '#dbeafe'
-                              : r.status === 'ปฏิเสธ'
-                                ? '#fee2e2'
-                                : '#fef3c7',
-                        color:
-                          r.status === 'เบิก ERP แล้ว'
-                            ? '#15803d'
-                            : r.status === 'อนุมัติแล้ว'
-                              ? '#1d4ed8'
-                              : r.status === 'ปฏิเสธ'
-                                ? '#b91c1c'
-                                : '#92400e',
-                      }}
-                    >
-                      {r.status}
-                    </Box>
-                  </TableCell>
-                  <TableCell>{r.erpDocNo}</TableCell>
-                  <TableCell>
-                    <Stack direction="row" spacing={1}>
-                      {r.status === 'รออนุมัติ' && (
-                        <>
-                          <Button
-                            size="small"
-                            onClick={() => handleApprove(r.id)}
-                            sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px' }}
-                          >
-                            อนุมัติ + เบิก ERP
-                          </Button>
-                          <Button
-                            size="small"
-                            onClick={() => handleReject(r.id)}
-                            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px' }}
-                          >
-                            ปฏิเสธ
-                          </Button>
-                        </>
-                      )}
-                      {r.status === 'อนุมัติแล้ว' && (
-                        <>
-                          <Button
-                            size="small"
-                            onClick={() => handleIssue(r.id)}
-                            sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px' }}
-                          >
-                            เบิก ERP / ตัดสต๊อก
-                          </Button>
-                          <Button
-                            size="small"
-                            onClick={() => handleReject(r.id)}
-                            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px' }}
-                          >
-                            ปฏิเสธ
-                          </Button>
-                        </>
-                      )}
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DataGrid
+          rows={requests}
+          columns={columns}
+          getRowId={(row) => row.id}
+          autoHeight
+          disableRowSelectionOnClick
+          showToolbar={false}
+          rowHeight={64}
+          columnHeaderHeight={44}
+          pageSizeOptions={[10, 25, 50]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          sx={mcDataGridSx}
+          localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีรายการขอเบิก' }}
+        />
       </Box>
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />

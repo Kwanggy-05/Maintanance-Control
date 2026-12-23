@@ -11,7 +11,7 @@ import Typography from '@mui/material/Typography';
 import { Iconify } from 'src/components/iconify';
 
 import { NewTicketModal } from './new-ticket-modal';
-import { MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
+import { MC_COLORS, mcPrimaryBtnSx } from '../theme';
 import { mcRoleLabel, useMcCurrentUser } from '../context/current-user-context';
 
 // ----------------------------------------------------------------------
@@ -53,16 +53,6 @@ export function McPageShell({
   const user = useMcCurrentUser();
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  const handleLogout = async () => {
-    try {
-      const res = await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'same-origin' });
-      if (!res.ok) throw new Error('ออกจากระบบไม่สำเร็จ');
-      window.location.href = '/auth/jwt/sign-in';
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : 'ออกจากระบบไม่สำเร็จ');
-    }
-  };
 
   return (
     <Box
@@ -125,14 +115,6 @@ export function McPageShell({
               >
                 {mcRoleLabel(user)}
               </Box>
-
-              <Button
-                variant="outlined"
-                onClick={handleLogout}
-                sx={{ ...mcOutlinedBtnSx, height: 42 }}
-              >
-                ออกจากระบบ
-              </Button>
 
               <Button
                 variant="contained"

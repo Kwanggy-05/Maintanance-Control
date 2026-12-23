@@ -20,7 +20,6 @@ import { type RepairTicket } from './mock-data';
 import { saveManpowerSettings } from './api-client';
 import { McPageShell } from './components/mc-shell';
 import { McDonutChart } from './components/mc-charts';
-import { TicketDetailModal } from './components/ticket-detail-modal';
 import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
 import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
 import { ExecutiveDashboardDocument } from './report-export/templates/executive-dashboard-document';
@@ -90,7 +89,6 @@ export function RealtimeReportView({
   );
   const [toast, setToast] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
-  const [selected, setSelected] = useState<RepairTicket | null>(null);
   const [reportPeriod, setReportPeriod] = useState<'all' | 'monthly' | 'range'>('all');
   const [reportMonth, setReportMonth] = useState('2026-12');
   const [reportFrom, setReportFrom] = useState('');
@@ -808,14 +806,18 @@ export function RealtimeReportView({
                         <Grid key={cell.label} size={{ xs: 12, sm: 6 }}>
                           <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
                             <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{cell.label}</Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 700 }}>{cell.value}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                              {cell.value}
+                            </Typography>
                           </Box>
                         </Grid>
                       ))}
                       <Grid size={{ xs: 12 }}>
                         <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
                           <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ปัญหาที่แจ้ง</Typography>
-                          <Typography variant="body2" sx={{ fontWeight: 700 }}>{ticket.issue}</Typography>
+                          <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                            {ticket.issue}
+                          </Typography>
                         </Box>
                       </Grid>
                     </Grid>
@@ -1020,106 +1022,6 @@ export function RealtimeReportView({
           </Box>
         </Grid>
       </Grid>
-
-      {/* Live Feed matching 14.png */}
-      <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 2.5, borderBottom: `1px solid ${MC_COLORS.cardBorder}` }}>
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>รายการงาน Real-time</Typography>
-            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              แสดงงานทุกประเภทและสถานะล่าสุด
-            </Typography>
-          </Box>
-          <Box sx={{ px: 1.5, py: 0.4, borderRadius: 99, bgcolor: '#e6f7ed', color: '#15803d', fontSize: 11.5, fontWeight: 800 }}>
-            ● LIVE
-          </Box>
-        </Stack>
-        <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.cardBorder}` }} />}>
-          {tickets.map((t) => {
-            const st = TICKET_STATUS_META[t.status];
-            return (
-              <Stack
-                key={t.id}
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ sm: 'center' }}
-                justifyContent="space-between"
-                spacing={1.5}
-                onClick={() => setSelected(t)}
-                sx={{ px: 2.5, py: 1.75, cursor: 'pointer', '&:hover': { bgcolor: '#f8fbf9' } }}
-              >
-                <Stack direction="row" spacing={1.75} alignItems="center">
-                  <Box
-                    sx={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: '10px',
-                      bgcolor: MC_COLORS.greenSoft,
-                      color: MC_COLORS.greenText,
-                      fontWeight: 800,
-                      fontSize: 12.5,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {t.categoryShort}
-                  </Box>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t.issue}</Typography>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
-                      {t.id} · {t.location}
-                    </Typography>
-                  </Box>
-                </Stack>
-
-                <Stack direction="row" spacing={1.5} alignItems="center">
-                  <Box
-                    sx={{
-                      px: 1.5,
-                      py: 0.35,
-                      borderRadius: 99,
-                      bgcolor: MC_COLORS.greenSoft,
-                      color: MC_COLORS.greenText,
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {t.category}
-                  </Box>
-                  <Box
-                    sx={{
-                      px: 1.5,
-                      py: 0.35,
-                      borderRadius: 99,
-                      minWidth: 96,
-                      textAlign: 'center',
-                      bgcolor: st.bgColor,
-                      color: st.textColor,
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {st.label}
-                  </Box>
-                  <Typography variant="caption" sx={{ fontWeight: 800, minWidth: 74, textAlign: 'right' }}>
-                    {t.durationText}
-                  </Typography>
-                </Stack>
-              </Stack>
-            );
-          })}
-        </Stack>
-      </Box>
-
-      <TicketDetailModal
-        ticket={selected}
-        onClose={() => setSelected(null)}
-        onUpdated={(updated) => {
-          setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-          setSelected(updated);
-        }}
-      />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

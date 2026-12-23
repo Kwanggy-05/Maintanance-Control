@@ -1,26 +1,28 @@
 'use client';
 
-import type { StockReportData, BranchIssueInitialData } from './types';
+import type { GridColDef } from '@mui/x-data-grid';
+import type {
+  StockReportRow,
+  StockReportData,
+  BranchTransferDocView,
+  BranchIssueInitialData,
+  BranchTransferItemView,
+} from './types';
 
 import { useRouter } from 'next/navigation';
 import { useRef, useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
-import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
+import { DataGrid } from '@mui/x-data-grid';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
-import TableRow from '@mui/material/TableRow';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Autocomplete from '@mui/material/Autocomplete';
-import TableContainer from '@mui/material/TableContainer';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -35,8 +37,10 @@ import {
   mcCardSx,
   MC_COLORS,
   mcDarkBtnSx,
+  mcDataGridSx,
   mcPrimaryBtnSx,
   mcOutlinedBtnSx,
+  mcDataGridLocaleText,
 } from './theme';
 
 // ----------------------------------------------------------------------
@@ -402,10 +406,316 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
     URL.revokeObjectURL(url);
   };
 
-  const reportHeaders =
-    reportTab === 'stock'
-      ? ['รหัส', 'ชื่ออะไหล่', 'หน่วย', 'คงเหลือ', 'จุดสั่งซื้อ', 'ต้นทุน/หน่วย', 'มูลค่า']
-      : ['วันที่-เวลา', 'ประเภท', 'รายการ', 'รับเข้า', 'จ่ายออก', 'คงเหลือ', 'เอกสาร', 'ผู้ทำรายการ'];
+  const issueLineColumns: GridColDef<(typeof itemLines)[number]>[] = [
+    {
+      field: 'partCode',
+      headerName: 'รหัส',
+      flex: 0.9,
+      minWidth: 88,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{row.part?.code ?? '-'}</Typography>
+      ),
+    },
+    {
+      field: 'partName',
+      headerName: 'ชื่ออะไหล่',
+      flex: 1.5,
+      minWidth: 140,
+      sortable: false,
+      renderCell: ({ row }) => row.part?.name ?? '-',
+    },
+    {
+      field: 'partUnit',
+      headerName: 'หน่วย',
+      flex: 0.5,
+      minWidth: 58,
+      sortable: false,
+      renderCell: ({ row }) => row.part?.unit ?? '-',
+    },
+    {
+      field: 'partStock',
+      headerName: 'คงเหลือ',
+      flex: 0.65,
+      minWidth: 68,
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => row.part?.stockQty ?? 0,
+    },
+    {
+      field: 'qty',
+      headerName: 'จำนวนเบิก',
+      flex: 0.85,
+      minWidth: 108,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <TextField
+          size="small"
+          type="number"
+          value={row.qty}
+          onChange={(e) => updateItemQty(row.partId, Number(e.target.value))}
+          sx={{ width: 90, '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
+        />
+      ),
+    },
+    {
+      field: 'unitCost',
+      headerName: 'ต้นทุน/หน่วย',
+      flex: 0.8,
+      minWidth: 96,
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => formatBaht(row.unitCost),
+    },
+    {
+      field: 'amount',
+      headerName: 'รวม',
+      flex: 0.8,
+      minWidth: 86,
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{formatBaht(row.amount)}</Typography>
+      ),
+    },
+    {
+      field: 'actions',
+      headerName: '',
+      flex: 0.55,
+      minWidth: 68,
+      sortable: false,
+      filterable: false,
+      disableColumnMenu: true,
+      renderCell: ({ row }) => (
+        <Button size="small" color="error" onClick={() => removeItem(row.partId)}>
+          ลบ
+        </Button>
+      ),
+    },
+  ];
+
+  const returnLineColumns: GridColDef<BranchTransferItemView>[] = [
+    {
+      field: 'partCode',
+      headerName: 'รหัส',
+      flex: 0.9,
+      minWidth: 88,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{row.partCode}</Typography>
+      ),
+    },
+    { field: 'partName', headerName: 'ชื่ออะไหล่', flex: 1.5, minWidth: 140 },
+    {
+      field: 'qty',
+      headerName: 'จำนวนในเอกสาร',
+      flex: 0.75,
+      minWidth: 96,
+      align: 'right',
+      headerAlign: 'right',
+    },
+    { field: 'unit', headerName: 'หน่วย', flex: 0.5, minWidth: 58 },
+    {
+      field: 'returnQty',
+      headerName: 'จำนวนที่คืน',
+      flex: 0.85,
+      minWidth: 108,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <TextField
+          size="small"
+          type="number"
+          value={returnQty[row.partId] ?? ''}
+          onChange={(e) =>
+            setReturnQty((prev) => ({ ...prev, [row.partId]: e.target.value }))
+          }
+          sx={{ width: 100, '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
+        />
+      ),
+    },
+  ];
+
+  const stockReportColumns: GridColDef<StockReportRow>[] = [
+    {
+      field: 'code',
+      headerName: 'รหัสอะไหล่',
+      flex: 0.85,
+      minWidth: 88,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{row.code}</Typography>
+      ),
+    },
+    { field: 'name', headerName: 'ชื่ออะไหล่', flex: 1.6, minWidth: 150 },
+    { field: 'unit', headerName: 'หน่วย', flex: 0.55, minWidth: 64 },
+    {
+      field: 'stockQty',
+      headerName: 'คงเหลือ',
+      flex: 0.7,
+      minWidth: 68,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{row.stockQty}</Typography>
+      ),
+    },
+    {
+      field: 'reorderPoint',
+      headerName: 'จุดสั่งซื้อ',
+      flex: 0.7,
+      minWidth: 88,
+      align: 'right',
+      headerAlign: 'right',
+    },
+    {
+      field: 'costPerUnit',
+      headerName: 'ต้นทุน/หน่วย',
+      flex: 0.85,
+      minWidth: 96,
+      align: 'right',
+      headerAlign: 'right',
+      valueFormatter: (value: number) => formatBaht(value),
+    },
+    {
+      field: 'value',
+      headerName: 'มูลค่า',
+      flex: 0.85,
+      minWidth: 92,
+      align: 'right',
+      headerAlign: 'right',
+      valueFormatter: (value: number) => formatBaht(value),
+    },
+  ];
+
+  const movementReportColumns: GridColDef<StockReportRow>[] = [
+    { field: 'date', headerName: 'วันที่-เวลา', flex: 1, minWidth: 112 },
+    { field: 'movementType', headerName: 'ประเภท', flex: 0.8, minWidth: 86 },
+    {
+      field: 'name',
+      headerName: 'รายการ',
+      flex: 1.6,
+      minWidth: 154,
+      renderCell: ({ row }) => (
+        <Typography noWrap title={`${row.code} · ${row.name}`} sx={{ width: '100%' }}>
+          <Box component="span" sx={{ fontWeight: 700, color: MC_COLORS.greenDark }}>
+            {row.code}
+          </Box>
+          {' · '}
+          {row.name}
+        </Typography>
+      ),
+    },
+    {
+      field: 'inQty',
+      headerName: 'รับเข้า',
+      flex: 0.6,
+      minWidth: 66,
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700, color: '#15803d' }}>
+          {row.change > 0 ? row.change : '-'}
+        </Typography>
+      ),
+    },
+    {
+      field: 'outQty',
+      headerName: 'จ่ายออก',
+      flex: 0.6,
+      minWidth: 66,
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700, color: '#c2410c' }}>
+          {row.change < 0 ? Math.abs(row.change) : '-'}
+        </Typography>
+      ),
+    },
+    {
+      field: 'balance',
+      headerName: 'คงเหลือ',
+      flex: 0.65,
+      minWidth: 68,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{row.balance}</Typography>
+      ),
+    },
+    { field: 'refDoc', headerName: 'เอกสารอ้างอิง', flex: 1, minWidth: 104 },
+    { field: 'actor', headerName: 'ผู้ดำเนินการ', flex: 0.85, minWidth: 88 },
+  ];
+
+  const docColumns: GridColDef<BranchTransferDocView>[] = [
+    {
+      field: 'docNo',
+      headerName: 'เลขที่เอกสาร',
+      flex: 1,
+      minWidth: 132,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.docNo}</Typography>
+      ),
+    },
+    {
+      field: 'mode',
+      headerName: 'รูปแบบ',
+      flex: 0.75,
+      minWidth: 86,
+      renderCell: ({ row }) => MODE_LABEL[row.mode],
+    },
+    {
+      field: 'sourceBranchName',
+      headerName: 'ต้นทาง → ปลายทาง',
+      flex: 1.6,
+      minWidth: 168,
+      renderCell: ({ row }) => (
+        <Typography noWrap title={`${row.sourceBranchName} → ${row.destBranchName}`} sx={{ width: '100%' }}>
+          {row.sourceBranchName} → {row.destBranchName}
+        </Typography>
+      ),
+    },
+    { field: 'transferAt', headerName: 'วันที่นำออก', flex: 1, minWidth: 118 },
+    { field: 'keyerName', headerName: 'ผู้คีย์', flex: 0.8, minWidth: 88 },
+    {
+      field: 'totalAmount',
+      headerName: 'ยอดรวม',
+      flex: 0.9,
+      minWidth: 100,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700 }}>{formatBaht(row.totalAmount)} บาท</Typography>
+      ),
+    },
+    {
+      field: 'status',
+      headerName: 'สถานะ',
+      flex: 0.7,
+      minWidth: 86,
+      renderCell: ({ row }) => (
+        <Typography
+          sx={{
+            fontWeight: 600,
+            color:
+              row.status === 'confirmed'
+                ? '#15803d'
+                : row.status === 'cancelled'
+                  ? '#b91c1c'
+                  : MC_COLORS.textSecondary,
+          }}
+        >
+          {row.status === 'confirmed'
+            ? 'ยืนยันแล้ว'
+            : row.status === 'cancelled'
+              ? 'ยกเลิกแล้ว'
+              : 'ฉบับร่าง'}
+        </Typography>
+      ),
+    },
+  ];
 
   return (
     <McPageShell
@@ -582,43 +892,18 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
           </Box>
         ) : (
           <Box sx={{ mb: 2.5, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                    {['รหัส', 'ชื่ออะไหล่', 'หน่วย', 'คงเหลือ', 'จำนวนเบิก', 'ต้นทุน/หน่วย', 'รวม', ''].map((h) => (
-                      <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {itemLines.map((line) => (
-                    <TableRow key={line.partId}>
-                      <TableCell sx={{ fontWeight: 700 }}>{line.part?.code ?? '-'}</TableCell>
-                      <TableCell>{line.part?.name ?? '-'}</TableCell>
-                      <TableCell>{line.part?.unit ?? '-'}</TableCell>
-                      <TableCell>{line.part?.stockQty ?? 0}</TableCell>
-                      <TableCell>
-                        <TextField
-                          size="small"
-                          type="number"
-                          value={line.qty}
-                          onChange={(e) => updateItemQty(line.partId, Number(e.target.value))}
-                          sx={{ width: 90, '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
-                        />
-                      </TableCell>
-                      <TableCell>{formatBaht(line.unitCost)}</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>{formatBaht(line.amount)}</TableCell>
-                      <TableCell>
-                        <Button size="small" color="error" onClick={() => removeItem(line.partId)}>
-                          ลบ
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DataGrid
+              rows={itemLines}
+              columns={issueLineColumns}
+              getRowId={(row) => row.partId}
+              autoHeight
+              disableRowSelectionOnClick
+              showToolbar={false}
+              hideFooter
+              rowHeight={56}
+              columnHeaderHeight={44}
+              sx={mcDataGridSx}
+            />
           </Box>
         )}
 
@@ -832,38 +1117,18 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
 
           {selectedReturnDoc && (
             <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                      {['รหัส', 'ชื่ออะไหล่', 'จำนวนในเอกสาร', 'หน่วย', 'จำนวนที่คืน'].map((h) => (
-                        <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                      ))}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {selectedReturnDoc.items.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell sx={{ fontWeight: 700 }}>{item.partCode}</TableCell>
-                        <TableCell>{item.partName}</TableCell>
-                        <TableCell>{item.qty}</TableCell>
-                        <TableCell>{item.unit}</TableCell>
-                        <TableCell>
-                          <TextField
-                            size="small"
-                            type="number"
-                            value={returnQty[item.partId] ?? ''}
-                            onChange={(e) =>
-                              setReturnQty((prev) => ({ ...prev, [item.partId]: e.target.value }))
-                            }
-                            sx={{ width: 100, '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <DataGrid
+                rows={selectedReturnDoc.items}
+                columns={returnLineColumns}
+                getRowId={(row) => row.id}
+                autoHeight
+                disableRowSelectionOnClick
+                showToolbar={false}
+                hideFooter
+                rowHeight={56}
+                columnHeaderHeight={44}
+                sx={mcDataGridSx}
+              />
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ p: 2 }} alignItems={{ sm: 'center' }}>
                 <TextField
                   fullWidth
@@ -1010,61 +1275,22 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
             ))}
           </Grid>
 
-          <TableContainer sx={{ borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}` }}>
-            <Table size="small" sx={{ minWidth: 780 }}>
-              <TableHead>
-                <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                  {reportHeaders.map((h) => (
-                    <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {report.rows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={reportHeaders.length} sx={{ color: MC_COLORS.textMuted }}>
-                      ไม่พบข้อมูลในช่วงเวลาที่เลือก
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  report.rows.map((row) =>
-                    reportTab === 'stock' ? (
-                      <TableRow key={row.key}>
-                        <TableCell sx={{ fontWeight: 700 }}>{row.code}</TableCell>
-                        <TableCell>{row.name}</TableCell>
-                        <TableCell>{row.unit}</TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>{row.stockQty}</TableCell>
-                        <TableCell>{row.reorderPoint}</TableCell>
-                        <TableCell>{formatBaht(row.costPerUnit)}</TableCell>
-                        <TableCell>{formatBaht(row.value)}</TableCell>
-                      </TableRow>
-                    ) : (
-                      <TableRow key={row.key}>
-                        <TableCell>{row.date}</TableCell>
-                        <TableCell>{row.movementType}</TableCell>
-                        <TableCell>
-                          <Box component="span" sx={{ fontWeight: 700, color: MC_COLORS.greenDark }}>
-                            {row.code}
-                          </Box>
-                          {' · '}
-                          {row.name}
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 700, color: '#15803d' }}>
-                          {row.change > 0 ? row.change : '-'}
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 700, color: '#c2410c' }}>
-                          {row.change < 0 ? Math.abs(row.change) : '-'}
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>{row.balance}</TableCell>
-                        <TableCell>{row.refDoc}</TableCell>
-                        <TableCell>{row.actor}</TableCell>
-                      </TableRow>
-                    )
-                  )
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <Box sx={{ borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
+            <DataGrid
+              rows={report.rows}
+              columns={reportTab === 'stock' ? stockReportColumns : movementReportColumns}
+              getRowId={(row) => row.key}
+              autoHeight
+              disableRowSelectionOnClick
+              showToolbar={false}
+              rowHeight={52}
+              columnHeaderHeight={44}
+              pageSizeOptions={[10, 25, 50]}
+              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              sx={mcDataGridSx}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบข้อมูลในช่วงเวลาที่เลือก' }}
+            />
+          </Box>
         </Box>
       </Box>
 
@@ -1095,36 +1321,22 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
             ยังไม่มีประวัติการเบิกอะไหล่
           </Box>
         ) : (
-          <TableContainer sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}` }}>
-            <Table size="small" sx={{ minWidth: 900 }}>
-              <TableHead>
-                <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                  {['เลขที่เอกสาร', 'รูปแบบ', 'ต้นทาง → ปลายทาง', 'วันที่นำออก', 'ผู้คีย์', 'ยอดรวม', 'สถานะ'].map((h) => (
-                    <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {filteredDocs.map((doc) => (
-                  <TableRow key={doc.id}>
-                    <TableCell sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{doc.docNo}</TableCell>
-                    <TableCell>{MODE_LABEL[doc.mode]}</TableCell>
-                    <TableCell>{doc.sourceBranchName} → {doc.destBranchName}</TableCell>
-                    <TableCell>{doc.transferAt}</TableCell>
-                    <TableCell>{doc.keyerName}</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>{formatBaht(doc.totalAmount)} บาท</TableCell>
-                    <TableCell>
-                      {doc.status === 'confirmed'
-                        ? 'ยืนยันแล้ว'
-                        : doc.status === 'cancelled'
-                          ? 'ยกเลิกแล้ว'
-                          : 'ฉบับร่าง'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
+            <DataGrid
+              rows={filteredDocs}
+              columns={docColumns}
+              getRowId={(row) => row.id}
+              autoHeight
+              disableRowSelectionOnClick
+              showToolbar={false}
+              rowHeight={52}
+              columnHeaderHeight={44}
+              pageSizeOptions={[10, 25, 50]}
+              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              sx={mcDataGridSx}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีประวัติการเบิกอะไหล่' }}
+            />
+          </Box>
         )}
       </Box>
 

@@ -104,10 +104,15 @@ export function StatusLegend() {
 
 // ----------------------------------------------------------------------
 
-export function StatusPill({ status }: { status: TicketStatus }) {
+export function StatusPill({ status, wrap = false }: { status: TicketStatus; wrap?: boolean }) {
   const meta = TICKET_STATUS_META[status];
   return (
-    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ display: 'inline-flex' }}>
+    <Stack
+      direction="row"
+      spacing={0.75}
+      alignItems="center"
+      sx={{ display: 'inline-flex', maxWidth: '100%' }}
+    >
       <Box
         sx={{
           width: 10,
@@ -127,7 +132,9 @@ export function StatusPill({ status }: { status: TicketStatus }) {
           color: meta.textColor,
           fontSize: 12,
           fontWeight: 700,
-          whiteSpace: 'nowrap',
+          lineHeight: 1.3,
+          whiteSpace: wrap ? 'normal' : 'nowrap',
+          minWidth: 0,
         }}
       >
         {meta.label}

@@ -1108,6 +1108,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 fontWeight: 700,
                 lineHeight: 1.35,
                 color: MC_COLORS.textPrimary,
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
               }}
             >
               {ticket.issue}
@@ -2391,11 +2393,19 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
 
           <Divider />
 
-          <Box>
+          <Box sx={{ minWidth: 0 }}>
             <Typography sx={{ fontSize: 15, fontWeight: 700, color: MC_COLORS.textPrimary, mb: 0.5 }}>
               ปัญหาที่พบ
             </Typography>
-            <Typography sx={{ fontSize: 14.5, color: MC_COLORS.textPrimary, lineHeight: 1.6 }}>
+            <Typography
+              sx={{
+                fontSize: 14.5,
+                color: MC_COLORS.textPrimary,
+                lineHeight: 1.6,
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
+              }}
+            >
               {ticket.issue}
             </Typography>
           </Box>

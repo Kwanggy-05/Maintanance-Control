@@ -30,7 +30,6 @@ import { useMockedUser } from 'src/auth/hooks';
 
 import { UpgradeBlock } from './nav-upgrade';
 import { AccountButton } from './account-button';
-import { SignOutButton } from './sign-out-button';
 
 // ----------------------------------------------------------------------
 
@@ -210,10 +209,6 @@ export function AccountDrawer({ data = [], sx, ...other }: AccountDrawerProps) {
             <UpgradeBlock />
           </Box>
         </Scrollbar>
-
-        <Box sx={{ p: 2.5 }}>
-          <SignOutButton onClose={onClose} />
-        </Box>
       </Drawer>
     </>
   );

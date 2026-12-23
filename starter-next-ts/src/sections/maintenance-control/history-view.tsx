@@ -1,5 +1,6 @@
 'use client';
 
+import type { GridColDef } from '@mui/x-data-grid';
 import type { RepairTicket, MaterialRequestItem } from './mock-data';
 
 import { useMemo, useState } from 'react';
@@ -9,7 +10,7 @@ import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
-import Collapse from '@mui/material/Collapse';
+import { DataGrid } from '@mui/x-data-grid';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -17,12 +18,15 @@ import Typography from '@mui/material/Typography';
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
+import { HistoryDetailDialog } from './components/history-detail-dialog';
 import {
   mcCardSx,
   MC_COLORS,
   mcDarkBtnSx,
+  mcDataGridSx,
   mcOutlinedBtnSx,
   TICKET_STATUS_META,
+  mcDataGridLocaleText,
 } from './theme';
 
 // ----------------------------------------------------------------------
@@ -59,7 +63,7 @@ export function HistoryView({
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [rangeMode, setRangeMode] = useState('all');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailTicket, setDetailTicket] = useState<RepairTicket | null>(null);
 
   const tickets = initialTickets;
   const categories = useMemo(
@@ -241,6 +245,131 @@ export function HistoryView({
     link.remove();
     URL.revokeObjectURL(url);
   };
+
+  const columns: GridColDef<RepairTicket>[] = [
+    {
+      field: 'id',
+      headerName: 'ใบงาน / วันที่แจ้ง',
+      flex: 1.15,
+      minWidth: 140,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark, fontSize: 14 }}>
+            {row.id}
+          </Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+            {row.createdAt}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'issue',
+      headerName: 'ปัญหา / ผู้แจ้ง',
+      flex: 2,
+      minWidth: 210,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            title={row.issue}
+            sx={{
+              fontWeight: 700,
+              fontSize: 13.5,
+              lineHeight: 1.4,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
+            {row.issue}
+          </Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+            {row.reporterName} · {row.reporterDept}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'category',
+      headerName: 'ประเภทงาน',
+      flex: 1.05,
+      minWidth: 124,
+      renderCell: ({ row }) => (
+        <Box
+          component="span"
+          sx={{
+            display: 'inline-block',
+            px: 1.25,
+            py: 0.3,
+            borderRadius: 99,
+            bgcolor: MC_COLORS.greenSoft,
+            color: MC_COLORS.greenText,
+            fontSize: 11.5,
+            fontWeight: 700,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {row.category}
+        </Box>
+      ),
+    },
+    {
+      field: 'status',
+      headerName: 'สถานะ',
+      flex: 0.95,
+      minWidth: 120,
+      sortable: false,
+      renderCell: ({ row }) => {
+        const st = TICKET_STATUS_META[row.status];
+        return (
+          <Box
+            component="span"
+            sx={{
+              display: 'inline-block',
+              px: 1.25,
+              py: 0.3,
+              borderRadius: 99,
+              bgcolor: st.bgColor,
+              color: st.textColor,
+              fontSize: 11.5,
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {st.label}
+          </Box>
+        );
+      },
+    },
+    {
+      field: 'total',
+      headerName: 'ค่าใช้จ่ายรวม',
+      flex: 0.95,
+      minWidth: 112,
+      sortable: false,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
+          {formatBaht(row.partsCost + row.vatCost + row.extraCost)}
+        </Typography>
+      ),
+    },
+    {
+      field: 'actions',
+      headerName: '',
+      width: 52,
+      sortable: false,
+      filterable: false,
+      disableColumnMenu: true,
+      renderCell: () => (
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: MC_COLORS.greenText }}>
+          <Iconify icon="eva:arrow-ios-forward-fill" width={18} />
+        </Box>
+      ),
+    },
+  ];
 
   return (
     <McPageShell
@@ -480,240 +609,29 @@ export function HistoryView({
           </Box>
         </Stack>
 
-        <Box sx={{ bgcolor: MC_COLORS.greenTableHead, px: 2.5, py: 1.25, display: { xs: 'none', md: 'grid' }, gridTemplateColumns: '1.1fr 2fr 1.1fr 0.9fr 1fr', fontWeight: 700, fontSize: 12.5 }}>
-          <span>ใบงาน / วันที่แจ้ง</span>
-          <span>ปัญหา / ผู้แจ้ง</span>
-          <span>ประเภทงาน</span>
-          <span>สถานะ</span>
-          <Box sx={{ textAlign: 'right' }}>ค่าใช้จ่ายรวม</Box>
-        </Box>
-
-        <Stack divider={<Box sx={{ borderBottom: `1px solid ${MC_COLORS.cardBorder}` }} />}>
-          {filtered.map((row) => {
-            const isOpen = expandedId === row.id;
-            const st = TICKET_STATUS_META[row.status];
-            const rowTotal = row.partsCost + row.vatCost + row.extraCost;
-            return (
-              <Box key={row.id}>
-                <Box
-                  onClick={() => setExpandedId(isOpen ? null : row.id)}
-                  sx={{
-                    px: 2.5,
-                    py: 1.75,
-                    cursor: 'pointer',
-                    display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', md: '1.1fr 2fr 1.1fr 0.9fr 1fr' },
-                    gap: 1.25,
-                    alignItems: 'center',
-                    bgcolor: isOpen ? '#f3f9f5' : '#ffffff',
-                    '&:hover': { bgcolor: '#f7fbf8' },
-                  }}
-                >
-                  <Box>
-                    <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark, fontSize: 14 }}>{row.id}</Typography>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{row.createdAt}</Typography>
-                  </Box>
-                  <Box>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.issue}</Typography>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{row.reporterName} · {row.reporterDept}</Typography>
-                  </Box>
-                  <Box>
-                    <Box sx={{ display: 'inline-block', px: 1.25, py: 0.3, borderRadius: 99, bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontSize: 11.5, fontWeight: 700 }}>
-                      {row.category}
-                    </Box>
-                  </Box>
-                  <Box>
-                    <Box sx={{ display: 'inline-block', px: 1.25, py: 0.3, borderRadius: 99, bgcolor: st.bgColor, color: st.textColor, fontSize: 11.5, fontWeight: 700 }}>
-                      {st.label}
-                    </Box>
-                  </Box>
-                  <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ md: 'flex-end' }}>
-                    <Box sx={{ textAlign: 'right' }}>
-                      <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, display: 'block', lineHeight: 1 }}>ค่าใช้จ่ายรวม</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-                        {formatBaht(rowTotal)}
-                      </Typography>
-                    </Box>
-                    <Iconify icon={isOpen ? 'eva:arrow-ios-upward-fill' : 'eva:arrow-ios-downward-fill'} width={16} />
-                  </Stack>
-                </Box>
-
-                <Collapse in={isOpen}>
-                  <Box sx={{ px: { xs: 2, md: 2.5 }, py: 2.5, bgcolor: '#f3f9f5', borderTop: `1px solid ${MC_COLORS.greenBorder}` }}>
-                    <Grid container spacing={1.5}>
-                      {[
-                        { label: 'อาการที่พบ', value: row.issue },
-                        { label: 'ช่างผู้รับผิดชอบหลัก', value: row.technicianName },
-                        { label: 'ผู้ปฏิบัติงานร่วม', value: row.workingWith || 'ไม่มี' },
-                        { label: 'ระดับความเร่งด่วน', value: row.urgency ?? (row.critical ? 'วิกฤต' : 'ปกติ') },
-                        { label: 'วันที่ปิดงาน', value: row.closedAt || '-' },
-                      ].map((info) => (
-                        <Grid key={info.label} size={{ xs: 12, sm: 6, md: 2.4 }}>
-                          <Box sx={{ height: '100%', p: 1.5, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}>
-                            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 700, display: 'block' }}>
-                              {info.label}
-                            </Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: MC_COLORS.textPrimary, mt: 0.25, wordBreak: 'break-word' }}>
-                              {info.value}
-                            </Typography>
-                          </Box>
-                        </Grid>
-                      ))}
-                    </Grid>
-
-                    <Box
-                      sx={{
-                        mt: 2,
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(3, 1fr)' },
-                        gap: 1.25,
-                      }}
-                    >
-                      {[
-                        { label: 'ค่าอะไหล่ก่อน VAT', value: row.partsCost },
-                        { label: 'VAT อะไหล่', value: row.vatCost },
-                        { label: 'ค่าอะไหล่รวมซ่อม', value: row.partsCost + row.vatCost },
-                        { label: 'ค่าแรง', value: row.laborCost ?? 0 },
-                        { label: 'ค่า Service ภายนอก', value: row.externalServiceCost ?? 0 },
-                        { label: 'ค่าเดินทาง', value: row.travelCost ?? 0 },
-                        { label: 'ค่าผู้รับเหมา', value: row.vendorCost ?? 0 },
-                        {
-                          label: 'ค่าใช้จ่ายอื่น',
-                          value: Math.max(
-                            row.extraCost -
-                              (row.laborCost ?? 0) -
-                              (row.externalServiceCost ?? 0) -
-                              (row.travelCost ?? 0) -
-                              (row.vendorCost ?? 0),
-                            0
-                          ),
-                        },
-                      ].map((cost) => (
-                        <Stack
-                          key={cost.label}
-                          direction="row"
-                          justifyContent="space-between"
-                          alignItems="center"
-                          sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fbfcfb' }}
-                        >
-                          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{cost.label}</Typography>
-                          <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
-                            {formatBaht(cost.value)}
-                          </Typography>
-                        </Stack>
-                      ))}
-                      <Stack
-                        direction="row"
-                        justifyContent="space-between"
-                        alignItems="center"
-                        sx={{
-                          gridColumn: { xs: 'auto', md: '1 / -1' },
-                          px: 2,
-                          py: 1.5,
-                          borderRadius: '12px',
-                          bgcolor: MC_COLORS.yellowSoft,
-                          border: `1px solid ${MC_COLORS.yellowBorder}`,
-                        }}
-                      >
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: MC_COLORS.yellowText }}>ค่าใช้จ่ายรวมทั้งสิ้น</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.yellowText }}>
-                          {formatBaht(rowTotal)}
-                        </Typography>
-                      </Stack>
-                    </Box>
-
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, mt: 2.5, mb: 1 }}>
-                      อะไหล่ที่เปลี่ยนในรอบนี้
-                    </Typography>
-                    {(() => {
-                      const parts = initialMaterialRequests.filter((m) => m.jobId === row.id);
-                      if (!parts.length) {
-                        return (
-                          <Box sx={{ py: 2, px: 2, borderRadius: '12px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}`, textAlign: 'center' }}>
-                            <Typography variant="body2" sx={{ color: MC_COLORS.textMuted }}>ไม่มีการบันทึกอะไหล่ในงานนี้</Typography>
-                          </Box>
-                        );
-                      }
-                      return (
-                        <Stack spacing={1}>
-                          {parts.map((p) => (
-                            <Stack
-                              key={p.id}
-                              direction="row"
-                              justifyContent="space-between"
-                              alignItems="center"
-                              sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}
-                            >
-                              <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 700 }}>{p.partName}</Typography>
-                                <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{p.partCode} · {p.id}</Typography>
-                              </Box>
-                              <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-                                {p.qty} {p.unit}
-                              </Typography>
-                            </Stack>
-                          ))}
-                        </Stack>
-                      );
-                    })()}
-
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, mt: 2.5, mb: 1 }}>
-                      ประวัติการตรวจสอบและแก้ไข
-                    </Typography>
-                    {(row.repairLogs?.length ?? 0) === 0 ? (
-                      <Box sx={{ py: 2, px: 2, borderRadius: '12px', bgcolor: '#ffffff', border: `1px solid ${MC_COLORS.cardBorder}`, textAlign: 'center' }}>
-                        <Typography variant="body2" sx={{ color: MC_COLORS.textMuted }}>ยังไม่มีบันทึกการตรวจสอบ</Typography>
-                      </Box>
-                    ) : (
-                      <Stack spacing={1}>
-                        {row.repairLogs?.map((log) => (
-                          <Box
-                            key={log.id}
-                            sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}
-                          >
-                            <Typography variant="body2" sx={{ fontWeight: 700 }}>{log.by}</Typography>
-                            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                              {log.at}
-                            </Typography>
-                            <Typography variant="body2" sx={{ mt: 0.5 }}>{log.detail}</Typography>
-                          </Box>
-                        ))}
-                      </Stack>
-                    )}
-
-                    {(row.reporterSignatureUrl || row.inspectionResult) && (
-                      <>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, mt: 2.5, mb: 1 }}>
-                          ผลการตรวจรับของผู้แจ้ง
-                        </Typography>
-                        <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#ffffff' }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                            {row.inspectionResult === 'accepted' ? 'ตรวจรับผ่าน' : row.inspectionResult === 'rejected' ? 'ตรวจรับไม่ผ่าน' : '-'}
-                            {row.reporterSignatureName ? ` · ${row.reporterSignatureName}` : ''}
-                          </Typography>
-                          {row.inspectionNote && (
-                            <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textSecondary, mt: 0.5 }}>
-                              {row.inspectionNote}
-                            </Typography>
-                          )}
-                          {row.reporterSignatureUrl && (
-                            <Box
-                              component="img"
-                              src={row.reporterSignatureUrl}
-                              alt="ลายเซ็นผู้แจ้งตรวจรับ"
-                              sx={{ display: 'block', mt: 1, maxWidth: 240, maxHeight: 90, objectFit: 'contain', border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '8px', bgcolor: '#fff' }}
-                            />
-                          )}
-                        </Box>
-                      </>
-                    )}
-                  </Box>
-                </Collapse>
-              </Box>
-            );
-          })}
-        </Stack>
+        <DataGrid
+          rows={filtered}
+          columns={columns}
+          getRowId={(row) => row.id}
+          autoHeight
+          disableRowSelectionOnClick
+          showToolbar={false}
+          rowHeight={74}
+          columnHeaderHeight={44}
+          pageSizeOptions={[10, 25, 50]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          getRowClassName={() => 'mc-row-interactive'}
+          onRowClick={(params) => setDetailTicket(params.row)}
+          sx={mcDataGridSx}
+          localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบประวัติใบแจ้งซ่อมตามเงื่อนไข' }}
+        />
       </Box>
+
+      <HistoryDetailDialog
+        ticket={detailTicket}
+        materialRequests={initialMaterialRequests}
+        onClose={() => setDetailTicket(null)}
+      />
     </McPageShell>
   );
 }

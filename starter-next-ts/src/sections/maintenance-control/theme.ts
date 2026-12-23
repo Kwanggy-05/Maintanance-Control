@@ -184,3 +184,105 @@ export const mcOutlinedBtnSx: SxProps<Theme> = {
     borderColor: MC_COLORS.greenBorder,
   },
 };
+
+export const mcDataGridSx: SxProps<Theme> = {
+  border: 0,
+  borderRadius: 0,
+  bgcolor: 'transparent',
+  fontFamily: 'inherit',
+  '& .MuiDataGrid-columnHeaders': {
+    bgcolor: '#f3f6f4',
+    borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+  },
+  '& .MuiDataGrid-columnHeader': {
+    px: 1.75,
+    fontSize: 12.5,
+    fontWeight: 700,
+    color: MC_COLORS.textPrimary,
+    outline: 'none',
+  },
+  '& .MuiDataGrid-columnHeader:focus, & .MuiDataGrid-columnHeader:focus-within': {
+    outline: 'none',
+  },
+  '& .MuiDataGrid-columnHeaderTitle': {
+    fontWeight: 700,
+    fontSize: 12.5,
+    color: MC_COLORS.textPrimary,
+    whiteSpace: 'normal',
+    lineHeight: 1.3,
+  },
+  '& .MuiDataGrid-columnSeparator': {
+    display: 'none',
+  },
+  '& .MuiDataGrid-cell': {
+    px: 1.75,
+    py: 1,
+    borderTop: `1px solid ${MC_COLORS.cardBorder}`,
+    color: MC_COLORS.textPrimary,
+    fontSize: 13,
+    lineHeight: 1.4,
+    display: 'flex',
+    alignItems: 'center',
+    minWidth: 0,
+    outline: 'none',
+  },
+  '& .MuiDataGrid-cell--textLeft': {
+    justifyContent: 'flex-start',
+    textAlign: 'left',
+  },
+  '& .MuiDataGrid-cell--textCenter': {
+    justifyContent: 'center',
+    textAlign: 'center',
+  },
+  '& .MuiDataGrid-cell--textRight': {
+    justifyContent: 'flex-end',
+    textAlign: 'right',
+  },
+  '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': {
+    outline: 'none',
+  },
+  '& .MuiDataGrid-row': {
+    bgcolor: '#ffffff',
+  },
+  '& .MuiDataGrid-row:hover': {
+    bgcolor: '#f7fbf8',
+  },
+  '& .MuiDataGrid-row.mc-row-danger': {
+    bgcolor: MC_COLORS.overdueBg,
+  },
+  '& .MuiDataGrid-row.mc-row-danger:hover': {
+    bgcolor: '#fce4e4',
+  },
+  '& .MuiDataGrid-row.mc-row-interactive': {
+    cursor: 'pointer',
+  },
+  '& .MuiDataGrid-footerContainer': {
+    minHeight: 44,
+    borderTop: `1px dashed ${MC_COLORS.cardBorder}`,
+    bgcolor: '#fcfdfc',
+    color: MC_COLORS.textSecondary,
+  },
+  '& .MuiTablePagination-toolbar': {
+    minHeight: 44,
+    pl: 1.5,
+    pr: 1,
+  },
+  '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': {
+    fontSize: 12.5,
+    color: MC_COLORS.textSecondary,
+  },
+  '& .MuiDataGrid-overlay': {
+    bgcolor: 'rgba(255, 255, 255, 0.72)',
+    color: MC_COLORS.textMuted,
+    fontSize: 13,
+    fontWeight: 600,
+  },
+};
+
+export const mcDataGridLocaleText = {
+  noRowsLabel: 'ไม่พบข้อมูล',
+  noResultsOverlayLabel: 'ไม่พบข้อมูลที่ค้นหา',
+  paginationRowsPerPage: 'แถวต่อหน้า:',
+  paginationDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) =>
+    `${from}–${to} จาก ${count !== -1 ? count : `มากกว่า ${to}`}`,
+};

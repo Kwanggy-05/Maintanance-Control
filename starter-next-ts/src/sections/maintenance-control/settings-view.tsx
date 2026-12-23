@@ -1,5 +1,6 @@
 'use client';
 
+import type { GridColDef } from '@mui/x-data-grid';
 import type { MasterDataItem } from './mock-data';
 import type { AuditLogItem, SettingsAsset, SettingsPmPlan } from './types';
 
@@ -8,22 +9,23 @@ import { useRouter } from 'next/navigation';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
-import Table from '@mui/material/Table';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
+import { DataGrid } from '@mui/x-data-grid';
 import MenuItem from '@mui/material/MenuItem';
-import TableRow from '@mui/material/TableRow';
 import Snackbar from '@mui/material/Snackbar';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import TableContainer from '@mui/material/TableContainer';
 
 import { McPageShell } from './components/mc-shell';
-import { mcCardSx, MC_COLORS, mcPrimaryBtnSx } from './theme';
 import { createAsset, createPmPlan, createMasterData, generateDuePmTickets } from './api-client';
+import {
+  mcCardSx,
+  MC_COLORS,
+  mcDataGridSx,
+  mcPrimaryBtnSx,
+  mcDataGridLocaleText,
+} from './theme';
 
 // ----------------------------------------------------------------------
 
@@ -169,6 +171,159 @@ export function SettingsView({
     router.refresh();
   };
 
+  const masterColumns: GridColDef<MasterDataItem>[] = [
+    { field: 'group', headerName: 'หมวด', flex: 0.9, minWidth: 96 },
+    {
+      field: 'code',
+      headerName: 'รหัส',
+      flex: 0.85,
+      minWidth: 100,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.code}</Typography>
+      ),
+    },
+    { field: 'name', headerName: 'ชื่อ', flex: 1.6, minWidth: 180 },
+    { field: 'parentCode', headerName: 'รหัสแม่', flex: 0.85, minWidth: 96 },
+    { field: 'order', headerName: 'ลำดับ', flex: 0.6, minWidth: 72, align: 'right', headerAlign: 'right' },
+  ];
+
+  const assetColumns: GridColDef<SettingsAsset>[] = [
+    {
+      field: 'code',
+      headerName: 'รหัส',
+      flex: 0.8,
+      minWidth: 110,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.code}</Typography>
+      ),
+    },
+    { field: 'name', headerName: 'ชื่อ', flex: 1.5, minWidth: 170 },
+    {
+      field: 'model',
+      headerName: 'รุ่น / S/N',
+      flex: 1.2,
+      minWidth: 160,
+      renderCell: ({ row }) => [row.model, row.serial].filter(Boolean).join(' / ') || '-',
+    },
+    {
+      field: 'location',
+      headerName: 'สถานที่',
+      flex: 1.2,
+      minWidth: 160,
+      renderCell: ({ row }) =>
+        row.location ? `${row.location}${row.zone ? ` · ${row.zone}` : ''}` : row.zone || '-',
+    },
+    {
+      field: 'warrantyEnd',
+      headerName: 'ประกัน',
+      flex: 0.85,
+      minWidth: 105,
+      renderCell: ({ row }) => row.warrantyEnd || '-',
+    },
+  ];
+
+  const pmColumns: GridColDef<SettingsPmPlan>[] = [
+    {
+      field: 'asset',
+      headerName: 'อุปกรณ์',
+      flex: 1,
+      minWidth: 110,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.asset}</Typography>
+      ),
+    },
+    { field: 'name', headerName: 'ชื่อแผน', flex: 1.4, minWidth: 160 },
+    {
+      field: 'frequency',
+      headerName: 'ทุก',
+      flex: 0.6,
+      minWidth: 80,
+      renderCell: ({ row }) => `${row.frequency} วัน`,
+    },
+    {
+      field: 'nextDue',
+      headerName: 'กำหนดถัดไป',
+      flex: 0.85,
+      minWidth: 110,
+      renderCell: ({ row }) => row.nextDue || '-',
+    },
+    {
+      field: 'checklist',
+      headerName: 'Checklist',
+      flex: 1.8,
+      minWidth: 200,
+      renderCell: ({ row }) => (
+        <Typography
+          title={row.checklist || '-'}
+          sx={{
+            fontSize: 13,
+            lineHeight: 1.4,
+            width: '100%',
+            whiteSpace: 'normal',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {row.checklist || '-'}
+        </Typography>
+      ),
+    },
+  ];
+
+  const auditRows = auditLogs.map((log, index) => ({ ...log, id: String(index) }));
+
+  const auditColumns: GridColDef<AuditLogItem & { id: string }>[] = [
+    {
+      field: 'date',
+      headerName: 'วันเวลา',
+      flex: 0.9,
+      minWidth: 105,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.date}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.time}</Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'actor',
+      headerName: 'ผู้ดำเนินการ',
+      flex: 1,
+      minWidth: 130,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 600, fontSize: 13.5 }}>{row.actor}</Typography>
+      ),
+    },
+    { field: 'action', headerName: 'การกระทำ', flex: 0.9, minWidth: 130 },
+    { field: 'data', headerName: 'ข้อมูล', flex: 1.4, minWidth: 180 },
+    {
+      field: 'detail',
+      headerName: 'รายละเอียด',
+      flex: 2,
+      minWidth: 220,
+      renderCell: ({ row }) => (
+        <Typography
+          title={row.detail}
+          sx={{
+            color: MC_COLORS.textSecondary,
+            fontSize: 12.5,
+            lineHeight: 1.4,
+            width: '100%',
+            whiteSpace: 'normal',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {row.detail}
+        </Typography>
+      ),
+    },
+  ];
+
   return (
     <McPageShell
       title="ตั้งค่าระบบ"
@@ -263,28 +418,20 @@ export function SettingsView({
           </Box>
 
           <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
-            <TableContainer>
-              <Table>
-                <TableHead>
-                  <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                    {['หมวด', 'รหัส', 'ชื่อ', 'รหัสแม่', 'ลำดับ'].map((h) => (
-                      <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>{item.group}</TableCell>
-                      <TableCell sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{item.code}</TableCell>
-                      <TableCell>{item.name}</TableCell>
-                      <TableCell>{item.parentCode}</TableCell>
-                      <TableCell>{item.order}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DataGrid
+              rows={items}
+              columns={masterColumns}
+              getRowId={(row) => row.id}
+              autoHeight
+              disableRowSelectionOnClick
+              showToolbar={false}
+              rowHeight={52}
+              columnHeaderHeight={44}
+              pageSizeOptions={[10, 25, 50]}
+              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              sx={mcDataGridSx}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูล' }}
+            />
           </Box>
         </>
       )}
@@ -350,36 +497,20 @@ export function SettingsView({
           </Box>
 
           <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
-            <TableContainer>
-              <Table>
-                <TableHead>
-                  <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                    {['รหัส', 'ชื่อ', 'รุ่น / S/N', 'สถานที่', 'ประกัน'].map((h) => (
-                      <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {assets.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} sx={{ color: MC_COLORS.textMuted }}>ยังไม่มีข้อมูล</TableCell>
-                    </TableRow>
-                  ) : (
-                    assets.map((a) => (
-                      <TableRow key={a.id}>
-                        <TableCell sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{a.code}</TableCell>
-                        <TableCell>{a.name}</TableCell>
-                        <TableCell>{[a.model, a.serial].filter(Boolean).join(' / ') || '-'}</TableCell>
-                        <TableCell>
-                          {a.location ? `${a.location}${a.zone ? ` · ${a.zone}` : ''}` : a.zone || '-'}
-                        </TableCell>
-                        <TableCell>{a.warrantyEnd || '-'}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DataGrid
+              rows={assets}
+              columns={assetColumns}
+              getRowId={(row) => row.id}
+              autoHeight
+              disableRowSelectionOnClick
+              showToolbar={false}
+              rowHeight={52}
+              columnHeaderHeight={44}
+              pageSizeOptions={[10, 25, 50]}
+              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              sx={mcDataGridSx}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูล' }}
+            />
           </Box>
         </>
       )}
@@ -456,65 +587,39 @@ export function SettingsView({
           </Box>
 
           <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
-            <TableContainer>
-              <Table>
-                <TableHead>
-                  <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                    {['อุปกรณ์', 'ชื่อแผน', 'ทุก', 'กำหนดถัดไป', 'Checklist'].map((h) => (
-                      <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {pmPlans.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} sx={{ color: MC_COLORS.textMuted }}>ยังไม่มีข้อมูล</TableCell>
-                    </TableRow>
-                  ) : (
-                    pmPlans.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{p.asset}</TableCell>
-                        <TableCell>{p.name}</TableCell>
-                        <TableCell>{p.frequency} วัน</TableCell>
-                        <TableCell>{p.nextDue || '-'}</TableCell>
-                        <TableCell>{p.checklist || '-'}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DataGrid
+              rows={pmPlans}
+              columns={pmColumns}
+              getRowId={(row) => row.id}
+              autoHeight
+              disableRowSelectionOnClick
+              showToolbar={false}
+              rowHeight={62}
+              columnHeaderHeight={44}
+              pageSizeOptions={[10, 25, 50]}
+              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              sx={mcDataGridSx}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูล' }}
+            />
           </Box>
         </>
       )}
 
       {tab === 'audit' && (
         <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow sx={{ bgcolor: '#f8faf9' }}>
-                  {['วันเวลา', 'ผู้ดำเนินการ', 'การกระทำ', 'ข้อมูล', 'รายละเอียด'].map((h) => (
-                    <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5, color: MC_COLORS.textSecondary, borderBottom: `1px solid ${MC_COLORS.cardBorder}` }}>{h}</TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {auditLogs.map((log, idx) => (
-                  <TableRow key={idx}>
-                    <TableCell sx={{ verticalAlign: 'top' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{log.date}</Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{log.time}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ verticalAlign: 'top', fontWeight: 600 }}>{log.actor}</TableCell>
-                    <TableCell sx={{ verticalAlign: 'top' }}>{log.action}</TableCell>
-                    <TableCell sx={{ verticalAlign: 'top' }}>{log.data}</TableCell>
-                    <TableCell sx={{ verticalAlign: 'top', color: MC_COLORS.textSecondary, fontSize: 12.5 }}>{log.detail}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <DataGrid
+            rows={auditRows}
+            columns={auditColumns}
+            autoHeight
+            disableRowSelectionOnClick
+            showToolbar={false}
+            rowHeight={62}
+            columnHeaderHeight={44}
+            pageSizeOptions={[10, 25, 50]}
+            initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+            sx={mcDataGridSx}
+            localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีบันทึก Audit Log' }}
+          />
         </Box>
       )}
 

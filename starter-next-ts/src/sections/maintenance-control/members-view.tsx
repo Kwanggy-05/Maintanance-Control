@@ -1,5 +1,6 @@
 'use client';
 
+import type { GridColDef } from '@mui/x-data-grid';
 import type { MemberAccount } from './mock-data';
 
 import { useRouter } from 'next/navigation';
@@ -7,32 +8,34 @@ import { useMemo, useState, useEffect, type ReactNode } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
-import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import Dialog from '@mui/material/Dialog';
+import { DataGrid } from '@mui/x-data-grid';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
-import TableRow from '@mui/material/TableRow';
 import Snackbar from '@mui/material/Snackbar';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import TableContainer from '@mui/material/TableContainer';
 import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
-import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
+import {
+  mcCardSx,
+  MC_COLORS,
+  mcDataGridSx,
+  mcPrimaryBtnSx,
+  mcOutlinedBtnSx,
+  mcDataGridLocaleText,
+} from './theme';
 import {
   createMember,
   updateMember,
@@ -428,6 +431,157 @@ export function MembersView({
     router.refresh();
   };
 
+  const columns: GridColDef<MemberAccount>[] = [
+    {
+      field: 'online',
+      headerName: 'สถานะใช้งาน',
+      flex: 0.8,
+      minWidth: 92,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography
+            variant="caption"
+            sx={{ fontWeight: 800, color: row.online ? '#15803d' : MC_COLORS.textMuted, whiteSpace: 'nowrap' }}
+          >
+            ● {row.online ? 'Online' : 'Offline'}
+          </Typography>
+          <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textMuted, fontSize: 11 }}>
+            ล่าสุด {row.lastSeen}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'accountStatus',
+      headerName: 'สถานะบัญชี',
+      flex: 0.8,
+      minWidth: 116,
+      renderCell: ({ row }) => (
+        <Select
+          size="small"
+          value={row.accountStatus}
+          onChange={(e) => handleStatusChange(row.id, e.target.value as MemberAccount['accountStatus'])}
+          sx={{ borderRadius: '10px', minWidth: 112, fontSize: 13 }}
+        >
+          <MenuItem value="ใช้งาน">ใช้งาน</MenuItem>
+          <MenuItem value="ระงับชั่วคราว">ระงับชั่วคราว</MenuItem>
+        </Select>
+      ),
+    },
+    {
+      field: 'employeeCode',
+      headerName: 'รหัสพนักงาน',
+      flex: 0.75,
+      minWidth: 112,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 800, fontSize: 13.5 }}>{row.employeeCode}</Typography>
+      ),
+    },
+    {
+      field: 'fullName',
+      headerName: 'ชื่อผู้ใช้งาน',
+      flex: 1.2,
+      minWidth: 140,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.fullName}</Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ชื่อเล่น {row.nickname}</Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'department',
+      headerName: 'แผนก / ตำแหน่ง',
+      flex: 1.3,
+      minWidth: 148,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.department}</Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, display: 'block' }}>{row.position}</Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{row.section}</Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'phone',
+      headerName: 'เบอร์โทร',
+      flex: 0.75,
+      minWidth: 92,
+    },
+    {
+      field: 'roles',
+      headerName: 'สิทธิ์ (เลือกได้หลายสิทธิ์)',
+      flex: 1.3,
+      minWidth: 196,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            columnGap: 1,
+            alignItems: 'center',
+            width: '100%',
+          }}
+        >
+          {ROLE_OPTIONS.map((role) => (
+            <FormControlLabel
+              key={role.key}
+              sx={{ m: 0, '& .MuiFormControlLabel-label': { minWidth: 0 } }}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={row.roles[role.key]}
+                  onChange={() => toggleRole(row.id, role.key)}
+                  sx={{ p: 0.5, mr: 0.5, '&.Mui-checked': { color: MC_COLORS.greenPrimary } }}
+                />
+              }
+              label={<Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: 11.5 }}>{role.label}</Typography>}
+            />
+          ))}
+        </Box>
+      ),
+    },
+    {
+      field: 'actions',
+      headerName: 'จัดการ',
+      flex: 1.15,
+      minWidth: 200,
+      sortable: false,
+      filterable: false,
+      disableColumnMenu: true,
+      renderCell: ({ row }) => (
+        <Stack direction="row" spacing={1} alignItems="center">
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => openEdit(row)}
+            sx={{ ...mcOutlinedBtnSx, px: 1.25, py: 0.5, fontSize: 11.5, whiteSpace: 'nowrap' }}
+          >
+            แก้ไขข้อมูล
+          </Button>
+          <Button
+            size="small"
+            onClick={() => openResetPassword(row)}
+            sx={{
+              bgcolor: MC_COLORS.yellowSoft,
+              border: `1px solid ${MC_COLORS.yellowBorder}`,
+              color: MC_COLORS.yellowText,
+              fontWeight: 700,
+              borderRadius: '10px',
+              px: 1.25,
+              py: 0.5,
+              fontSize: 11.5,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            รีเซ็ตรหัสผ่าน
+          </Button>
+        </Stack>
+      ),
+    },
+  ];
+
   return (
     <McPageShell
       title="บัญชีสมาชิก"
@@ -484,96 +638,20 @@ export function MembersView({
           </Button>
         </Stack>
 
-        <TableContainer>
-          <Table sx={{ minWidth: 1020 }}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                {['สถานะใช้งาน', 'สถานะบัญชี', 'รหัสพนักงาน', 'ชื่อผู้ใช้งาน', 'แผนก / ตำแหน่ง', 'เบอร์โทร', 'สิทธิ์ (เลือกได้หลายสิทธิ์)', 'จัดการ'].map((h) => (
-                  <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filtered.map((m) => (
-                <TableRow key={m.id} sx={{ '& td': { verticalAlign: 'middle' } }}>
-                  <TableCell>
-                    <Typography variant="caption" sx={{ fontWeight: 800, color: m.online ? '#15803d' : MC_COLORS.textMuted }}>
-                      ● {m.online ? 'Online' : 'Offline'}
-                    </Typography>
-                    <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textMuted, fontSize: 11 }}>
-                      ล่าสุด {m.lastSeen}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Select
-                      size="small"
-                      value={m.accountStatus}
-                      onChange={(e) => handleStatusChange(m.id, e.target.value as MemberAccount['accountStatus'])}
-                      sx={{ borderRadius: '10px', minWidth: 100 }}
-                    >
-                      <MenuItem value="ใช้งาน">ใช้งาน</MenuItem>
-                      <MenuItem value="ระงับชั่วคราว">ระงับชั่วคราว</MenuItem>
-                    </Select>
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 800 }}>{m.employeeCode}</TableCell>
-                  <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{m.fullName}</Typography>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ชื่อเล่น {m.nickname}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{m.department}</Typography>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, display: 'block' }}>{m.position}</Typography>
-                    <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{m.section}</Typography>
-                  </TableCell>
-                  <TableCell>{m.phone}</TableCell>
-                  <TableCell>
-                    <Stack spacing={0}>
-                      {ROLE_OPTIONS.map((role) => (
-                        <FormControlLabel
-                          key={role.key}
-                          sx={{ my: -0.4 }}
-                          control={
-                            <Checkbox
-                              size="small"
-                              checked={m.roles[role.key]}
-                              onChange={() => toggleRole(m.id, role.key)}
-                              sx={{ '&.Mui-checked': { color: MC_COLORS.greenPrimary } }}
-                            />
-                          }
-                          label={<Typography variant="caption" sx={{ fontWeight: 600 }}>{role.label}</Typography>}
-                        />
-                      ))}
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    <Stack direction="row" spacing={1}>
-                      <Button size="small" variant="outlined" onClick={() => openEdit(m)} sx={{ ...mcOutlinedBtnSx, px: 1.5, py: 0.5, fontSize: 12 }}>
-                        แก้ไขข้อมูล
-                      </Button>
-                      <Button
-                        size="small"
-                        onClick={() => openResetPassword(m)}
-                        sx={{
-                          bgcolor: MC_COLORS.yellowSoft,
-                          border: `1px solid ${MC_COLORS.yellowBorder}`,
-                          color: MC_COLORS.yellowText,
-                          fontWeight: 700,
-                          borderRadius: '10px',
-                          px: 1.5,
-                          py: 0.5,
-                          fontSize: 12,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        รีเซ็ตรหัสผ่าน
-                      </Button>
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DataGrid
+          rows={filtered}
+          columns={columns}
+          getRowId={(row) => row.id}
+          autoHeight
+          disableRowSelectionOnClick
+          showToolbar={false}
+          rowHeight={78}
+          columnHeaderHeight={44}
+          pageSizeOptions={[10, 25, 50]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          sx={mcDataGridSx}
+          localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบบัญชีสมาชิกที่ค้นหา' }}
+        />
       </Box>
 
       <Dialog

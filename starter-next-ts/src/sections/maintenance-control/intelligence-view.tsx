@@ -1,20 +1,16 @@
 'use client';
 
+import type { GridColDef } from '@mui/x-data-grid';
 import type { IntelligenceData } from './types';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
-import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
-import TableRow from '@mui/material/TableRow';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
+import { DataGrid } from '@mui/x-data-grid';
 import Typography from '@mui/material/Typography';
-import TableContainer from '@mui/material/TableContainer';
 
-import { mcCardSx, MC_COLORS } from './theme';
 import { McPageShell } from './components/mc-shell';
+import { mcCardSx, MC_COLORS, mcDataGridSx, mcDataGridLocaleText } from './theme';
 
 // ----------------------------------------------------------------------
 
@@ -23,6 +19,60 @@ export function IntelligenceView({ data }: { data: IntelligenceData }) {
   const suggestions = [...machines].sort(
     (a, b) => b.repeatCount - a.repeatCount || b.breakdowns - a.breakdowns
   );
+
+  const columns: GridColDef<IntelligenceData['machines'][number]>[] = [
+    {
+      field: 'name',
+      headerName: 'เครื่องจักร/จุดงาน',
+      flex: 1.6,
+      minWidth: 190,
+      renderCell: ({ row }) => (
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{row.name}</Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+            {row.subtitle}
+          </Typography>
+        </Box>
+      ),
+    },
+    {
+      field: 'breakdowns',
+      headerName: 'เสีย',
+      flex: 0.65,
+      minWidth: 68,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>{row.breakdowns}</Typography>
+      ),
+    },
+    {
+      field: 'closed',
+      headerName: 'ปิดแล้ว',
+      flex: 0.65,
+      minWidth: 72,
+      align: 'right',
+      headerAlign: 'right',
+    },
+    {
+      field: 'mttrHours',
+      headerName: 'MTTR',
+      flex: 0.75,
+      minWidth: 80,
+      align: 'right',
+      headerAlign: 'right',
+      valueFormatter: (value: number) => `${value.toFixed(1)} ชม.`,
+    },
+    {
+      field: 'mtbfHours',
+      headerName: 'MTBF',
+      flex: 0.75,
+      minWidth: 80,
+      align: 'right',
+      headerAlign: 'right',
+      valueFormatter: (value: number | null) => (value ? `${value.toFixed(1)} ชม.` : '-'),
+    },
+  ];
 
   return (
     <McPageShell
@@ -63,43 +113,20 @@ export function IntelligenceView({ data }: { data: IntelligenceData }) {
               </Typography>
             </Box>
 
-            <TableContainer>
-              <Table sx={{ minWidth: 640 }}>
-                <TableHead>
-                  <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                    {['เครื่องจักร/จุดงาน', 'เสีย', 'ปิดแล้ว', 'MTTR', 'MTBF'].map((h) => (
-                      <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>
-                        {h}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {machines.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} sx={{ color: MC_COLORS.textMuted }}>
-                        ยังไม่มีข้อมูลอุปกรณ์
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    machines.map((m) => (
-                      <TableRow key={m.id} hover>
-                        <TableCell>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>{m.name}</Typography>
-                          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
-                            {m.subtitle}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>{m.breakdowns}</TableCell>
-                        <TableCell>{m.closed}</TableCell>
-                        <TableCell>{m.mttrHours.toFixed(1)} ชม.</TableCell>
-                        <TableCell>{m.mtbfHours ? `${m.mtbfHours.toFixed(1)} ชม.` : '-'}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DataGrid
+              rows={machines}
+              columns={columns}
+              getRowId={(row) => row.id}
+              autoHeight
+              disableRowSelectionOnClick
+              showToolbar={false}
+              rowHeight={60}
+              columnHeaderHeight={44}
+              pageSizeOptions={[10, 25, 50]}
+              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              sx={mcDataGridSx}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูลอุปกรณ์' }}
+            />
           </Box>
         </Grid>
 

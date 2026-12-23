@@ -1,5 +1,6 @@
 'use client';
 
+import type { GridColDef } from '@mui/x-data-grid';
 import type { SparePartItem, StockMovement } from './mock-data';
 
 import { useRouter } from 'next/navigation';
@@ -7,33 +8,35 @@ import { useRef, useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
-import Table from '@mui/material/Table';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
-import TableRow from '@mui/material/TableRow';
+import { DataGrid } from '@mui/x-data-grid';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import TableContainer from '@mui/material/TableContainer';
 
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { SparePartPrintPanel } from './spare-part-print-panel';
-import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
 import { createSparePart, receiveStockBatch, receiveStockByBarcode } from './api-client';
 import {
   calculatePartCost,
   type SparePartPriceMode,
   DEFAULT_STORAGE_LOCATION,
 } from './spare-part-pricing';
+import {
+  mcCardSx,
+  MC_COLORS,
+  mcDataGridSx,
+  mcPrimaryBtnSx,
+  mcOutlinedBtnSx,
+  mcDataGridLocaleText,
+} from './theme';
 
 // ----------------------------------------------------------------------
 
@@ -329,6 +332,128 @@ export function SparePartsView({
       setBusy(false);
     }
   };
+
+  const stockRows = filteredParts.map((p, idx) => ({ ...p, seq: idx + 1 }));
+
+  const stockColumns: GridColDef<SparePartItem & { seq: number }>[] = [
+    {
+      field: 'seq',
+      headerName: 'ลำดับ',
+      flex: 0.5,
+      minWidth: 48,
+      align: 'right',
+      headerAlign: 'right',
+    },
+    {
+      field: 'code',
+      headerName: 'รหัส',
+      flex: 0.9,
+      minWidth: 88,
+      renderCell: ({ row }) => (
+        <Typography sx={{ fontWeight: 700, color: MC_COLORS.greenDark }}>{row.code}</Typography>
+      ),
+    },
+    {
+      field: 'name',
+      headerName: 'ชื่ออะไหล่',
+      flex: 1.8,
+      minWidth: 150,
+      renderCell: ({ row }) => (
+        <Typography noWrap title={row.name} sx={{ fontWeight: 600, width: '100%' }}>
+          {row.name}
+        </Typography>
+      ),
+    },
+    { field: 'unit', headerName: 'หน่วยนับ', flex: 0.65, minWidth: 60 },
+    { field: 'barcode', headerName: 'บาร์โค้ด', flex: 1.05, minWidth: 108 },
+    {
+      field: 'costPerUnit',
+      headerName: 'ต้นทุน/หน่วย',
+      flex: 0.9,
+      minWidth: 92,
+      align: 'right',
+      headerAlign: 'right',
+      valueFormatter: (value: number) => `฿${value.toLocaleString()}`,
+    },
+    {
+      field: 'reorderPoint',
+      headerName: 'จุดสั่งซื้อ',
+      flex: 0.7,
+      minWidth: 70,
+      align: 'right',
+      headerAlign: 'right',
+    },
+    {
+      field: 'stockQty',
+      headerName: 'คงเหลือ',
+      flex: 0.75,
+      minWidth: 74,
+      align: 'center',
+      headerAlign: 'center',
+      renderCell: ({ row }) => (
+        <Box
+          component="span"
+          sx={{
+            display: 'inline-block',
+            px: 1.5,
+            py: 0.3,
+            borderRadius: 99,
+            fontWeight: 800,
+            fontSize: 12,
+            bgcolor: row.stockQty <= row.reorderPoint ? '#fee2e2' : '#dcfce7',
+            color: row.stockQty <= row.reorderPoint ? '#b91c1c' : '#15803d',
+          }}
+        >
+          {row.stockQty}
+        </Box>
+      ),
+    },
+  ];
+
+  const movementColumns: GridColDef<StockMovement>[] = [
+    { field: 'timestamp', headerName: 'วันเวลา', flex: 1.1, minWidth: 114 },
+    {
+      field: 'partName',
+      headerName: 'รายการ',
+      flex: 1.5,
+      minWidth: 140,
+      renderCell: ({ row }) => (
+        <Typography noWrap title={row.partName} sx={{ fontWeight: 700, width: '100%' }}>
+          {row.partName}
+        </Typography>
+      ),
+    },
+    { field: 'type', headerName: 'ประเภท', flex: 0.85, minWidth: 86 },
+    {
+      field: 'change',
+      headerName: 'เปลี่ยนแปลง',
+      flex: 0.8,
+      minWidth: 82,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: ({ row }) => (
+        <Typography
+          sx={{
+            fontWeight: 800,
+            fontSize: 13.5,
+            color: row.change > 0 ? '#15803d' : '#c2410c',
+          }}
+        >
+          {row.change > 0 ? `+${row.change}` : row.change}
+        </Typography>
+      ),
+    },
+    {
+      field: 'balance',
+      headerName: 'คงเหลือ',
+      flex: 0.7,
+      minWidth: 70,
+      align: 'right',
+      headerAlign: 'right',
+    },
+    { field: 'refDoc', headerName: 'เอกสารอ้างอิง', flex: 1, minWidth: 104 },
+    { field: 'actor', headerName: 'ผู้ดำเนินการ', flex: 0.9, minWidth: 90 },
+  ];
 
   return (
     <McPageShell
@@ -1051,46 +1176,20 @@ export function SparePartsView({
           </Typography>
         </Stack>
 
-        <TableContainer>
-          <Table sx={{ minWidth: 820 }}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                {['ลำดับ', 'รหัส', 'ชื่ออะไหล่', 'หน่วยนับ', 'บาร์โค้ด', 'ต้นทุน/หน่วย', 'จุดสั่งซื้อ', 'คงเหลือ'].map((h) => (
-                  <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredParts.map((p, idx) => (
-                <TableRow key={p.id} hover>
-                  <TableCell>{idx + 1}</TableCell>
-                  <TableCell sx={{ fontWeight: 700, color: MC_COLORS.greenDark }}>{p.code}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{p.name}</TableCell>
-                  <TableCell>{p.unit}</TableCell>
-                  <TableCell>{p.barcode}</TableCell>
-                  <TableCell>฿{p.costPerUnit.toLocaleString()}</TableCell>
-                  <TableCell>{p.reorderPoint}</TableCell>
-                  <TableCell>
-                    <Box
-                      sx={{
-                        display: 'inline-block',
-                        px: 1.5,
-                        py: 0.3,
-                        borderRadius: 99,
-                        fontWeight: 800,
-                        fontSize: 12,
-                        bgcolor: p.stockQty <= p.reorderPoint ? '#fee2e2' : '#dcfce7',
-                        color: p.stockQty <= p.reorderPoint ? '#b91c1c' : '#15803d',
-                      }}
-                    >
-                      {p.stockQty}
-                    </Box>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DataGrid
+          rows={stockRows}
+          columns={stockColumns}
+          getRowId={(row) => row.id}
+          autoHeight
+          disableRowSelectionOnClick
+          showToolbar={false}
+          rowHeight={52}
+          columnHeaderHeight={44}
+          pageSizeOptions={[10, 25, 50]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          sx={mcDataGridSx}
+          localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบอะไหล่ที่ค้นหา' }}
+        />
       </Box>
 
       {/* Stock Ledger matching 23.png */}
@@ -1103,32 +1202,20 @@ export function SparePartsView({
           <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>รับเข้า เบิกใช้ และปรับยอด พร้อมผู้ดำเนินการและเอกสารอ้างอิง</Typography>
         </Box>
 
-        <TableContainer>
-          <Table sx={{ minWidth: 760 }}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: '#f3f6f4' }}>
-                {['วันเวลา', 'รายการ', 'ประเภท', 'เปลี่ยนแปลง', 'คงเหลือ', 'เอกสารอ้างอิง', 'ผู้ดำเนินการ'].map((h) => (
-                  <TableCell key={h} sx={{ fontWeight: 700, fontSize: 12.5 }}>{h}</TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {movements.map((m) => (
-                <TableRow key={m.id}>
-                  <TableCell>{m.timestamp}</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>{m.partName}</TableCell>
-                  <TableCell>{m.type}</TableCell>
-                  <TableCell sx={{ fontWeight: 800, color: m.change > 0 ? '#15803d' : '#c2410c' }}>
-                    {m.change > 0 ? `+${m.change}` : m.change}
-                  </TableCell>
-                  <TableCell>{m.balance}</TableCell>
-                  <TableCell>{m.refDoc}</TableCell>
-                  <TableCell>{m.actor}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DataGrid
+          rows={movements}
+          columns={movementColumns}
+          getRowId={(row) => row.id}
+          autoHeight
+          disableRowSelectionOnClick
+          showToolbar={false}
+          rowHeight={52}
+          columnHeaderHeight={44}
+          pageSizeOptions={[10, 25, 50]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          sx={mcDataGridSx}
+          localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีการเคลื่อนไหวสต๊อก' }}
+        />
       </Box>
 
         </>
