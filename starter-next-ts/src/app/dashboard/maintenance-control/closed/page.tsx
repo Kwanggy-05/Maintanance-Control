@@ -1,13 +1,10 @@
-import { CONFIG } from 'src/global-config';
+import { redirect } from 'next/navigation';
 
-import { getTickets } from 'src/sections/maintenance-control/api-server';
-import { ClosedJobsView } from 'src/sections/maintenance-control/closed-view';
+import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `ปิดงานแล้ว | Maintenance Control - ${CONFIG.appName}` };
-
-export default async function Page() {
-  const tickets = await getTickets();
-  return <ClosedJobsView initialTickets={tickets} />;
+// Now the "ปิดงาน" filter of the tracking tab; keep old links working.
+export default function Page() {
+  redirect(`${paths.dashboard.maintenanceControl.root}?tab=tracking&status=closed`);
 }

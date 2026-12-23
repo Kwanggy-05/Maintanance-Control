@@ -52,9 +52,7 @@ export const paths = {
     },
     maintenanceControl: {
       root: `${ROOTS.DASHBOARD}/maintenance-control`,
-      accept: `${ROOTS.DASHBOARD}/maintenance-control/accept`,
-      overview: `${ROOTS.DASHBOARD}/maintenance-control/overview`,
-      closed: `${ROOTS.DASHBOARD}/maintenance-control/closed`,
+      overview: `${ROOTS.DASHBOARD}/maintenance-control?tab=overview`,
       realtimeReport: `${ROOTS.DASHBOARD}/maintenance-control/realtime-report`,
       history: `${ROOTS.DASHBOARD}/maintenance-control/history`,
       tvRealtime: `${ROOTS.DASHBOARD}/maintenance-control/tv-realtime`,

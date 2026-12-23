@@ -1,19 +1,27 @@
 import { CONFIG } from 'src/global-config';
 
-import { getTickets } from 'src/sections/maintenance-control/api-server';
-import { TrackingView } from 'src/sections/maintenance-control/tracking-view';
+import { RepairTicketsView } from 'src/sections/maintenance-control/repair-tickets/repair-tickets-view';
+import {
+  getTickets,
+  getDbStatus,
+  getSpareParts,
+} from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 
 export const metadata = { title: `ติดตามใบแจ้งซ่อม | Maintenance Control - ${CONFIG.appName}` };
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ status?: string | string[] }>;
-}) {
-  const [tickets, params] = await Promise.all([getTickets(), searchParams]);
-  const statusParam = params.status;
-  const initialStatus = Array.isArray(statusParam) ? statusParam[0] : statusParam;
-  return <TrackingView initialTickets={tickets} initialStatus={initialStatus} />;
+export default async function Page() {
+  const [tickets, parts, dbStatus] = await Promise.all([
+    getTickets(),
+    getSpareParts().catch(() => []),
+    getDbStatus().catch(() => ({ connected: false })),
+  ]);
+  return (
+    <RepairTicketsView
+      initialTickets={tickets}
+      lowStockCount={parts.filter((p) => p.stockQty <= p.reorderPoint).length}
+      dbConnected={dbStatus.connected}
+    />
+  );
 }
