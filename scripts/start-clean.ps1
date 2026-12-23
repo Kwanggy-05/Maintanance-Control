@@ -82,6 +82,15 @@ $node = (Get-Command node -ErrorAction Stop).Source
 $nextBin = Join-Path $frontendRoot 'node_modules\next\dist\bin\next'
 $buildId = Join-Path $frontendRoot '.next-fresh\BUILD_ID'
 
+if ($Rebuild -and (Test-PortListening $frontendPort)) {
+  $connections = Get-NetTCPConnection -State Listen -LocalPort $frontendPort -ErrorAction SilentlyContinue
+  foreach ($processId in ($connections | Select-Object -ExpandProperty OwningProcess -Unique)) {
+    Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+    Write-Host "Stopped frontend process $processId for rebuild"
+  }
+  Start-Sleep -Milliseconds 500
+}
+
 if ($Rebuild -or -not (Test-Path -LiteralPath $buildId)) {
   Write-Host 'Building clean frontend (.next-fresh)...'
   Push-Location $frontendRoot

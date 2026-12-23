@@ -33,8 +33,12 @@
 # เริ่ม (สร้าง build ถ้ายังไม่มี)
 powershell -ExecutionPolicy Bypass -File "C:\starter-next-ts 2\scripts\start-clean.ps1"
 
-# บังคับ build ใหม่หลังแก้โค้ด แล้วค่อยเริ่ม
+# บังคับ build ใหม่หลังแก้โค้ด frontend แล้วเริ่ม frontend ใหม่ (หยุด frontend 8085 เดิมให้อัตโนมัติ)
 powershell -ExecutionPolicy Bypass -File "C:\starter-next-ts 2\scripts\start-clean.ps1" -Rebuild
+
+# ถ้าแก้โค้ด backend ให้หยุดแล้วเริ่มใหม่ทั้งชุด
+powershell -ExecutionPolicy Bypass -File "C:\starter-next-ts 2\scripts\stop-clean.ps1"
+powershell -ExecutionPolicy Bypass -File "C:\starter-next-ts 2\scripts\start-clean.ps1"
 
 # หยุดเฉพาะ clean instance (พอร์ต 3002 และ 8085)
 powershell -ExecutionPolicy Bypass -File "C:\starter-next-ts 2\scripts\stop-clean.ps1"
