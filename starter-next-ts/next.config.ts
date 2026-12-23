@@ -21,6 +21,7 @@ const backendUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 
 const nextConfig: NextConfig = {
   trailingSlash: true,
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   output: isStaticExport ? 'export' : undefined,
   env: {
     BUILD_STATIC_EXPORT: JSON.stringify(isStaticExport),
