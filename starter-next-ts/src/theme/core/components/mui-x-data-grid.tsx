@@ -4,7 +4,7 @@ import type { Theme, CSSObject, Components } from '@mui/material/styles';
 
 import { varAlpha } from 'minimal-shared/utils';
 
-import { gridClasses } from '@mui/x-data-grid';
+import { gridClasses } from '@mui/x-data-grid/constants';
 import { listClasses } from '@mui/material/List';
 import { paperClasses } from '@mui/material/Paper';
 import { iconButtonClasses } from '@mui/material/IconButton';

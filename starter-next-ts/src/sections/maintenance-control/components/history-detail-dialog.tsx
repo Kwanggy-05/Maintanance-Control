@@ -68,9 +68,6 @@ export function HistoryDetailDialog({
           <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
             {ticket.id}
           </Typography>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-            {ticket.issue}
-          </Typography>
         </Box>
         <IconButton size="small" onClick={onClose} aria-label="ปิดรายละเอียด">
           <Iconify icon="mingcute:close-line" width={20} />

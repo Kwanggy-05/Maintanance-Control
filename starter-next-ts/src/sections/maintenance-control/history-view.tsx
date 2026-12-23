@@ -269,22 +269,37 @@ export function HistoryView({
       flex: 2,
       minWidth: 210,
       renderCell: ({ row }) => (
-        <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ minWidth: 0, width: '100%', overflow: 'hidden' }}>
           <Typography
             title={row.issue}
             sx={{
               fontWeight: 700,
               fontSize: 13.5,
               lineHeight: 1.4,
+              width: '100%',
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              overflowWrap: 'anywhere',
+              wordBreak: 'break-word',
             }}
           >
             {row.issue}
           </Typography>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+          <Typography
+            variant="caption"
+            title={`${row.reporterName} · ${row.reporterDept}`}
+            sx={{
+              display: 'block',
+              width: '100%',
+              color: MC_COLORS.textSecondary,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
             {row.reporterName} · {row.reporterDept}
           </Typography>
         </Box>
