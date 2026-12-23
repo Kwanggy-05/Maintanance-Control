@@ -14,12 +14,13 @@ import Snackbar from '@mui/material/Snackbar';
 import { useTheme } from '@mui/material/styles';
 import { iconButtonClasses } from '@mui/material/IconButton';
 
-import { _contacts, _notifications } from 'src/_mock';
+import { _contacts } from 'src/_mock';
 
 import { Logo } from 'src/components/logo';
 import { useSettingsContext } from 'src/components/settings';
 
 import { NewTicketModal } from 'src/sections/maintenance-control/components/new-ticket-modal';
+import { NotificationsBell } from 'src/sections/maintenance-control/components/notifications-bell';
 
 import { useMockedUser } from 'src/auth/hooks';
 
@@ -38,7 +39,6 @@ import { ContactsPopover } from '../components/contacts-popover';
 import { WorkspacesPopover } from '../components/workspaces-popover';
 import { navData as dashboardNavData } from '../nav-config-dashboard';
 import { dashboardLayoutVars, dashboardNavColorVars } from './css-vars';
-import { NotificationsDrawer } from '../components/notifications-drawer';
 import { MainSection, layoutClasses, HeaderSection, LayoutSection } from '../core';
 
 // ----------------------------------------------------------------------
@@ -184,7 +184,7 @@ export function DashboardLayout({
           />
 
           {/** @slot Notifications popover */}
-          <NotificationsDrawer data={_notifications} />
+          <NotificationsBell />
 
           {/** @slot Contacts popover */}
           <ContactsPopover data={_contacts} />
