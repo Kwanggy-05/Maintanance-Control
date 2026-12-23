@@ -15,20 +15,22 @@ import TableContainer from '@mui/material/TableContainer';
 
 import { StatusPill } from './status-legend';
 import { MC_COLORS, mcOutlinedBtnSx } from '../theme';
+import { useMcCurrentUser } from '../context/current-user-context';
+import { isOpen, canHandleTickets } from '../repair-tickets/shared/utils';
 
 // ----------------------------------------------------------------------
 
 type TicketTableProps = {
   tickets: RepairTicket[];
-  actionLabel?: 'อัปเดตงาน' | 'ดูสถานะ';
   onAction: (ticket: RepairTicket) => void;
 };
 
 export function McTicketTable({
   tickets,
-  actionLabel = 'อัปเดตงาน',
   onAction,
 }: TicketTableProps) {
+  const canHandle = canHandleTickets(useMcCurrentUser());
+
   return (
     <TableContainer>
       <Table sx={{ minWidth: 980 }}>
@@ -71,6 +73,7 @@ export function McTicketTable({
           ) : (
             tickets.map((row) => {
               const isOverdueRow = Boolean(row.carriedOver) && row.status !== 'closed' && row.status !== 'cancelled';
+              const canAct = canHandle && isOpen(row);
               return (
                 <TableRow
                   key={row.id}
@@ -200,7 +203,7 @@ export function McTicketTable({
                   </TableCell>
 
                   <TableCell>
-                    {actionLabel === 'อัปเดตงาน' ? (
+                    {canAct ? (
                       <Button
                         size="small"
                         onClick={() => onAction(row)}
@@ -216,7 +219,7 @@ export function McTicketTable({
                           '&:hover': { bgcolor: '#ffefc2' },
                         }}
                       >
-                        อัปเดตงาน
+                        {row.status === 'waiting' ? 'รับงาน' : 'อัปเดตงาน'}
                       </Button>
                     ) : (
                       <Button

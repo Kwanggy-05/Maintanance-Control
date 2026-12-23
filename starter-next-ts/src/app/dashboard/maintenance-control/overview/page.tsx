@@ -1,29 +1,10 @@
-import { CONFIG } from 'src/global-config';
+import { redirect } from 'next/navigation';
 
-import { OverviewView } from 'src/sections/maintenance-control/overview-view';
-import {
-  getTickets,
-  getDbStatus,
-  getSpareParts,
-} from 'src/sections/maintenance-control/api-server';
+import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `ภาพรวมงานซ่อม | Maintenance Control - ${CONFIG.appName}` };
-
-export default async function Page() {
-  const [tickets, parts, dbStatus] = await Promise.all([
-    getTickets().catch(() => []),
-    getSpareParts().catch(() => []),
-    getDbStatus().catch(() => ({ connected: false })),
-  ]);
-  const dbConnected = dbStatus.connected;
-  const lowStockCount = parts.filter((p) => p.stockQty <= p.reorderPoint).length;
-  return (
-    <OverviewView
-      initialTickets={tickets}
-      lowStockCount={lowStockCount}
-      dbConnected={dbConnected}
-    />
-  );
+// Now a tab of ติดตามใบแจ้งซ่อม; keep old links working.
+export default function Page() {
+  redirect(`${paths.dashboard.maintenanceControl.root}?tab=overview`);
 }

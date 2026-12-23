@@ -1,13 +1,10 @@
-import { CONFIG } from 'src/global-config';
+import { redirect } from 'next/navigation';
 
-import { getTickets } from 'src/sections/maintenance-control/api-server';
-import { AcceptJobView } from 'src/sections/maintenance-control/accept-view';
+import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `รับงานซ่อม | Maintenance Control - ${CONFIG.appName}` };
-
-export default async function Page() {
-  const tickets = await getTickets();
-  return <AcceptJobView initialTickets={tickets} />;
+// Now the "รอช่างรับ" filter of the tracking tab; keep old links working.
+export default function Page() {
+  redirect(`${paths.dashboard.maintenanceControl.root}?tab=tracking&status=waiting`);
 }
