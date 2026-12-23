@@ -2,7 +2,7 @@
 
 import type { RepairTicket } from '../mock-data';
 
-import { useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
@@ -36,13 +36,28 @@ export function RepairTicketsView({ initialTickets, lowStockCount, dbConnected }
   const searchParams = useSearchParams();
   const [tickets, setTickets] = useState(initialTickets);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
+  const openedTicketRef = useRef<string | null>(null);
 
   const tab = TABS.find((t) => t.value === searchParams.get('tab'))?.value ?? 'tracking';
   const status = parseStatusGroup(searchParams.get('status'));
+  const ticketId = searchParams.get('ticket');
 
   useEffect(() => {
     setTickets(initialTickets);
   }, [initialTickets]);
+
+  useEffect(() => {
+    if (!ticketId) {
+      openedTicketRef.current = null;
+      return;
+    }
+    if (openedTicketRef.current === ticketId) return;
+    const match = tickets.find((t) => String(t.id) === ticketId);
+    if (match) {
+      openedTicketRef.current = ticketId;
+      setSelected(match);
+    }
+  }, [ticketId, tickets]);
 
   // Not router.refresh(): if the backend is down it would replace the page, and an open form, with an error.
   useEffect(() => {
@@ -72,6 +87,15 @@ export function RepairTicketsView({ initialTickets, lowStockCount, dbConnected }
   const handleTicketUpdated = (updated: RepairTicket) => {
     setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     setSelected(updated);
+  };
+
+  const handleCloseTicket = () => {
+    setSelected(null);
+    if (!ticketId) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete('ticket');
+    const query = params.toString();
+    window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
   };
 
   return (
@@ -120,7 +144,7 @@ export function RepairTicketsView({ initialTickets, lowStockCount, dbConnected }
 
       <TicketDetailModal
         ticket={selected}
-        onClose={() => setSelected(null)}
+        onClose={handleCloseTicket}
         onUpdated={handleTicketUpdated}
       />
     </McPageShell>
