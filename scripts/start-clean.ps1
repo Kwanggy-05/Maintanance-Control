@@ -77,6 +77,7 @@ foreach ($key in $backendEnv.Keys) {
 
 [Environment]::SetEnvironmentVariable('NEXT_DIST_DIR', '.next-fresh', 'Process')
 [Environment]::SetEnvironmentVariable('API_INTERNAL_URL', "http://localhost:$backendPort", 'Process')
+[Environment]::SetEnvironmentVariable('NEXT_PUBLIC_CLEAN_INSTANCE', '1', 'Process')
 
 $node = (Get-Command node -ErrorAction Stop).Source
 $nextBin = Join-Path $frontendRoot 'node_modules\next\dist\bin\next'

@@ -39,6 +39,11 @@ export const SignInSchema = z.object({
 
 // ----------------------------------------------------------------------
 
+const DEFAULT_CREDENTIALS =
+  process.env.NEXT_PUBLIC_CLEAN_INSTANCE === '1'
+    ? { employeeCode: 'admin', password: '1234' }
+    : { employeeCode: 'demo@minimals.cc', password: '@2Minimal' };
+
 export function JwtSignInView() {
   const router = useRouter();
 
@@ -49,8 +54,8 @@ export function JwtSignInView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const defaultValues: SignInSchemaType = {
-    employeeCode: 'demo@minimals.cc',
-    password: '@2Minimal',
+    employeeCode: DEFAULT_CREDENTIALS.employeeCode,
+    password: DEFAULT_CREDENTIALS.password,
   };
 
   const methods = useForm({
@@ -98,7 +103,7 @@ export function JwtSignInView() {
         <Field.Text
           name="password"
           label="Password"
-          placeholder="6+ characters"
+          placeholder="4+ characters"
           type={showPassword.value ? 'text' : 'password'}
           slotProps={{
             inputLabel: { shrink: true },
@@ -155,11 +160,11 @@ export function JwtSignInView() {
       <Alert severity="info" sx={{ mb: 3 }}>
         Use{' '}
         <Box component="span" sx={{ fontWeight: 600 }}>
-          demo@minimals.cc
+          {DEFAULT_CREDENTIALS.employeeCode}
         </Box>{' '}
         with password{' '}
         <Box component="span" sx={{ fontWeight: 600 }}>
-          @2Minimal
+          {DEFAULT_CREDENTIALS.password}
         </Box>
       </Alert>
 
