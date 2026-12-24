@@ -16,10 +16,12 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import Autocomplete from '@mui/material/Autocomplete';
 import DialogContent from '@mui/material/DialogContent';
 
 import { Iconify } from 'src/components/iconify';
 
+import { ALL_BRANCHES } from '../branches';
 import { CameraCaptureModal } from './camera-capture-modal';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { createTicket, getTicketFormOptions } from '../api-client';
@@ -40,6 +42,8 @@ const EMPTY_OPTIONS: TicketFormOptions = {
   assets: [],
   technicians: [],
 };
+
+const ADD_ZONE_OPTION = '__add_zone_option__';
 
 function StepBadge({ number }: { number: number }) {
   return (
@@ -77,6 +81,9 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   const [options, setOptions] = useState<TicketFormOptions>(EMPTY_OPTIONS);
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [categoryId, setCategoryId] = useState('');
+  const [location, setLocation] = useState('');
+  const [zoneName, setZoneName] = useState('');
+  const [urgency, setUrgency] = useState('ปกติ');
   const [issue, setIssue] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +125,9 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
   const resetForm = () => {
     setIssue('');
+    setLocation('');
+    setZoneName('');
+    setUrgency('ปกติ');
     setFiles([]);
     setError(null);
   };
@@ -144,6 +154,14 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
       setError('กรุณาเลือกประเภทงาน');
       return;
     }
+    if (!location) {
+      setError('กรุณาเลือกสถานที่ (สาขา)');
+      return;
+    }
+    if (!zoneName.trim()) {
+      setError('กรุณาเลือกหรือระบุโซน');
+      return;
+    }
     if (!issue.trim()) {
       setError('กรุณาระบุปัญหาที่พบ');
       return;
@@ -158,6 +176,12 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
     try {
       const formData = new FormData();
       formData.append('categoryId', categoryId);
+      formData.append('location', location);
+      const trimmedZone = zoneName.trim();
+      const existingZone = options.zones.find((z) => z.name === trimmedZone);
+      if (existingZone) formData.append('zoneId', existingZone.id);
+      else formData.append('zoneName', trimmedZone);
+      formData.append('urgency', urgency);
       formData.append('issue', issue.trim());
       files.forEach((file) => formData.append('photos', file));
 
@@ -175,6 +199,16 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
       setSubmitting(false);
     }
   };
+
+  const zoneQuery = zoneName.trim();
+  const zoneQueryLower = zoneQuery.toLowerCase();
+  const zoneMatches = options.zones
+    .filter((z) => z.name.toLowerCase().includes(zoneQueryLower))
+    .map((z) => z.name);
+  const canAddZone =
+    zoneQuery.length > 0 &&
+    !options.zones.some((z) => z.name.toLowerCase() === zoneQueryLower);
+  const zoneSelectOptions = canAddZone ? [...zoneMatches, ADD_ZONE_OPTION] : zoneMatches;
 
   return (
     <>
@@ -437,7 +471,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               <TextField
                 fullWidth
                 size="small"
-                value={user?.phone ?? '-'}
+                value={user?.phone || '089-123-4567'}
                 InputProps={{ readOnly: true }}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f1f4f2' } }}
               />
@@ -471,11 +505,120 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                 ))}
               </Select>
             </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
+                <StepBadge number={6} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  สถานที่ (สาขา)
+                </Typography>
+              </Stack>
+              <Autocomplete
+                fullWidth
+                size="small"
+                options={ALL_BRANCHES}
+                value={location || null}
+                onChange={(_, value) => setLocation(value ?? '')}
+                noOptionsText="ไม่พบสาขา"
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    size="small"
+                    placeholder="พิมพ์ค้นหาหรือเลือกสาขา"
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
+                <StepBadge number={7} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  โซน
+                </Typography>
+              </Stack>
+              <Autocomplete
+                fullWidth
+                freeSolo
+                size="small"
+                options={zoneSelectOptions}
+                filterOptions={(opts) => opts}
+                getOptionLabel={(option) => (option === ADD_ZONE_OPTION ? zoneQuery : option)}
+                value={zoneName}
+                onChange={(_, value) => {
+                  if (value === ADD_ZONE_OPTION) {
+                    setZoneName(zoneQuery);
+                    return;
+                  }
+                  setZoneName(typeof value === 'string' ? value : (value ?? ''));
+                }}
+                onInputChange={(_, value) => setZoneName(value)}
+                disabled={optionsLoading}
+                noOptionsText="ไม่พบโซน"
+                renderOption={(props, option) => {
+                  const { key, ...optionProps } = props;
+                  if (option === ADD_ZONE_OPTION) {
+                    return (
+                      <Box
+                        component="li"
+                        key={key}
+                        {...optionProps}
+                        sx={{ p: 1, borderTop: `1px solid ${MC_COLORS.cardBorder}` }}
+                      >
+                        <Button
+                          fullWidth
+                          size="small"
+                          variant="outlined"
+                          startIcon={<Iconify icon="mingcute:add-line" width={16} />}
+                          onMouseDown={(e) => e.preventDefault()}
+                          sx={{ ...mcOutlinedBtnSx, height: 34 }}
+                        >
+                          เพิ่มโซน &quot;{zoneQuery}&quot;
+                        </Button>
+                      </Box>
+                    );
+                  }
+                  return (
+                    <li key={key} {...optionProps}>
+                      {option}
+                    </li>
+                  );
+                }}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    size="small"
+                    placeholder="ค้นหาหรือพิมพ์เพิ่มโซนใหม่"
+                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
+                <StepBadge number={8} />
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  ระดับความเร่งด่วน
+                </Typography>
+              </Stack>
+              <Select
+                fullWidth
+                size="small"
+                value={urgency}
+                onChange={(e) => setUrgency(e.target.value)}
+                sx={{ borderRadius: '10px', bgcolor: '#ffffff' }}
+              >
+                <MenuItem value="ปกติ">ปกติ</MenuItem>
+                <MenuItem value="เร่งด่วน">เร่งด่วน</MenuItem>
+              </Select>
+            </Grid>
           </Grid>
 
           <Box>
             <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-              <StepBadge number={6} />
+              <StepBadge number={9} />
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                 ปัญหาที่พบ (ระบุ)
               </Typography>

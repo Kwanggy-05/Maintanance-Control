@@ -1,17 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Button from '@mui/material/Button';
-import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 
-import { Iconify } from 'src/components/iconify';
-
-import { NewTicketModal } from './new-ticket-modal';
-import { MC_COLORS, mcPrimaryBtnSx } from '../theme';
+import { MC_COLORS } from '../theme';
 import { mcRoleLabel, useMcCurrentUser } from '../context/current-user-context';
 
 // ----------------------------------------------------------------------
@@ -51,8 +44,6 @@ export function McPageShell({
   hideHeader = false,
 }: McPageShellProps) {
   const user = useMcCurrentUser();
-  const [newModalOpen, setNewModalOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
 
   return (
     <Box
@@ -115,15 +106,6 @@ export function McPageShell({
               >
                 {mcRoleLabel(user)}
               </Box>
-
-              <Button
-                variant="contained"
-                startIcon={<Iconify icon="mingcute:add-line" width={18} />}
-                onClick={() => setNewModalOpen(true)}
-                sx={{ ...mcPrimaryBtnSx, height: 42 }}
-              >
-                แจ้งซ่อมใหม่
-              </Button>
             </Stack>
           </Stack>
 
@@ -139,23 +121,6 @@ export function McPageShell({
       )}
 
       {children}
-
-      <NewTicketModal
-        open={newModalOpen}
-        onClose={() => setNewModalOpen(false)}
-        onCreated={(ticketNo) => {
-          setToast(`ส่งใบแจ้งซ่อม ${ticketNo} เรียบร้อยแล้ว`);
-          setTimeout(() => window.location.reload(), 1000);
-        }}
-      />
-
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={3000}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      />
     </Box>
   );
 }
