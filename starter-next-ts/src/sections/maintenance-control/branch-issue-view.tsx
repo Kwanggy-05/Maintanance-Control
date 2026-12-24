@@ -6,7 +6,6 @@ import type {
   StockReportData,
   BranchTransferDocView,
   BranchIssueInitialData,
-  BranchTransferItemView,
 } from './types';
 
 import { useRouter } from 'next/navigation';
@@ -27,13 +26,11 @@ import Autocomplete from '@mui/material/Autocomplete';
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
+import { SignaturePad } from './components/signature-pad';
 import { useMcCurrentUser } from './context/current-user-context';
+import { BranchReturnPanel } from './components/branch-return-panel';
+import { fetchStockReport, createStockTransfer } from './api-client';
 import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
-import {
-  fetchStockReport,
-  createStockReturn,
-  createStockTransfer,
-} from './api-client';
 import {
   mcCardSx,
   MC_COLORS,
@@ -47,7 +44,6 @@ import {
 // ----------------------------------------------------------------------
 
 type IssueMode = 'branch' | 'loan' | 'assembly';
-type ReturnTab = 'return' | 'receive' | 'cancel';
 type ReportTab = 'stock' | 'in' | 'out' | 'move';
 type ReportPeriod = 'day' | 'monthly' | 'years' | 'custom';
 
@@ -55,12 +51,6 @@ const MODE_LABEL: Record<IssueMode, string> = {
   branch: 'จ่ายสาขา',
   loan: 'ยืมทดสอบ',
   assembly: 'นำไปประกอบ',
-};
-
-const RETURN_TYPE_BY_TAB: Record<ReturnTab, 'loan_return' | 'assembly_receive' | 'cancel'> = {
-  return: 'loan_return',
-  receive: 'assembly_receive',
-  cancel: 'cancel',
 };
 
 const EMPTY_REPORT: StockReportData = {
@@ -83,6 +73,11 @@ function formatBaht(value: number) {
   return value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+async function signatureDataUrlToFile(dataUrl: string, fileName: string) {
+  const blob = await (await fetch(dataUrl)).blob();
+  return new File([blob], fileName, { type: 'image/png' });
+}
+
 export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const user = useMcCurrentUser();
   const router = useRouter();
@@ -100,16 +95,10 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const [receiverName, setReceiverName] = useState('');
   const [note, setNote] = useState('');
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
-  const [sigKeyer, setSigKeyer] = useState<File | null>(null);
-  const [sigSender, setSigSender] = useState<File | null>(null);
-  const [sigReceiver, setSigReceiver] = useState<File | null>(null);
+  const [sigKeyer, setSigKeyer] = useState<string | null>(null);
+  const [sigSender, setSigSender] = useState<string | null>(null);
+  const [sigReceiver, setSigReceiver] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const [returnTab, setReturnTab] = useState<ReturnTab>('return');
-  const [returnRefDocNo, setReturnRefDocNo] = useState('');
-  const [returnNote, setReturnNote] = useState('');
-  const [returnQty, setReturnQty] = useState<Record<string, string>>({});
-  const [returnSubmitting, setReturnSubmitting] = useState(false);
 
   const [reportTab, setReportTab] = useState<ReportTab>('stock');
   const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('monthly');
@@ -126,9 +115,6 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const [toast, setToast] = useState<string | null>(null);
 
   const evidenceInputRef = useRef<HTMLInputElement>(null);
-  const sigKeyerInputRef = useRef<HTMLInputElement>(null);
-  const sigSenderInputRef = useRef<HTMLInputElement>(null);
-  const sigReceiverInputRef = useRef<HTMLInputElement>(null);
 
   const partMap = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
   const branchNames = useMemo(() => data.branches.map((b) => b.name), [data.branches]);
@@ -148,19 +134,6 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   );
   const totalQty = itemLines.reduce((sum, line) => sum + line.qty, 0);
   const totalAmount = itemLines.reduce((sum, line) => sum + line.amount, 0);
-
-  const availableReturnDocs = useMemo(() => data.docs.filter((doc) => {
-      if (doc.status !== 'confirmed') return false;
-      if (returnTab === 'return') return doc.mode === 'loan';
-      if (returnTab === 'receive') return doc.mode === 'assembly';
-      return true;
-    }), [data.docs, returnTab]);
-
-  const selectedReturnDoc = useMemo(() => {
-    const query = returnRefDocNo.trim().toLowerCase();
-    if (!query) return null;
-    return availableReturnDocs.find((doc) => doc.docNo.toLowerCase() === query) ?? null;
-  }, [availableReturnDocs, returnRefDocNo]);
 
   const filteredDocs = useMemo(() => {
     const q = docSearch.trim().toLowerCase();
@@ -286,9 +259,24 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
         JSON.stringify(items.map((x) => ({ partId: Number(x.partId), qty: x.qty })))
       );
       evidenceFiles.forEach((file) => formData.append('evidence', file));
-      if (sigKeyer) formData.append('signatureKeyer', sigKeyer);
-      if (sigSender) formData.append('signatureSender', sigSender);
-      if (sigReceiver) formData.append('signatureReceiver', sigReceiver);
+      if (sigKeyer) {
+        formData.append(
+          'signatureKeyer',
+          await signatureDataUrlToFile(sigKeyer, 'signature-keyer.png')
+        );
+      }
+      if (sigSender) {
+        formData.append(
+          'signatureSender',
+          await signatureDataUrlToFile(sigSender, 'signature-sender.png')
+        );
+      }
+      if (sigReceiver) {
+        formData.append(
+          'signatureReceiver',
+          await signatureDataUrlToFile(sigReceiver, 'signature-receiver.png')
+        );
+      }
 
       const res = await createStockTransfer(formData);
       if (!res.ok) {
@@ -310,68 +298,6 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
       setToast(err instanceof Error ? err.message : 'ยืนยันเบิกจ่ายไม่สำเร็จ');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const selectReturnDoc = (docNo: string) => {
-    setReturnRefDocNo(docNo);
-    const query = docNo.trim().toLowerCase();
-    const doc = query
-      ? availableReturnDocs.find((d) => d.docNo.toLowerCase() === query)
-      : undefined;
-    if (!doc) {
-      setReturnQty({});
-      return;
-    }
-    const next: Record<string, string> = {};
-    doc.items.forEach((item) => {
-      next[item.partId] = String(item.qty);
-    });
-    setReturnQty(next);
-  };
-
-  const handleReturnSubmit = async () => {
-    if (returnSubmitting) return;
-    if (!returnRefDocNo.trim()) {
-      setToast('กรุณาระบุเลขที่เอกสาร');
-      return;
-    }
-    if (!selectedReturnDoc) {
-      setToast('ไม่พบเอกสารอ้างอิง');
-      return;
-    }
-    const returnItems = Object.entries(returnQty)
-      .map(([partId, qty]) => ({ partId: Number(partId), qty: Math.floor(Number(qty)) }))
-      .filter((x) => Number.isInteger(x.partId) && x.partId > 0 && x.qty > 0);
-    if (returnItems.length === 0) {
-      setToast('กรุณาระบุจำนวนที่ต้องการคืนอย่างน้อย 1 รายการ');
-      return;
-    }
-
-    setReturnSubmitting(true);
-    try {
-      const formData = new FormData();
-      formData.append('returnType', RETURN_TYPE_BY_TAB[returnTab]);
-      formData.append('refDocNo', selectedReturnDoc.docNo);
-      formData.append('returnedAt', defaultBangkokDateTime());
-      formData.append('note', returnNote);
-      formData.append('items', JSON.stringify(returnItems));
-
-      const res = await createStockReturn(formData);
-      if (!res.ok) {
-        setToast(res.error);
-        return;
-      }
-      setToast(`บันทึกเอกสาร ${res.docNo} และคืนสต๊อกเรียบร้อยแล้ว`);
-      router.refresh();
-      setReturnRefDocNo('');
-      setReturnQty({});
-      setReturnNote('');
-      setTimeout(() => window.location.reload(), 900);
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : 'บันทึกการคืนไม่สำเร็จ');
-    } finally {
-      setReturnSubmitting(false);
     }
   };
 
@@ -495,46 +421,6 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
         <Button size="small" color="error" onClick={() => removeItem(row.partId)}>
           ลบ
         </Button>
-      ),
-    },
-  ];
-
-  const returnLineColumns: GridColDef<BranchTransferItemView>[] = [
-    {
-      field: 'partCode',
-      headerName: 'รหัส',
-      flex: 0.9,
-      minWidth: 88,
-      renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 700 }}>{row.partCode}</Typography>
-      ),
-    },
-    { field: 'partName', headerName: 'ชื่ออะไหล่', flex: 1.5, minWidth: 140 },
-    {
-      field: 'qty',
-      headerName: 'จำนวนในเอกสาร',
-      flex: 0.75,
-      minWidth: 96,
-      align: 'right',
-      headerAlign: 'right',
-    },
-    { field: 'unit', headerName: 'หน่วย', flex: 0.5, minWidth: 58 },
-    {
-      field: 'returnQty',
-      headerName: 'จำนวนที่คืน',
-      flex: 0.85,
-      minWidth: 108,
-      sortable: false,
-      renderCell: ({ row }) => (
-        <TextField
-          size="small"
-          type="number"
-          value={returnQty[row.partId] ?? ''}
-          onChange={(e) =>
-            setReturnQty((prev) => ({ ...prev, [row.partId]: e.target.value }))
-          }
-          sx={{ width: 100, '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
-        />
       ),
     },
   ];
@@ -1002,51 +888,24 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
         {/* 3 Signature boxes */}
         <Grid container spacing={2} sx={{ mb: 2.5 }}>
           {[
-            { label: 'ลายเซ็นผู้คีย์โอนออก (ไม่บังคับ)', file: sigKeyer, setFile: setSigKeyer, ref: sigKeyerInputRef },
-            { label: 'ลายเซ็นผู้จัดส่งออก (ไม่บังคับ)', file: sigSender, setFile: setSigSender, ref: sigSenderInputRef },
-            { label: 'ลายเซ็นผู้รับสินค้าปลายทาง (ไม่บังคับ)', file: sigReceiver, setFile: setSigReceiver, ref: sigReceiverInputRef },
+            { label: 'ลายเซ็นผู้คีย์โอนออก (ไม่บังคับ)', value: sigKeyer, onChange: setSigKeyer },
+            { label: 'ลายเซ็นผู้จัดส่งออก (ไม่บังคับ)', value: sigSender, onChange: setSigSender },
+            {
+              label: 'ลายเซ็นผู้รับสินค้าปลายทาง (ไม่บังคับ)',
+              value: sigReceiver,
+              onChange: setSigReceiver,
+            },
           ].map((sig) => (
             <Grid key={sig.label} size={{ xs: 12, md: 4 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>{sig.label}</Typography>
-              <input
-                ref={sig.ref}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => {
-                  const picked = e.target.files?.[0];
-                  if (picked) sig.setFile(picked);
-                  e.target.value = '';
-                }}
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>
+                {sig.label}
+              </Typography>
+              <SignaturePad
+                value={sig.value}
+                onChange={sig.onChange}
+                height={110}
+                placeholder="ลงลายมือชื่อในกรอบนี้"
               />
-              <Box
-                onClick={() => sig.ref.current?.click()}
-                sx={{
-                  height: 96,
-                  borderRadius: '12px',
-                  border: `1px dashed ${MC_COLORS.cardBorder}`,
-                  bgcolor: '#fcfdfc',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  px: 1.5,
-                  textAlign: 'center',
-                  color: MC_COLORS.textSecondary,
-                  fontSize: 12.5,
-                }}
-              >
-                {sig.file ? `แนบแล้ว: ${sig.file.name}` : 'คลิกเพื่อแนบรูปลายเซ็น'}
-              </Box>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!sig.file}
-                onClick={() => sig.setFile(null)}
-                sx={{ ...mcOutlinedBtnSx, mt: 1, py: 0.4, px: 1.5, fontSize: 12 }}
-              >
-                ล้างลายเซ็น
-              </Button>
             </Grid>
           ))}
         </Grid>
@@ -1058,98 +917,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
         </Stack>
       </Box>
 
-      {/* Dark Green Return Tabs matching 22.png */}
-      <Box sx={{ ...mcCardSx, overflow: 'hidden', mb: 2.5 }}>
-        <Stack direction="row" sx={{ bgcolor: '#f3f6f4' }}>
-          {[
-            { key: 'return', label: 'คืนของยืมทดสอบ' },
-            { key: 'receive', label: 'รับสินค้าชุดหลังประกอบ' },
-            { key: 'cancel', label: 'ยกเลิกใบเบิก' },
-          ].map((t) => {
-            const active = returnTab === t.key;
-            return (
-              <Box
-                key={t.key}
-                onClick={() => {
-                  setReturnTab(t.key as ReturnTab);
-                  setReturnRefDocNo('');
-                  setReturnQty({});
-                }}
-                sx={{
-                  flex: 1,
-                  textAlign: 'center',
-                  py: 1.4,
-                  fontWeight: 700,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  bgcolor: active ? MC_COLORS.greenDark : 'transparent',
-                  color: active ? '#ffffff' : MC_COLORS.textSecondary,
-                }}
-              >
-                {t.label}
-              </Box>
-            );
-          })}
-        </Stack>
-        <Box sx={{ p: 2.5 }}>
-          <Grid container spacing={2} alignItems="center">
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText }}>RETURN TO STOCK</Typography>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                {returnTab === 'return'
-                  ? 'คืนสินค้าที่นำไปทดสอบเข้าคลัง'
-                  : returnTab === 'receive'
-                    ? 'รับสินค้าชุดหลังประกอบเข้าคลัง'
-                    : 'ยกเลิกใบเบิกและคืนสต๊อก'}
-              </Typography>
-              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                รองรับการคืนบางส่วนและคืนเพิ่มภายหลังจนกว่าจะครบ
-              </Typography>
-            </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลขที่เอกสาร</Typography>
-              <TextField
-                fullWidth
-                size="small"
-                placeholder="เช่น BI-261009-081500-AB12"
-                value={returnRefDocNo}
-                onChange={(e) => selectReturnDoc(e.target.value)}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-              />
-            </Grid>
-          </Grid>
-
-          {selectedReturnDoc && (
-            <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
-              <DataGrid
-                rows={selectedReturnDoc.items}
-                columns={returnLineColumns}
-                getRowId={(row) => row.id}
-                autoHeight
-                disableRowSelectionOnClick
-                showToolbar={false}
-                hideFooter
-                rowHeight={56}
-                columnHeaderHeight={44}
-                sx={mcDataGridSx}
-              />
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ p: 2 }} alignItems={{ sm: 'center' }}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  placeholder="หมายเหตุการคืน"
-                  value={returnNote}
-                  onChange={(e) => setReturnNote(e.target.value)}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-                />
-                <Button variant="contained" disabled={returnSubmitting} onClick={handleReturnSubmit} sx={{ ...mcPrimaryBtnSx, whiteSpace: 'nowrap' }}>
-                  {returnSubmitting ? 'กำลังบันทึก...' : 'บันทึกการคืน'}
-                </Button>
-              </Stack>
-            </Box>
-          )}
-        </Box>
-      </Box>
+      <BranchReturnPanel docs={data.docs} />
 
       {/* Inventory Report Card matching 22.png */}
       <Box sx={{ ...mcCardSx, overflow: 'hidden', mb: 2.5 }}>
