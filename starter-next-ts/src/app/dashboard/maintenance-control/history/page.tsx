@@ -1,18 +1,10 @@
-import { CONFIG } from 'src/global-config';
+import { redirect } from 'next/navigation';
 
-import { HistoryView } from 'src/sections/maintenance-control/history-view';
-import {
-  getTickets,
-  getMaterialRequests,
-  requireFullAccessPage,
-} from 'src/sections/maintenance-control/api-server';
+import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `ประวัติการซ่อม | Maintenance Control - ${CONFIG.appName}` };
-
-export default async function Page() {
-  await requireFullAccessPage();
-  const [tickets, materialRequests] = await Promise.all([getTickets(), getMaterialRequests()]);
-  return <HistoryView initialTickets={tickets} initialMaterialRequests={materialRequests} />;
+// Moved under the "รายงาน" group; keep old links working.
+export default function Page() {
+  redirect(paths.dashboard.maintenanceControl.history);
 }

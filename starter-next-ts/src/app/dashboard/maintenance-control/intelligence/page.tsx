@@ -1,19 +1,10 @@
-import { CONFIG } from 'src/global-config';
+import { redirect } from 'next/navigation';
 
-import { IntelligenceView } from 'src/sections/maintenance-control/intelligence-view';
-import {
-  getIntelligenceData,
-  requireFullAccessPage,
-} from 'src/sections/maintenance-control/api-server';
+import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-export const metadata = {
-  title: `Maintenance Intelligence | Maintenance Control - ${CONFIG.appName}`,
-};
-
-export default async function Page() {
-  await requireFullAccessPage();
-  const data = await getIntelligenceData();
-  return <IntelligenceView data={data} />;
+// Moved under the "รายงาน" group; keep old links working.
+export default function Page() {
+  redirect(paths.dashboard.maintenanceControl.intelligence);
 }

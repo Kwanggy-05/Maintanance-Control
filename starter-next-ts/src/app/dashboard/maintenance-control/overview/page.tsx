@@ -4,7 +4,7 @@ import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-// Now a tab of ติดตามใบแจ้งซ่อม; keep old links working.
+// Now under the "ติดตามใบแจ้งซ่อม" group; keep old links working.
 export default function Page() {
-  redirect(`${paths.dashboard.maintenanceControl.root}?tab=overview`);
+  redirect(paths.dashboard.maintenanceControl.overview);
 }

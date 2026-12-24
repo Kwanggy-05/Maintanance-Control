@@ -33,14 +33,14 @@ export { getCurrentUserServer };
 export async function requireFullAccessPage() {
   const user = await getCurrentUserServer();
   if (!user) redirect('/auth/jwt/sign-in');
-  if (!hasFullAccess(user)) redirect(paths.dashboard.maintenanceControl.root);
+  if (!hasFullAccess(user)) redirect(paths.dashboard.maintenanceControl.tracking);
 }
 
 /** Technician/supervisor/admin pages redirect reporters back to the tracking page. */
 export async function requireStaffPage() {
   const user = await getCurrentUserServer();
   if (!user) redirect('/auth/jwt/sign-in');
-  if (!canHandleTickets(user)) redirect(paths.dashboard.maintenanceControl.root);
+  if (!canHandleTickets(user)) redirect(paths.dashboard.maintenanceControl.tracking);
 }
 
 const jsonInit = (body: unknown): RequestInit => ({

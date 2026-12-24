@@ -7,6 +7,8 @@ type RoleUser = Pick<McUser, 'roles'>;
 export type McRole = keyof McUser['roles'];
 
 const MC_ROOT = '/dashboard/maintenance-control';
+const TRACKING_PATH = `${MC_ROOT}/tracking`;
+const OVERVIEW_PATH = `${MC_ROOT}/tracking/overview`;
 const MATERIAL_REQUEST_PATH = `${MC_ROOT}/material-request`;
 
 export const MC_ROLE_LABELS: Record<McRole, string> = {
@@ -26,7 +28,14 @@ function normalizePath(path: string) {
 /** Roles allowed to open the page at this pathname (shown in the page header badge). */
 export function mcPageRoles(pathname: string): McRole[] {
   const path = normalizePath(pathname);
-  if (path === MC_ROOT || path === '#new-ticket') return [...ALL_ROLES];
+  if (
+    path === MC_ROOT ||
+    path === TRACKING_PATH ||
+    path === OVERVIEW_PATH ||
+    path === '#new-ticket'
+  ) {
+    return [...ALL_ROLES];
+  }
   if (path === MATERIAL_REQUEST_PATH) return ['technician', 'supervisor', 'admin'];
   return ['supervisor', 'admin'];
 }
@@ -56,7 +65,12 @@ export function canAccessMcPath(user: RoleUser | null | undefined, path: string)
   if (!user) return false;
   if (hasFullAccess(user)) return true;
   const pathname = normalizePath(path);
-  if (pathname === '#new-ticket' || pathname === MC_ROOT) {
+  if (
+    pathname === '#new-ticket' ||
+    pathname === MC_ROOT ||
+    pathname === TRACKING_PATH ||
+    pathname === OVERVIEW_PATH
+  ) {
     return Boolean(user.roles.reporter || user.roles.technician);
   }
   if (pathname === MATERIAL_REQUEST_PATH) return Boolean(user.roles.technician);

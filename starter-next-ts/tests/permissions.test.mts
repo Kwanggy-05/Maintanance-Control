@@ -22,16 +22,22 @@ const reporterSupervisor = {
 };
 
 const PAGE_PATHS = [
-  '/dashboard/maintenance-control/realtime-report',
-  '/dashboard/maintenance-control/history',
-  '/dashboard/maintenance-control/tv-realtime',
+  '/dashboard/maintenance-control/report/realtime-report',
+  '/dashboard/maintenance-control/report/history',
+  '/dashboard/maintenance-control/report/tv-realtime',
   '/dashboard/maintenance-control/material-request',
-  '/dashboard/maintenance-control/intelligence',
+  '/dashboard/maintenance-control/report/intelligence',
   '/dashboard/maintenance-control/branch-issue',
   '/dashboard/maintenance-control/spare-parts',
   '/dashboard/maintenance-control/members',
   '/dashboard/maintenance-control/settings',
   '/dashboard/maintenance-control/backup',
+];
+
+const TRACKING_PATHS = [
+  '/dashboard/maintenance-control',
+  '/dashboard/maintenance-control/tracking',
+  '/dashboard/maintenance-control/tracking/overview',
 ];
 
 test('supervisor and admin have full access and can approve material requests', () => {
@@ -50,7 +56,9 @@ test('reporter only sees new ticket and tracking', () => {
   assert.equal(canApproveMaterialRequests(reporter as any), false);
   assert.equal(canHandleTickets(reporter as any), false);
   assert.equal(canAccessMcPath(reporter as any, '#new-ticket'), true);
-  assert.equal(canAccessMcPath(reporter as any, '/dashboard/maintenance-control'), true);
+  for (const path of TRACKING_PATHS) {
+    assert.equal(canAccessMcPath(reporter as any, path), true, path);
+  }
   for (const path of PAGE_PATHS) {
     assert.equal(canAccessMcPath(reporter as any, path), false, path);
   }
@@ -61,7 +69,9 @@ test('technician sees the same pages as reporter but can update tickets', () => 
   assert.equal(canApproveMaterialRequests(technician as any), false);
   assert.equal(canHandleTickets(technician as any), true);
   assert.equal(canAccessMcPath(technician as any, '#new-ticket'), true);
-  assert.equal(canAccessMcPath(technician as any, '/dashboard/maintenance-control'), true);
+  for (const path of TRACKING_PATHS) {
+    assert.equal(canAccessMcPath(technician as any, path), true, path);
+  }
   assert.equal(
     canAccessMcPath(technician as any, '/dashboard/maintenance-control/material-request'),
     true
@@ -93,6 +103,13 @@ test('page permission label lists roles allowed on each page', () => {
     mcPageRoleLabel('/dashboard/maintenance-control'),
     'สิทธิ์: ผู้แจ้งซ่อม + ช่างผู้ซ่อม + Supervisor + Admin'
   );
+  for (const path of TRACKING_PATHS) {
+    assert.deepEqual(
+      mcPageRoles(path),
+      ['reporter', 'technician', 'supervisor', 'admin'],
+      path
+    );
+  }
   assert.deepEqual(mcPageRoles('/dashboard/maintenance-control/material-request'), [
     'technician',
     'supervisor',

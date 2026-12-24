@@ -32,7 +32,6 @@ import {
   createSparePart,
   updateSparePart,
   receiveStockBatch,
-  receiveStockByBarcode,
 } from './api-client';
 import {
   mcCardSx,
@@ -134,7 +133,6 @@ export function SparePartsView({
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [singleBarcode, setSingleBarcode] = useState('');
   const [batchBarcode, setBatchBarcode] = useState('');
   const [batchQty, setBatchQty] = useState('1');
   const [batchRefDoc, setBatchRefDoc] = useState('');
@@ -182,25 +180,6 @@ export function SparePartsView({
   const applyPartUpdate = (part: SparePartItem, movement?: StockMovement | null) => {
     setParts((prev) => prev.map((p) => (p.id === part.id ? part : p)));
     if (movement) setMovements((prev) => [movement, ...prev]);
-  };
-
-  const handleReceiveOne = async () => {
-    if (busy) return;
-    if (!singleBarcode.trim()) {
-      setToast('กรุณายิงหรือกรอกบาร์โค้ดสินค้า');
-      return;
-    }
-    setBusy(true);
-    const res = await receiveStockByBarcode(singleBarcode);
-    setBusy(false);
-    if (!res.ok) {
-      setToast(res.error);
-      return;
-    }
-    applyPartUpdate(res.part, res.movement);
-    setSingleBarcode('');
-    setToast(`รับเข้า ${res.part.name} +1 (คงเหลือ ${res.part.stockQty})`);
-    router.refresh();
   };
 
   const handleReceiveBatch = async () => {
@@ -1116,111 +1095,70 @@ export function SparePartsView({
         <SparePartPrintPanel parts={parts} onToast={setToast} />
       ) : (
         <>
-      {/* 2-Column Receive cards matching 23.png */}
-      <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <Box sx={{ ...mcCardSx, p: 2.75, height: '100%' }}>
-            <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1.25 }}>
-              <Box sx={{ width: 28, height: 28, borderRadius: '8px', bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>1</Box>
-              <Box sx={{ px: 1.25, py: 0.25, borderRadius: 99, bgcolor: '#e9f3ed', color: MC_COLORS.greenText, fontSize: 11.5, fontWeight: 700 }}>
-                รับเข้าแบบทีละชิ้น
-              </Box>
-            </Stack>
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>ยิงบาร์โค้ด 1 ครั้ง = เพิ่ม 1 ชิ้น</Typography>
-            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ยิงซ้ำได้ต่อเนื่อง ระบบจะบวกจำนวนเข้ารายการเดิมครั้งละ 1
-            </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'flex-end' }} sx={{ mt: 2 }}>
-              <Box sx={{ flexGrow: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>บาร์โค้ดสินค้า</Typography>
-                <TextField
-                  fullWidth
-                  size="small"
-                  placeholder="ยิงบาร์โค้ด แล้วกด Enter"
-                  value={singleBarcode}
-                  onChange={(e) => setSingleBarcode(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleReceiveOne();
-                    }
-                  }}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-                />
-              </Box>
-              <Button
-                variant="contained"
-                disabled={busy}
-                onClick={handleReceiveOne}
-                sx={{ ...mcPrimaryBtnSx, height: 40, whiteSpace: 'nowrap' }}
-              >
-                + เพิ่ม 1 ชิ้น
-              </Button>
-            </Stack>
+      {/* Unified Receive card */}
+      <Box sx={{ ...mcCardSx, p: 2.75, mb: 2.5 }}>
+        <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1.25 }}>
+          <Box sx={{ px: 1.25, py: 0.25, borderRadius: 99, bgcolor: '#e9f3ed', color: MC_COLORS.greenText, fontSize: 11.5, fontWeight: 700 }}>
+            รับเข้าสต็อก
           </Box>
+        </Stack>
+        <Typography variant="h6" sx={{ fontWeight: 800 }}>ยิงบาร์โค้ด 1 ครั้ง แล้วกรอกจำนวน</Typography>
+        <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+          ใส่จำนวน 1 สำหรับรับเข้าทีละชิ้น หรือระบุจำนวนมากกว่าสำหรับรับเข้าเป็นชุด
+        </Typography>
+        <Grid container spacing={1.25} alignItems="flex-end" sx={{ mt: 1 }}>
+          <Grid size={{ xs: 12, sm: 5 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>บาร์โค้ดสินค้า</Typography>
+            <TextField
+              fullWidth
+              size="small"
+              placeholder="ยิงหรือกรอกบาร์โค้ด"
+              value={batchBarcode}
+              onChange={(e) => setBatchBarcode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleReceiveBatch();
+                }
+              }}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 2.5 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>จำนวนรับเข้า</Typography>
+            <TextField
+              fullWidth
+              size="small"
+              type="number"
+              value={batchQty}
+              onChange={(e) => setBatchQty(e.target.value)}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
+          </Grid>
+          <Grid size={{ xs: 6, sm: 2.5 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลขที่เอกสาร</Typography>
+            <TextField
+              fullWidth
+              size="small"
+              placeholder="PO / GR"
+              value={batchRefDoc}
+              onChange={(e) => setBatchRefDoc(e.target.value)}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 2 }}>
+            <Button
+              fullWidth
+              variant="contained"
+              disabled={busy}
+              onClick={handleReceiveBatch}
+              sx={{ ...mcPrimaryBtnSx, height: 40, px: 1 }}
+            >
+              บันทึก
+            </Button>
+          </Grid>
         </Grid>
-
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <Box sx={{ ...mcCardSx, p: 2.75, height: '100%' }}>
-            <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1.25 }}>
-              <Box sx={{ width: 28, height: 28, borderRadius: '8px', bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>2</Box>
-              <Box sx={{ px: 1.25, py: 0.25, borderRadius: 99, bgcolor: '#e9f3ed', color: MC_COLORS.greenText, fontSize: 11.5, fontWeight: 700 }}>
-                รับเข้าเป็นชุด
-              </Box>
-            </Stack>
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>ยิงบาร์โค้ด 1 ครั้ง แล้วกรอกจำนวน</Typography>
-            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              เหมาะสำหรับรับเข้าหลายชิ้นในครั้งเดียว
-            </Typography>
-            <Grid container spacing={1.25} alignItems="flex-end" sx={{ mt: 1 }}>
-              <Grid size={{ xs: 12, sm: 5 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>บาร์โค้ดสินค้า</Typography>
-                <TextField
-                  fullWidth
-                  size="small"
-                  placeholder="ยิงหรือกรอกบาร์โค้ด"
-                  value={batchBarcode}
-                  onChange={(e) => setBatchBarcode(e.target.value)}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-                />
-              </Grid>
-              <Grid size={{ xs: 6, sm: 2.5 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>จำนวนรับเข้า</Typography>
-                <TextField
-                  fullWidth
-                  size="small"
-                  type="number"
-                  value={batchQty}
-                  onChange={(e) => setBatchQty(e.target.value)}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-                />
-              </Grid>
-              <Grid size={{ xs: 6, sm: 2.5 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลขที่เอกสาร</Typography>
-                <TextField
-                  fullWidth
-                  size="small"
-                  placeholder="PO / GR"
-                  value={batchRefDoc}
-                  onChange={(e) => setBatchRefDoc(e.target.value)}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 2 }}>
-                <Button
-                  fullWidth
-                  variant="contained"
-                  disabled={busy}
-                  onClick={handleReceiveBatch}
-                  sx={{ ...mcPrimaryBtnSx, height: 40, px: 1 }}
-                >
-                  บันทึก
-                </Button>
-              </Grid>
-            </Grid>
-          </Box>
-        </Grid>
-      </Grid>
+      </Box>
 
       {/* Current Stock Table matching 23.png */}
       <Box sx={{ ...mcCardSx, overflow: 'hidden', mb: 2.5 }}>

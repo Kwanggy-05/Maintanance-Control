@@ -1,27 +1,24 @@
-import { CONFIG } from 'src/global-config';
+import { redirect } from 'next/navigation';
 
-import { RepairTicketsView } from 'src/sections/maintenance-control/repair-tickets/repair-tickets-view';
-import {
-  getTickets,
-  getDbStatus,
-  getSpareParts,
-} from 'src/sections/maintenance-control/api-server';
+import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `ติดตามใบแจ้งซ่อม | Maintenance Control - ${CONFIG.appName}` };
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-export default async function Page() {
-  const [tickets, parts, dbStatus] = await Promise.all([
-    getTickets(),
-    getSpareParts().catch(() => []),
-    getDbStatus().catch(() => ({ connected: false })),
-  ]);
-  return (
-    <RepairTicketsView
-      initialTickets={tickets}
-      lowStockCount={parts.filter((p) => p.stockQty <= p.reorderPoint).length}
-      dbConnected={dbStatus.connected}
-    />
-  );
+// Tracking moved to /tracking; old links (?tab=overview, ?ticket=..., ?status=...) keep working.
+export default async function Page({ searchParams }: Props) {
+  const params = await searchParams;
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (key !== 'tab' && typeof value === 'string') query.set(key, value);
+  });
+  const search = query.toString();
+  const base =
+    params.tab === 'overview'
+      ? paths.dashboard.maintenanceControl.overview
+      : paths.dashboard.maintenanceControl.tracking;
+  redirect(search ? `${base}?${search}` : base);
 }
