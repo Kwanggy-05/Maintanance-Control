@@ -14,6 +14,17 @@ test('ticket notifications link to the tracking page with ticket id', () => {
   );
 });
 
+test('stock notifications link to the branch-issue report with the document id', () => {
+  assert.equal(
+    notificationHref({ refType: 'stock_transfer', refId: '42' }),
+    '/dashboard/maintenance-control/branch-issue?doc=42'
+  );
+  assert.equal(
+    notificationHref({ refType: 'stock_return', refId: 'a b' }),
+    '/dashboard/maintenance-control/branch-issue?doc=a%20b'
+  );
+});
+
 test('non-ticket or missing refs produce no link', () => {
   assert.equal(notificationHref({ refType: null, refId: null }), null);
   assert.equal(notificationHref({ refType: 'other', refId: '5' }), null);

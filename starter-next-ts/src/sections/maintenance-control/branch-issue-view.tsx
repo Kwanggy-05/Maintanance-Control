@@ -78,7 +78,13 @@ async function signatureDataUrlToFile(dataUrl: string, fileName: string) {
   return new File([blob], fileName, { type: 'image/png' });
 }
 
-export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
+export function BranchIssueView({
+  data,
+  focusDocId,
+}: {
+  data: BranchIssueInitialData;
+  focusDocId?: string;
+}) {
   const user = useMcCurrentUser();
   const router = useRouter();
 
@@ -153,6 +159,14 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
         .includes(q)
     );
   }, [data.docs, docSearch]);
+
+  useEffect(() => {
+    if (!focusDocId) return;
+    const doc = data.docs.find((d) => d.id === focusDocId);
+    if (!doc) return;
+    setDocSearch(doc.docNo);
+    setSelectedDocNo(doc.docNo);
+  }, [focusDocId, data.docs]);
 
   useEffect(() => {
     let cancelled = false;
