@@ -933,6 +933,53 @@ export function BranchIssueView({
 
       <BranchReturnPanel docs={data.docs} />
 
+      {/* Historical document search */}
+      <Box sx={{ ...mcCardSx, p: 2.5 }}>
+        <Grid container spacing={2} alignItems="center">
+          <Grid size={{ xs: 12, md: 7 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>ค้นหาเอกสารโอนออกย้อนหลัง</Typography>
+            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+              ค้นหาจากเลขเอกสาร สาขา ชื่อผู้เกี่ยวข้อง รหัสสินค้า บาร์โค้ด หรือชื่อสินค้า
+            </Typography>
+          </Grid>
+          <Grid size={{ xs: 12, md: 5 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ค้นหาเอกสาร</Typography>
+            <TextField
+              fullWidth
+              size="small"
+              placeholder="เช่น BI-..., ชื่อสาขา หรือรหัสสินค้า"
+              value={docSearch}
+              onChange={(e) => setDocSearch(e.target.value)}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
+          </Grid>
+        </Grid>
+
+        {filteredDocs.length === 0 ? (
+          <Box sx={{ py: 3, mt: 2, textAlign: 'center', color: MC_COLORS.textMuted, bgcolor: '#f8faf9', borderRadius: '12px' }}>
+            ยังไม่มีประวัติการเบิกอะไหล่
+          </Box>
+        ) : (
+          <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden', '& .MuiDataGrid-row': { cursor: 'pointer' } }}>
+            <DataGrid
+              rows={filteredDocs}
+              columns={docColumns}
+              getRowId={(row) => row.id}
+              autoHeight
+              disableRowSelectionOnClick
+              onRowClick={(params) => setSelectedDocNo(params.row.docNo)}
+              showToolbar={false}
+              rowHeight={52}
+              columnHeaderHeight={44}
+              pageSizeOptions={[10, 25, 50]}
+              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              sx={mcDataGridSx}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีประวัติการเบิกอะไหล่' }}
+            />
+          </Box>
+        )}
+      </Box>
+
       {/* Inventory Report Card matching 22.png */}
       <Box sx={{ ...mcCardSx, overflow: 'hidden', mb: 2.5 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 2.5 }}>
@@ -1078,53 +1125,6 @@ export function BranchIssueView({
             />
           </Box>
         </Box>
-      </Box>
-
-      {/* Historical document search */}
-      <Box sx={{ ...mcCardSx, p: 2.5 }}>
-        <Grid container spacing={2} alignItems="center">
-          <Grid size={{ xs: 12, md: 7 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>ค้นหาเอกสารโอนออกย้อนหลัง</Typography>
-            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ค้นหาจากเลขเอกสาร สาขา ชื่อผู้เกี่ยวข้อง รหัสสินค้า บาร์โค้ด หรือชื่อสินค้า
-            </Typography>
-          </Grid>
-          <Grid size={{ xs: 12, md: 5 }}>
-            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ค้นหาเอกสาร</Typography>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="เช่น BI-..., ชื่อสาขา หรือรหัสสินค้า"
-              value={docSearch}
-              onChange={(e) => setDocSearch(e.target.value)}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-            />
-          </Grid>
-        </Grid>
-
-        {filteredDocs.length === 0 ? (
-          <Box sx={{ py: 3, mt: 2, textAlign: 'center', color: MC_COLORS.textMuted, bgcolor: '#f8faf9', borderRadius: '12px' }}>
-            ยังไม่มีประวัติการเบิกอะไหล่
-          </Box>
-        ) : (
-          <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden', '& .MuiDataGrid-row': { cursor: 'pointer' } }}>
-            <DataGrid
-              rows={filteredDocs}
-              columns={docColumns}
-              getRowId={(row) => row.id}
-              autoHeight
-              disableRowSelectionOnClick
-              onRowClick={(params) => setSelectedDocNo(params.row.docNo)}
-              showToolbar={false}
-              rowHeight={52}
-              columnHeaderHeight={44}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              sx={mcDataGridSx}
-              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีประวัติการเบิกอะไหล่' }}
-            />
-          </Box>
-        )}
       </Box>
 
       <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />

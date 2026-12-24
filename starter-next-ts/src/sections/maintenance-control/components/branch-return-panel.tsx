@@ -2,7 +2,7 @@
 
 import type { GridColDef } from '@mui/x-data-grid';
 import type { BranchTransferDocView, BranchTransferItemView } from '../types';
-import type { DraftQtyMap , BranchReturnAction } from '../branch-return-utils';
+import type { DraftQtyMap, BranchReturnAction } from '../branch-return-utils';
 
 import { useRouter } from 'next/navigation';
 import { useRef, useMemo, useState, useEffect } from 'react';
@@ -45,10 +45,7 @@ import {
 
 // ----------------------------------------------------------------------
 
-type ActionIcon =
-  | 'solar:restart-bold'
-  | 'solar:inbox-bold'
-  | 'solar:danger-triangle-bold';
+type ActionIcon = 'solar:restart-bold' | 'solar:inbox-bold' | 'solar:danger-triangle-bold';
 
 const ACTION_CONFIG: Record<
   BranchReturnAction,
@@ -164,10 +161,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   }, [docs]);
 
   const pickerDocs = localDocs;
-  const menuDocs = useMemo(
-    () => filterReturnDocs(pickerDocs, menuQuery),
-    [pickerDocs, menuQuery]
-  );
+  const menuDocs = useMemo(() => filterReturnDocs(pickerDocs, menuQuery), [pickerDocs, menuQuery]);
   const selectedDoc = useMemo(
     () => pickerDocs.find((doc) => doc.docNo === selectedDocNo) ?? null,
     [pickerDocs, selectedDocNo]
@@ -240,9 +234,11 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   const cancelTotal = cancelRows.reduce((sum, row) => sum + row.qty, 0);
 
   const submittingLabel = 'กำลังบันทึก...';
-  const canSubmit = !submitting && Boolean(selectedDoc) && Boolean(action) && (
-    action === 'cancel' ? cancelRows.length > 0 : summary.total > 0 && !summary.invalid
-  );
+  const canSubmit =
+    !submitting &&
+    Boolean(selectedDoc) &&
+    Boolean(action) &&
+    (action === 'cancel' ? cancelRows.length > 0 : summary.total > 0 && !summary.invalid);
 
   // ----------------------------------------------------------------------
   // Picker handlers
@@ -285,9 +281,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
 
   const handleInputChange = (value: string) => {
     setQuery(value);
-    const exact = pickerDocs.find(
-      (doc) => doc.docNo.toLowerCase() === value.trim().toLowerCase()
-    );
+    const exact = pickerDocs.find((doc) => doc.docNo.toLowerCase() === value.trim().toLowerCase());
     if (exact) {
       resetSelection();
       setSelectedDocNo(exact.docNo);
@@ -459,151 +453,152 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   // Table columns
   // ----------------------------------------------------------------------
 
-  const quantityColumns: GridColDef<BranchTransferItemView>[] = selectedDoc && cfg
-    ? [
-        {
-          field: 'partCode',
-          headerName: 'รหัส',
-          flex: 0.8,
-          minWidth: 92,
-          sortable: false,
-          renderCell: ({ row }) => (
-            <Typography sx={{ fontWeight: 800, fontSize: 12.5, color: MC_COLORS.greenText }}>
-              {row.partCode}
-            </Typography>
-          ),
-        },
-        {
-          field: 'partName',
-          headerName: 'ชื่ออะไหล่',
-          flex: 1.7,
-          minWidth: 170,
-          sortable: false,
-          renderCell: ({ row }) => (
-            <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>{row.partName}</Typography>
-          ),
-        },
-        {
-          field: 'unit',
-          headerName: 'หน่วย',
-          flex: 0.45,
-          minWidth: 58,
-          sortable: false,
-        },
-        {
-          field: 'qty',
-          headerName: 'ในเอกสาร',
-          flex: 0.55,
-          minWidth: 78,
-          sortable: false,
-          align: 'right',
-          headerAlign: 'right',
-        },
-        {
-          field: 'returnedQty',
-          headerName: cfg.doneLabel,
-          flex: 0.55,
-          minWidth: 72,
-          sortable: false,
-          align: 'right',
-          headerAlign: 'right',
-          renderCell: ({ row }) => returnedQtyOf(row),
-        },
-        {
-          field: 'remaining',
-          headerName: 'คงเหลือ',
-          flex: 0.55,
-          minWidth: 76,
-          sortable: false,
-          align: 'right',
-          headerAlign: 'right',
-          renderCell: ({ row }) => {
-            const remaining = itemRemainingQty(row);
-            if (remaining === 0) {
-              return (
-                <Box
-                  component="span"
-                  sx={{
-                    px: 1,
-                    py: 0.25,
-                    borderRadius: 99,
-                    bgcolor: '#dcfce7',
-                    color: '#15803d',
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                  }}
-                >
-                  ครบแล้ว
-                </Box>
-              );
-            }
-            return (
-              <Typography sx={{ fontWeight: 800, fontSize: 13, color: MC_COLORS.greenDark }}>
-                {remaining}
+  const quantityColumns: GridColDef<BranchTransferItemView>[] =
+    selectedDoc && cfg
+      ? [
+          {
+            field: 'partCode',
+            headerName: 'รหัส',
+            flex: 0.8,
+            minWidth: 92,
+            sortable: false,
+            renderCell: ({ row }) => (
+              <Typography sx={{ fontWeight: 800, fontSize: 12.5, color: MC_COLORS.greenText }}>
+                {row.partCode}
               </Typography>
-            );
+            ),
           },
-        },
-        {
-          field: 'draft',
-          headerName: cfg.inputLabel,
-          flex: 0.85,
-          minWidth: 116,
-          sortable: false,
-          renderCell: ({ row }) => {
-            const remaining = itemRemainingQty(row);
-            if (remaining === 0) {
+          {
+            field: 'partName',
+            headerName: 'ชื่ออะไหล่',
+            flex: 1.7,
+            minWidth: 170,
+            sortable: false,
+            renderCell: ({ row }) => (
+              <Typography sx={{ fontSize: 12.5, fontWeight: 600 }}>{row.partName}</Typography>
+            ),
+          },
+          {
+            field: 'unit',
+            headerName: 'หน่วย',
+            flex: 0.45,
+            minWidth: 58,
+            sortable: false,
+          },
+          {
+            field: 'qty',
+            headerName: 'ในเอกสาร',
+            flex: 0.55,
+            minWidth: 78,
+            sortable: false,
+            align: 'right',
+            headerAlign: 'right',
+          },
+          {
+            field: 'returnedQty',
+            headerName: cfg.doneLabel,
+            flex: 0.55,
+            minWidth: 72,
+            sortable: false,
+            align: 'right',
+            headerAlign: 'right',
+            renderCell: ({ row }) => returnedQtyOf(row),
+          },
+          {
+            field: 'remaining',
+            headerName: 'คงเหลือ',
+            flex: 0.55,
+            minWidth: 76,
+            sortable: false,
+            align: 'right',
+            headerAlign: 'right',
+            renderCell: ({ row }) => {
+              const remaining = itemRemainingQty(row);
+              if (remaining === 0) {
+                return (
+                  <Box
+                    component="span"
+                    sx={{
+                      px: 1,
+                      py: 0.25,
+                      borderRadius: 99,
+                      bgcolor: '#dcfce7',
+                      color: '#15803d',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    ครบแล้ว
+                  </Box>
+                );
+              }
+              return (
+                <Typography sx={{ fontWeight: 800, fontSize: 13, color: MC_COLORS.greenDark }}>
+                  {remaining}
+                </Typography>
+              );
+            },
+          },
+          {
+            field: 'draft',
+            headerName: cfg.inputLabel,
+            flex: 0.85,
+            minWidth: 116,
+            sortable: false,
+            renderCell: ({ row }) => {
+              const remaining = itemRemainingQty(row);
+              if (remaining === 0) {
+                return (
+                  <TextField
+                    size="small"
+                    disabled
+                    value="—"
+                    sx={{
+                      width: 92,
+                      '& .MuiOutlinedInput-root': { borderRadius: '9px', bgcolor: '#f4f6f5' },
+                      '& input': { textAlign: 'center', py: 0.75, fontSize: 12.5 },
+                    }}
+                  />
+                );
+              }
+              const invalid = !isDraftQtyValid(draftQty, row);
               return (
                 <TextField
                   size="small"
-                  disabled
-                  value="—"
+                  type="number"
+                  value={draftQty[row.id] ?? '0'}
+                  onChange={(event) => setDraft(row.id, event.target.value)}
+                  disabled={submitting}
+                  error={invalid}
+                  inputProps={{
+                    min: 0,
+                    max: remaining,
+                    step: 1,
+                    onFocus: (event: React.FocusEvent<HTMLInputElement>) =>
+                      event.currentTarget.select(),
+                    'aria-label': `${cfg.inputLabel} ${row.partName} สูงสุด ${remaining} ${row.unit}`,
+                  }}
                   sx={{
-                    width: 92,
-                    '& .MuiOutlinedInput-root': { borderRadius: '9px', bgcolor: '#f4f6f5' },
-                    '& input': { textAlign: 'center', py: 0.75, fontSize: 12.5 },
+                    width: 96,
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '9px',
+                      bgcolor: '#ffffff',
+                      '& input': {
+                        py: 0.75,
+                        px: 1.25,
+                        textAlign: 'right',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                      },
+                      '& fieldset': { borderColor: invalid ? '#dc2626' : '#cfdad3' },
+                    },
                   }}
                 />
               );
-            }
-            const invalid = !isDraftQtyValid(draftQty, row);
-            return (
-              <TextField
-                size="small"
-                type="number"
-                value={draftQty[row.id] ?? '0'}
-                onChange={(event) => setDraft(row.id, event.target.value)}
-                disabled={submitting}
-                error={invalid}
-                inputProps={{
-                  min: 0,
-                  max: remaining,
-                  step: 1,
-                  onFocus: (event: React.FocusEvent<HTMLInputElement>) =>
-                    event.currentTarget.select(),
-                  'aria-label': `${cfg.inputLabel} ${row.partName} สูงสุด ${remaining} ${row.unit}`,
-                }}
-                sx={{
-                  width: 96,
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: '9px',
-                    bgcolor: '#ffffff',
-                    '& input': {
-                      py: 0.75,
-                      px: 1.25,
-                      textAlign: 'right',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                    },
-                    '& fieldset': { borderColor: invalid ? '#dc2626' : '#cfdad3' },
-                  },
-                }}
-              />
-            );
+            },
           },
-        },
-      ]
-    : [];
+        ]
+      : [];
 
   const cancelColumns: GridColDef<CancelRow>[] = [
     {
@@ -812,7 +807,8 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           </span>
           {value !== 'cancel' && (
             <span>
-              ความคืบหน้า: <b style={{ color: MC_COLORS.textPrimary }}>
+              ความคืบหน้า:{' '}
+              <b style={{ color: MC_COLORS.textPrimary }}>
                 {ACTION_CONFIG[value].doneLabel} {progress.done}/{progress.total} หน่วย
               </b>
             </span>
@@ -852,7 +848,8 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             ยังไม่ได้เลือกเอกสาร
           </Typography>
           <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary }}>
-            พิมพ์เลขที่เอกสารด้านบน หรือเลือกจากรายการ ระบบจะตรวจประเภทเอกสารและแสดงตารางที่ต้องทำให้อัตโนมัติ
+            พิมพ์เลขที่เอกสารด้านบน หรือเลือกจากรายการ
+            ระบบจะตรวจประเภทเอกสารและแสดงตารางที่ต้องทำให้อัตโนมัติ
           </Typography>
         </Box>
       </Stack>
@@ -863,7 +860,10 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         useFlexGap
         sx={{ mt: 1.75, pt: 1.5, borderTop: '1px solid #eaf1ec', alignItems: 'center' }}
       >
-        <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, fontWeight: 600, mr: 0.25 }}>
+        <Typography
+          variant="caption"
+          sx={{ color: MC_COLORS.textMuted, fontWeight: 600, mr: 0.25 }}
+        >
           รองรับ 3 ประเภทงาน
         </Typography>
         {(['return', 'receive', 'cancel'] as BranchReturnAction[]).map((value) => (
@@ -883,10 +883,24 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         : `พร้อมบันทึก · ${summary.activeCount} รายการ`;
 
     return (
-      <Box sx={{ mt: 2.25, border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '15px', overflow: 'hidden' }}>
+      <Box
+        sx={{
+          mt: 2.25,
+          border: `1px solid ${MC_COLORS.cardBorder}`,
+          borderRadius: '15px',
+          overflow: 'hidden',
+        }}
+      >
         {renderResultHead(doc, value)}
         <Box sx={{ p: 2 }}>
-          <Box sx={{ border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '12px', overflow: 'hidden', bgcolor: '#fff' }}>
+          <Box
+            sx={{
+              border: `1px solid ${MC_COLORS.cardBorder}`,
+              borderRadius: '12px',
+              overflow: 'hidden',
+              bgcolor: '#fff',
+            }}
+          >
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
               justifyContent="space-between"
@@ -962,9 +976,14 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             sx={{ ml: { md: 'auto' } }}
           >
             <Box sx={{ textAlign: 'right' }}>
-              <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary, whiteSpace: 'nowrap' }}>
+              <Typography
+                sx={{ fontSize: 12, color: MC_COLORS.textSecondary, whiteSpace: 'nowrap' }}
+              >
                 รวมครั้งนี้{' '}
-                <Box component="span" sx={{ fontSize: 16, fontWeight: 800, color: MC_COLORS.greenDark, mx: 0.25 }}>
+                <Box
+                  component="span"
+                  sx={{ fontSize: 16, fontWeight: 800, color: MC_COLORS.greenDark, mx: 0.25 }}
+                >
                   {summary.total.toLocaleString('th-TH')}
                 </Box>{' '}
                 หน่วย
@@ -1008,7 +1027,14 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         : 'เอกสารนี้รับครบแล้ว ไม่มียอดคงเหลือให้บันทึก';
 
     return (
-      <Box sx={{ mt: 2.25, border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '15px', overflow: 'hidden' }}>
+      <Box
+        sx={{
+          mt: 2.25,
+          border: `1px solid ${MC_COLORS.cardBorder}`,
+          borderRadius: '15px',
+          overflow: 'hidden',
+        }}
+      >
         {renderResultHead(doc, value)}
         <Box sx={{ p: 2 }}>
           <Stack
@@ -1031,7 +1057,14 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             />
             <Typography sx={{ fontSize: 12, lineHeight: 1.55 }}>{message}</Typography>
           </Stack>
-          <Box sx={{ border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '12px', overflow: 'hidden', bgcolor: '#fff' }}>
+          <Box
+            sx={{
+              border: `1px solid ${MC_COLORS.cardBorder}`,
+              borderRadius: '12px',
+              overflow: 'hidden',
+              bgcolor: '#fff',
+            }}
+          >
             <Stack
               direction="row"
               justifyContent="space-between"
@@ -1066,7 +1099,14 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   };
 
   const renderCancelView = (doc: BranchTransferDocView) => (
-    <Box sx={{ mt: 2.25, border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '15px', overflow: 'hidden' }}>
+    <Box
+      sx={{
+        mt: 2.25,
+        border: `1px solid ${MC_COLORS.cardBorder}`,
+        borderRadius: '15px',
+        overflow: 'hidden',
+      }}
+    >
       {renderResultHead(doc, 'cancel')}
       <Box sx={{ p: 2 }}>
         <Stack
@@ -1082,7 +1122,11 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             color: '#8f1616',
           }}
         >
-          <Iconify icon="solar:danger-triangle-bold" width={18} sx={{ color: MC_COLORS.overdueBadge, mt: 0.1 }} />
+          <Iconify
+            icon="solar:danger-triangle-bold"
+            width={18}
+            sx={{ color: MC_COLORS.overdueBadge, mt: 0.1 }}
+          />
           <Typography sx={{ fontSize: 12, lineHeight: 1.55 }}>
             ระบบจะคืนอะไหล่ทั้งหมด{' '}
             <Box component="span" sx={{ fontWeight: 800 }}>
@@ -1095,7 +1139,14 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             ไม่สามารถย้อนกลับได้
           </Typography>
         </Stack>
-        <Box sx={{ border: `1px solid ${MC_COLORS.cardBorder}`, borderRadius: '12px', overflow: 'hidden', bgcolor: '#fff' }}>
+        <Box
+          sx={{
+            border: `1px solid ${MC_COLORS.cardBorder}`,
+            borderRadius: '12px',
+            overflow: 'hidden',
+            bgcolor: '#fff',
+          }}
+        >
           <Stack
             direction="row"
             justifyContent="space-between"
@@ -1155,7 +1206,10 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           <Box sx={{ textAlign: 'right' }}>
             <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary, whiteSpace: 'nowrap' }}>
               รวมที่จะคืน{' '}
-              <Box component="span" sx={{ fontSize: 16, fontWeight: 800, color: MC_COLORS.greenDark, mx: 0.25 }}>
+              <Box
+                component="span"
+                sx={{ fontSize: 16, fontWeight: 800, color: MC_COLORS.greenDark, mx: 0.25 }}
+              >
                 {cancelTotal.toLocaleString('th-TH')}
               </Box>{' '}
               หน่วย
@@ -1193,7 +1247,8 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
     if (doc.status !== 'confirmed') return 'ยังไม่ยืนยัน';
     if (value === 'cancel') return 'ยกเลิกได้';
     if (progress.remaining === 0) return value === 'return' ? 'คืนครบแล้ว' : 'รับครบแล้ว';
-    if (progress.remaining === progress.total) return value === 'return' ? 'ยังไม่คืน' : 'ยังไม่รับ';
+    if (progress.remaining === progress.total)
+      return value === 'return' ? 'ยังไม่คืน' : 'ยังไม่รับ';
     return `เหลือ ${progress.remaining} หน่วย`;
   };
 
@@ -1246,11 +1301,21 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             <Iconify icon="solar:restart-bold" width={21} />
           </Box>
           <Box>
-            <Typography sx={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', color: 'rgba(255,255,255,0.62)' }}>
-              RETURN &amp; CANCEL
+            <Typography
+              sx={{
+                fontSize: 10,
+                fontWeight: 800,
+                letterSpacing: '0.12em',
+                color: 'rgba(255,255,255,0.62)',
+              }}
+            >
+              RETURN / RECEIVE / CANCEL
             </Typography>
-            <Typography component="h2" sx={{ fontSize: 18, fontWeight: 800, color: '#fff', lineHeight: 1.3 }}>
-              คืน และยกเลิกใบเบิก
+            <Typography
+              component="h2"
+              sx={{ fontSize: 18, fontWeight: 800, color: '#fff', lineHeight: 1.3 }}
+            >
+              คืนของยืมทดสอบ / รับสินค้าชุดหลังประกอบ / ยกเลิกใบเบิก
             </Typography>
           </Box>
         </Stack>
@@ -1266,15 +1331,29 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             border: '1px solid rgba(255,255,255,0.17)',
           }}
         >
-          <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: MC_COLORS.yellowPrimary }} />
-          <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: '#f4fbf6', whiteSpace: 'nowrap' }}>
+          <Box
+            sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: MC_COLORS.yellowPrimary }}
+          />
+          <Typography
+            sx={{ fontSize: 11.5, fontWeight: 600, color: '#f4fbf6', whiteSpace: 'nowrap' }}
+          >
             ตรวจประเภทเอกสารอัตโนมัติ
           </Typography>
         </Stack>
       </Stack>
 
       <Box sx={{ p: { xs: 2, sm: 2.75 } }}>
-        <Typography component="label" htmlFor="branch-return-doc-search" sx={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: MC_COLORS.textPrimary, mb: 0.875 }}>
+        <Typography
+          component="label"
+          htmlFor="branch-return-doc-search"
+          sx={{
+            display: 'block',
+            fontSize: 12.5,
+            fontWeight: 700,
+            color: MC_COLORS.textPrimary,
+            mb: 0.875,
+          }}
+        >
           เลขที่เอกสาร{' '}
           <Box component="span" sx={{ fontWeight: 500, color: MC_COLORS.textMuted, ml: 0.75 }}>
             เลือกจากรายการ หรือพิมพ์เลขที่เอกสารเอง
@@ -1312,8 +1391,21 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               startAdornment: (
                 <InputAdornment position="start" sx={{ color: MC_COLORS.greenText, ml: 0.25 }}>
                   <Box component="svg" viewBox="0 0 24 24" sx={{ width: 18, height: 18 }}>
-                    <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
-                    <path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    <circle
+                      cx="11"
+                      cy="11"
+                      r="7"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d="m20 20-3.5-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
                   </Box>
                 </InputAdornment>
               ),
@@ -1326,7 +1418,12 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                       title="ล้าง"
                       disabled={submitting}
                       onClick={() => clearSelection(true)}
-                      sx={{ mr: 0.25, bgcolor: '#eef3ef', color: MC_COLORS.textSecondary, '&:hover': { bgcolor: '#e1eae4' } }}
+                      sx={{
+                        mr: 0.25,
+                        bgcolor: '#eef3ef',
+                        color: MC_COLORS.textSecondary,
+                        '&:hover': { bgcolor: '#e1eae4' },
+                      }}
                     >
                       <Iconify icon="mingcute:close-line" width={15} />
                     </IconButton>
@@ -1336,14 +1433,29 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                     aria-label="เปิดรายการเอกสาร"
                     title="ดูรายการเอกสาร"
                     onClick={handleToggle}
-                    sx={{ color: MC_COLORS.textSecondary, '&:hover': { bgcolor: MC_COLORS.greenSoft } }}
+                    sx={{
+                      color: MC_COLORS.textSecondary,
+                      '&:hover': { bgcolor: MC_COLORS.greenSoft },
+                    }}
                   >
                     <Box
                       component="svg"
                       viewBox="0 0 24 24"
-                      sx={{ width: 18, height: 18, transition: 'transform 0.18s', transform: menuOpen ? 'rotate(180deg)' : 'none' }}
+                      sx={{
+                        width: 18,
+                        height: 18,
+                        transition: 'transform 0.18s',
+                        transform: menuOpen ? 'rotate(180deg)' : 'none',
+                      }}
                     >
-                      <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <path
+                        d="m6 9 6 6 6-6"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </Box>
                   </IconButton>
                 </InputAdornment>
@@ -1364,7 +1476,11 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                 },
               },
               '& .MuiInputBase-input': { fontSize: 14, fontWeight: 600, py: 1.5, pl: 0.5 },
-              '& .MuiInputBase-input::placeholder': { color: MC_COLORS.textMuted, fontWeight: 500, opacity: 1 },
+              '& .MuiInputBase-input::placeholder': {
+                color: MC_COLORS.textMuted,
+                fontWeight: 500,
+                opacity: 1,
+              },
             }}
           />
 
@@ -1390,7 +1506,9 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             >
               {menuDocs.length === 0 ? (
                 <Box sx={{ py: 2.75, px: 2, textAlign: 'center' }}>
-                  <Typography sx={{ fontSize: 13, fontWeight: 800, color: MC_COLORS.textPrimary, mb: 0.25 }}>
+                  <Typography
+                    sx={{ fontSize: 13, fontWeight: 800, color: MC_COLORS.textPrimary, mb: 0.25 }}
+                  >
                     ไม่พบเอกสารที่ค้นหา
                   </Typography>
                   <Typography sx={{ fontSize: 11.5, color: MC_COLORS.textMuted }}>
@@ -1431,8 +1549,18 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                         '&:hover': { bgcolor: '#f2f8f4' },
                       }}
                     >
-                      <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-                        <Typography sx={{ fontSize: 13, fontWeight: 800, color: MC_COLORS.greenText, letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
+                      <Box
+                        sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.25 }}
+                      >
+                        <Typography
+                          sx={{
+                            fontSize: 13,
+                            fontWeight: 800,
+                            color: MC_COLORS.greenText,
+                            letterSpacing: '0.01em',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {doc.docNo}
                         </Typography>
                         <Typography noWrap sx={{ fontSize: 11.5, color: MC_COLORS.textSecondary }}>
@@ -1441,7 +1569,9 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                       </Box>
                       <Stack spacing={0.4} alignItems="flex-end" sx={{ flex: '0 0 auto' }}>
                         {renderActionTag(value)}
-                        <Typography sx={{ fontSize: 10.5, color: MC_COLORS.textMuted, whiteSpace: 'nowrap' }}>
+                        <Typography
+                          sx={{ fontSize: 10.5, color: MC_COLORS.textMuted, whiteSpace: 'nowrap' }}
+                        >
                           {menuStatus(doc, value)}
                         </Typography>
                       </Stack>
@@ -1474,7 +1604,12 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
 
         {!selectedDoc && renderGuide()}
         {selectedDoc && readOnly && renderReadOnlyView(selectedDoc)}
-        {selectedDoc && !readOnly && action && cfg && action !== 'cancel' && renderQuantityView(selectedDoc, action)}
+        {selectedDoc &&
+          !readOnly &&
+          action &&
+          cfg &&
+          action !== 'cancel' &&
+          renderQuantityView(selectedDoc, action)}
         {selectedDoc && !readOnly && action === 'cancel' && renderCancelView(selectedDoc)}
       </Box>
 
