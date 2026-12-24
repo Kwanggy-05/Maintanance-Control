@@ -19,9 +19,11 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import Autocomplete from '@mui/material/Autocomplete';
 
 import { Iconify } from 'src/components/iconify';
 
+import { ALL_BRANCHES } from '../branches';
 import { StatusPill } from './status-legend';
 import { CameraCaptureModal } from './camera-capture-modal';
 import { useMcCurrentUser } from '../context/current-user-context';
@@ -2366,6 +2368,14 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               <Typography sx={fieldValueSx}>{ticket.section}</Typography>
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
+              <Typography sx={fieldLabelSx}>สถานที่ (สาขา)</Typography>
+              <Typography sx={fieldValueSx}>{ticket.location || '-'}</Typography>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Typography sx={fieldLabelSx}>โซน</Typography>
+              <Typography sx={fieldValueSx}>{ticket.zone || '-'}</Typography>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Typography sx={fieldLabelSx}>ผู้แจ้ง</Typography>
               <Typography sx={fieldValueSx}>{ticket.reporterName}</Typography>
             </Grid>
@@ -2494,15 +2504,25 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography sx={fieldLabelSx}>สถานที่</Typography>
-                <TextField
-                  size="small"
+                <Typography sx={fieldLabelSx}>สถานที่ (สาขา)</Typography>
+                {/* freeSolo: older tickets hold places that are not branches. */}
+                <Autocomplete
+                  freeSolo
                   fullWidth
-                  placeholder="-"
-                  value={form.location}
+                  size="small"
+                  options={ALL_BRANCHES}
+                  value={form.location || null}
+                  inputValue={form.location}
                   disabled={!canEdit}
-                  onChange={(e) => setForm((prev) => ({ ...prev, location: e.target.value }))}
-                  sx={inputSx}
+                  onInputChange={(_, value) => setForm((prev) => ({ ...prev, location: value }))}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      placeholder="พิมพ์ค้นหาหรือเลือกสาขา"
+                      inputProps={{ ...params.inputProps, 'aria-label': 'สถานที่ (สาขา)' }}
+                      sx={inputSx}
+                    />
+                  )}
                 />
               </Grid>
 
