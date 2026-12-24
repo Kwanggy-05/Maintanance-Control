@@ -1,5 +1,4 @@
 import type { TicketStatus } from '../../theme';
-import type { McUser } from 'src/lib/auth-types';
 import type { RepairTicket } from '../../mock-data';
 
 // ----------------------------------------------------------------------
@@ -70,9 +69,6 @@ export const isCritical = (ticket: RepairTicket) =>
     Boolean(ticket.critical) ||
     ticket.urgency === 'เร่งด่วน' ||
     ticket.urgency === 'วิกฤต');
-
-export const canHandleTickets = (user: McUser | null) =>
-  Boolean(user && (user.roles.technician || user.roles.supervisor || user.roles.admin));
 
 // ----------------------------------------------------------------------
 

@@ -9,7 +9,9 @@ import type {
   CreatePmPlanPayload,
   VendorDetailsPayload,
   CreateSparePartPayload,
+  UpdateSparePartPayload,
   CreateMasterDataPayload,
+  BranchTransferDetailView,
   ReplacementDetailsPayload,
   UpdateTicketDetailsPayload,
   SaveManpowerSettingsPayload,
@@ -206,7 +208,9 @@ export function fetchStockReport(filters: StockReportFilters): Promise<StockRepo
   return apiFetch<StockReportData>('/api/reports/stock', jsonInit('POST', filters));
 }
 
-export function createSparePart(payload: CreateSparePartPayload): Promise<ActionResultLike> {
+function sparePartFormData(
+  payload: UpdateSparePartPayload & { stockQty?: number }
+): FormData {
   const formData = new FormData();
   const append = (key: string, value: unknown) => {
     if (value !== undefined && value !== null) formData.append(key, String(value));
@@ -225,8 +229,26 @@ export function createSparePart(payload: CreateSparePartPayload): Promise<Action
   append('storageLocation', payload.storageLocation);
   append('isExternalPurchase', payload.isExternalPurchase);
   append('categoryId', payload.categoryId);
+  if (payload.removeImage) append('removeImage', 'true');
   if (payload.image) formData.append('image', payload.image);
-  return apiFetch<ActionResultLike>('/api/spare-parts', { method: 'POST', body: formData });
+  return formData;
+}
+
+export function createSparePart(payload: CreateSparePartPayload): Promise<ActionResultLike> {
+  return apiFetch<ActionResultLike>('/api/spare-parts', {
+    method: 'POST',
+    body: sparePartFormData(payload),
+  });
+}
+
+export function updateSparePart(
+  partId: string,
+  payload: UpdateSparePartPayload
+): Promise<ActionResultLike> {
+  return apiFetch<ActionResultLike>(`/api/spare-parts/${encodeURIComponent(partId)}`, {
+    method: 'PATCH',
+    body: sparePartFormData(payload),
+  });
 }
 
 export function receiveStockByBarcode(barcode: string): Promise<ActionResultLike> {
@@ -243,6 +265,12 @@ export function receiveStockBatch(payload: {
 
 export function createStockTransfer(formData: FormData): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>('/api/stock/transfers', { method: 'POST', body: formData });
+}
+
+export function getStockTransferDetail(docNo: string): Promise<BranchTransferDetailView> {
+  return apiFetch<BranchTransferDetailView>(
+    `/api/stock/transfers/${encodeURIComponent(docNo)}`
+  );
 }
 
 export function createStockReturn(formData: FormData): Promise<ActionResultLike> {

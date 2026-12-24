@@ -44,6 +44,7 @@ const EMPTY_OPTIONS: TicketFormOptions = {
 };
 
 const ADD_ZONE_OPTION = '__add_zone_option__';
+const MAX_TICKET_PHOTOS = 4;
 
 function StepBadge({ number }: { number: number }) {
   return (
@@ -134,17 +135,30 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
   const handleFilesPicked = (picked: FileList | null) => {
     if (!picked || picked.length === 0) return;
-    setError(null);
-    setFiles((prev) => [...prev, ...Array.from(picked)]);
+    const pickedFiles = Array.from(picked);
+    const remaining = MAX_TICKET_PHOTOS - files.length;
+    if (remaining <= 0) {
+      setError(`แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป`);
+      return;
+    }
+    setError(
+      pickedFiles.length > remaining ? `แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป` : null
+    );
+    setFiles((prev) => [...prev, ...pickedFiles].slice(0, MAX_TICKET_PHOTOS));
     if (galleryInputRef.current) galleryInputRef.current.value = '';
   };
 
   const handleCameraCapture = (file: File) => {
+    if (files.length >= MAX_TICKET_PHOTOS) {
+      setError(`แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป`);
+      return;
+    }
     setError(null);
-    setFiles((prev) => [...prev, file]);
+    setFiles((prev) => [...prev, file].slice(0, MAX_TICKET_PHOTOS));
   };
 
   const removeFile = (index: number) => {
+    setError(null);
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -168,6 +182,10 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
     }
     if (files.length === 0) {
       setError('กรุณาแนบรูปงานที่แจ้งซ่อมอย่างน้อย 1 รูป');
+      return;
+    }
+    if (files.length > MAX_TICKET_PHOTOS) {
+      setError(`แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป`);
       return;
     }
 
@@ -310,10 +328,12 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               </Box>
               <Box>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {files.length > 0 ? `แนบรูปแล้ว ${files.length} รูป` : 'ยังไม่ได้แนบรูป'}
+                  {files.length > 0
+                    ? `แนบรูปแล้ว ${files.length}/${MAX_TICKET_PHOTOS} รูป`
+                    : 'ยังไม่ได้แนบรูป'}
                 </Typography>
                 <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                  ถ่ายรูปใหม่หรือเลือกภาพที่มีอยู่ (สูงสุด 10 MB ต่อรูป)
+                  ถ่ายรูปใหม่หรือเลือกภาพที่มีอยู่ (สูงสุด {MAX_TICKET_PHOTOS} รูป รูปละไม่เกิน 10 MB)
                 </Typography>
               </Box>
             </Box>
@@ -334,6 +354,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   variant="contained"
                   startIcon={<Iconify icon="solar:camera-add-bold" width={20} />}
                   onClick={() => setCameraOpen(true)}
+                  disabled={files.length >= MAX_TICKET_PHOTOS}
                   sx={{
                     ...mcDarkBtnSx,
                     justifyContent: 'flex-start',
@@ -358,6 +379,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   variant="outlined"
                   startIcon={<Iconify icon="solar:gallery-add-bold" width={20} />}
                   onClick={() => galleryInputRef.current?.click()}
+                  disabled={files.length >= MAX_TICKET_PHOTOS}
                   sx={{
                     ...mcOutlinedBtnSx,
                     justifyContent: 'flex-start',

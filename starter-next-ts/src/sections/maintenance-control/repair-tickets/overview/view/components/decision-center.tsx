@@ -203,7 +203,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
               {
                 label: 'สต๊อกต่ำ/หมด',
                 value: lowStockCount,
-                sub: 'ถึงจุดสั่งซื้อ',
+                sub: 'ถึงเกณฑ์ขั้นต่ำ',
                 color: '#fde047',
               },
             ].map((card) => (

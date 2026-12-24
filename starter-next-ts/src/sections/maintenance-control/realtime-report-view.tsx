@@ -798,10 +798,11 @@ export function RealtimeReportView({
                       {[
                         { label: 'วันที่แจ้ง', value: ticket.createdAt },
                         { label: 'ผู้แจ้ง / แผนก', value: `${ticket.reporterName} · ${ticket.reporterDept}` },
-                        { label: 'สถานที่ / อุปกรณ์', value: ticket.location },
-                        { label: 'ช่างผู้รับงาน', value: ticket.technicianName },
-                        { label: 'วันที่รับงาน', value: ticket.acceptedAt || '-' },
-                        { label: 'วันที่ปิดงาน', value: ticket.closedAt || '-' },
+                        { label: 'เบอร์โทร', value: ticket.reporterPhone || '-' },
+                        { label: 'ประเภทงาน', value: ticket.category },
+                        { label: 'สถานที่ (สาขา)', value: ticket.location || '-' },
+                        { label: 'โซน', value: ticket.zone || '-' },
+                        { label: 'ระดับความเร่งด่วน', value: ticket.urgency || 'ปกติ' },
                       ].map((cell) => (
                         <Grid key={cell.label} size={{ xs: 12, sm: 6 }}>
                           <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
@@ -814,7 +815,7 @@ export function RealtimeReportView({
                       ))}
                       <Grid size={{ xs: 12 }}>
                         <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
-                          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ปัญหาที่แจ้ง</Typography>
+                          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ปัญหาที่พบ</Typography>
                           <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                             {ticket.issue}
                           </Typography>

@@ -4,6 +4,7 @@ import { MaterialRequestView } from 'src/sections/maintenance-control/material-r
 import {
   getTickets,
   getSpareParts,
+  requireStaffPage,
   getMaterialRequests,
 } from 'src/sections/maintenance-control/api-server';
 
@@ -16,6 +17,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ ticket?: string }>;
 }) {
+  await requireStaffPage();
   const params = await searchParams;
   const [requests, tickets, parts] = await Promise.all([
     getMaterialRequests(),

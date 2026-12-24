@@ -23,12 +23,17 @@ import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { SparePartPrintPanel } from './spare-part-print-panel';
-import { createSparePart, receiveStockBatch, receiveStockByBarcode } from './api-client';
 import {
   calculatePartCost,
   type SparePartPriceMode,
   DEFAULT_STORAGE_LOCATION,
 } from './spare-part-pricing';
+import {
+  createSparePart,
+  updateSparePart,
+  receiveStockBatch,
+  receiveStockByBarcode,
+} from './api-client';
 import {
   mcCardSx,
   MC_COLORS,
@@ -123,7 +128,8 @@ export function SparePartsView({
   const router = useRouter();
   const [parts, setParts] = useState<SparePartItem[]>(initialParts);
   const [movements, setMovements] = useState<StockMovement[]>(initialMovements);
-  const [mode, setMode] = useState<'in' | 'add' | 'qr'>('in');
+  const [mode, setMode] = useState<'in' | 'add' | 'edit' | 'qr'>('in');
+  const [editingPart, setEditingPart] = useState<SparePartItem | null>(null);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -232,12 +238,36 @@ export function SparePartsView({
     setAddError(null);
     setImageFile(null);
     setImagePreview('');
+    setEditingPart(null);
     if (imageInputRef.current) imageInputRef.current.value = '';
   };
 
   const openAddForm = () => {
     resetAddForm();
     setMode('add');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openEditForm = (part: SparePartItem) => {
+    resetAddForm();
+    setEditingPart(part);
+    setPartForm({
+      code: part.code,
+      barcode: part.barcode,
+      erpMaterialCode: part.erpMaterialCode ?? '',
+      name: part.name,
+      unit: part.unit,
+      costInput: String(part.priceMode === 'incl' ? (part.costInclVat ?? part.costPerUnit) : part.costPerUnit),
+      priceMode: part.priceMode ?? 'excl',
+      vatRate: part.vatRate === null || part.vatRate === undefined ? '' : String(part.vatRate),
+      reorderPoint: String(part.reorderPoint),
+      stockQty: String(part.stockQty),
+      supplierName: part.supplierName ?? '',
+      storageLocation: part.storageLocation ?? DEFAULT_STORAGE_LOCATION,
+      isExternalPurchase: part.isExternalPurchase ?? false,
+    });
+    setImagePreview(part.imageUrl ?? '');
+    setMode('edit');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -262,12 +292,17 @@ export function SparePartsView({
     if (imageInputRef.current) imageInputRef.current.value = '';
   };
 
-  const handleCreatePart = async () => {
-    if (busy) return;
+  const handleSavePart = async () => {
+    if (busy || (mode === 'edit' && !editingPart)) return;
+    const editing = mode === 'edit' ? editingPart : null;
     const name = partForm.name.trim();
     const unit = partForm.unit.trim();
     if (!name || !unit) {
       setAddError('กรุณากรอกชื่ออะไหล่และหน่วยนับ');
+      return;
+    }
+    if (editing && !partForm.code.trim()) {
+      setAddError('กรุณากรอกรหัสอะไหล่');
       return;
     }
     const costInput = Number(partForm.costInput);
@@ -286,10 +321,10 @@ export function SparePartsView({
     const reorderPoint = Math.floor(Number(partForm.reorderPoint));
     const stockQty = Math.floor(Number(partForm.stockQty));
     if (!Number.isFinite(reorderPoint) || reorderPoint < 0) {
-      setAddError('จุดสั่งซื้อขั้นต่ำไม่ถูกต้อง');
+      setAddError('เกณฑ์แจ้งเตือนสต๊อกต่ำไม่ถูกต้อง');
       return;
     }
-    if (!Number.isFinite(stockQty) || stockQty < 0) {
+    if (!editing && (!Number.isFinite(stockQty) || stockQty < 0)) {
       setAddError('ยอดตั้งต้นไม่ถูกต้อง');
       return;
     }
@@ -298,7 +333,7 @@ export function SparePartsView({
     setAddError(null);
     try {
       const uploadFile = imageFile ? await compressImageFile(imageFile) : null;
-      const res = await createSparePart({
+      const payload = {
         code: partForm.code,
         barcode: partForm.barcode,
         erpMaterialCode: partForm.erpMaterialCode,
@@ -308,26 +343,41 @@ export function SparePartsView({
         priceMode: partForm.priceMode,
         vatRate,
         reorderPoint,
-        stockQty,
         supplierName: partForm.supplierName,
         storageLocation: partForm.storageLocation,
         isExternalPurchase: partForm.isExternalPurchase,
         image: uploadFile,
-      });
-      if (!res.ok) {
-        setAddError(res.error);
-        return;
+      };
+      if (editing) {
+        const res = await updateSparePart(editing.id, {
+          ...payload,
+          removeImage: Boolean(editing.imageUrl) && !imageFile && !imagePreview,
+        });
+        if (!res.ok) {
+          setAddError(res.error);
+          return;
+        }
+        setParts((prev) => prev.map((p) => (p.id === res.item.id ? res.item : p)));
+        resetAddForm();
+        setMode('in');
+        setToast(`แก้ไขสินค้า ${res.item.code} เรียบร้อยแล้ว`);
+      } else {
+        const res = await createSparePart({ ...payload, stockQty });
+        if (!res.ok) {
+          setAddError(res.error);
+          return;
+        }
+        setParts((prev) => [res.item, ...prev]);
+        const createdMovement = res.movement;
+        if (createdMovement) setMovements((prev) => [createdMovement, ...prev]);
+        resetAddForm();
+        setMode('in');
+        setToast(`เพิ่มสินค้า ${res.item.code} เรียบร้อยแล้ว`);
       }
-      setParts((prev) => [res.item, ...prev]);
-      const createdMovement = res.movement;
-      if (createdMovement) setMovements((prev) => [createdMovement, ...prev]);
-      resetAddForm();
-      setMode('in');
-      setToast(`เพิ่มสินค้า ${res.item.code} เรียบร้อยแล้ว`);
       router.refresh();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : 'เพิ่มสินค้าไม่สำเร็จ');
+      setAddError(err instanceof Error ? err.message : editing ? 'แก้ไขสินค้าไม่สำเร็จ' : 'เพิ่มสินค้าไม่สำเร็จ');
     } finally {
       setBusy(false);
     }
@@ -377,7 +427,7 @@ export function SparePartsView({
     },
     {
       field: 'reorderPoint',
-      headerName: 'จุดสั่งซื้อ',
+      headerName: 'เกณฑ์ขั้นต่ำ',
       flex: 0.7,
       minWidth: 70,
       align: 'right',
@@ -406,6 +456,20 @@ export function SparePartsView({
         >
           {row.stockQty}
         </Box>
+      ),
+    },
+    {
+      field: 'actions',
+      headerName: 'ดำเนินการ',
+      flex: 0.7,
+      minWidth: 96,
+      sortable: false,
+      filterable: false,
+      disableColumnMenu: true,
+      renderCell: ({ row }) => (
+        <Button size="small" onClick={() => openEditForm(row)} sx={{ fontWeight: 700 }}>
+          แก้ไข
+        </Button>
       ),
     },
   ];
@@ -513,7 +577,7 @@ export function SparePartsView({
         })}
       </Grid>
 
-      {mode === 'add' ? (
+      {mode === 'add' || mode === 'edit' ? (
         <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
           <Box sx={{ p: { xs: 2.5, md: 3.5 }, pb: { xs: 1.5, md: 2 } }}>
             <Box
@@ -532,10 +596,12 @@ export function SparePartsView({
               คลังพื้นห้องเทคนิค
             </Box>
             <Typography variant="h5" sx={{ fontWeight: 800 }}>
-              เพิ่มสินค้าใหม่
+              {mode === 'edit' ? `แก้ไขข้อมูลสินค้า ${editingPart?.code ?? ''}` : 'เพิ่มสินค้าใหม่'}
             </Typography>
             <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary, mt: 0.5 }}>
-              สร้างข้อมูลสินค้าใหม่ก่อนนำไปรับเข้าหรือเลือกใช้ในงานซ่อม
+              {mode === 'edit'
+                ? 'แก้ไขรายละเอียดสินค้า ราคา เกณฑ์แจ้งเตือน และรูปภาพ (จำนวนคงเหลือแก้ผ่านการรับเข้าเท่านั้น)'
+                : 'สร้างข้อมูลสินค้าใหม่ก่อนนำไปรับเข้าหรือเลือกใช้ในงานซ่อม'}
             </Typography>
           </Box>
 
@@ -562,7 +628,9 @@ export function SparePartsView({
                   variant="caption"
                   sx={{ display: 'block', mb: 0.75, color: MC_COLORS.textSecondary, fontSize: 11 }}
                 >
-                  ระบบสร้างรหัส SP ต่อเนื่องให้อัตโนมัติ
+                  {mode === 'edit'
+                    ? 'แก้ไขรหัสได้หากจำเป็นต้องเปลี่ยน'
+                    : 'ระบบสร้างรหัส SP ต่อเนื่องให้อัตโนมัติ'}
                 </Typography>
                 <TextField
                   fullWidth
@@ -728,13 +796,14 @@ export function SparePartsView({
                     fontSize: 12.5,
                   }}
                 >
-                  ยอดตั้งต้น
+                  {mode === 'edit' ? 'จำนวนคงเหลือ (แก้ผ่านการรับเข้า)' : 'ยอดตั้งต้น'}
                 </Typography>
                 <TextField
                   fullWidth
                   size="small"
                   type="number"
                   value={partForm.stockQty}
+                  disabled={mode === 'edit'}
                   onChange={(e) => setPartForm((p) => ({ ...p, stockQty: e.target.value }))}
                   sx={INPUT_SX}
                 />
@@ -751,7 +820,7 @@ export function SparePartsView({
                     fontSize: 12.5,
                   }}
                 >
-                  จุดสั่งซื้อขั้นต่ำ
+                  เกณฑ์แจ้งเตือนสต๊อกต่ำ
                 </Typography>
                 <TextField
                   fullWidth
@@ -1019,16 +1088,27 @@ export function SparePartsView({
               gap: 1.5,
             }}
           >
-            <Button onClick={() => setMode('in')} disabled={busy} sx={mcOutlinedBtnSx}>
+            <Button
+              onClick={() => {
+                setMode('in');
+                setEditingPart(null);
+              }}
+              disabled={busy}
+              sx={mcOutlinedBtnSx}
+            >
               กลับหน้าสต็อกรับเข้า
             </Button>
             <Button
               variant="contained"
-              onClick={handleCreatePart}
+              onClick={handleSavePart}
               disabled={busy}
               sx={mcPrimaryBtnSx}
             >
-              {busy ? 'กำลังบันทึก...' : 'บันทึกสินค้าใหม่'}
+              {busy
+                ? 'กำลังบันทึก...'
+                : mode === 'edit'
+                  ? 'บันทึกการแก้ไข'
+                  : 'บันทึกสินค้าใหม่'}
             </Button>
           </Box>
         </Box>

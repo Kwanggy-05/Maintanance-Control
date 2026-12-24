@@ -14,12 +14,16 @@ import Snackbar from '@mui/material/Snackbar';
 import { useTheme } from '@mui/material/styles';
 import { iconButtonClasses } from '@mui/material/IconButton';
 
+import { paths } from 'src/routes/paths';
+
 import { _contacts } from 'src/_mock';
 
 import { Logo } from 'src/components/logo';
 import { useSettingsContext } from 'src/components/settings';
 
 import { NewTicketModal } from 'src/sections/maintenance-control/components/new-ticket-modal';
+import { hasFullAccess, canAccessMcPath } from 'src/sections/maintenance-control/permissions';
+import { useMcCurrentUser } from 'src/sections/maintenance-control/context/current-user-context';
 import { NotificationsBell } from 'src/sections/maintenance-control/components/notifications-bell';
 
 import { useMockedUser } from 'src/auth/hooks';
@@ -66,6 +70,8 @@ export function DashboardLayout({
   const theme = useTheme();
 
   const { user } = useMockedUser();
+  const mcUser = useMcCurrentUser();
+  const fullAccess = hasFullAccess(mcUser);
 
   const settings = useSettingsContext();
 
@@ -80,19 +86,25 @@ export function DashboardLayout({
   const [ticketToast, setTicketToast] = useState<string | null>(null);
 
   const rawNavData = slotProps?.nav?.data ?? dashboardNavData;
-  const navData = useMemo(
-    () =>
-      rawNavData.map((section) => ({
+  const navData = useMemo(() => {
+    const restrict = Boolean(mcUser && !fullAccess);
+    return rawNavData
+      .map((section) => ({
         ...section,
-        items: section.items.map((item) => ({
-          ...item,
-          children: item.children?.map((child) =>
-            child.path === '#new-ticket' ? { ...child, onAction: onOpenNewTicket } : child
-          ),
-        })),
-      })),
-    [rawNavData, onOpenNewTicket]
-  );
+        items: section.items
+          .filter((item) => !restrict || item.path === paths.dashboard.maintenanceControl.root)
+          .map((item) => ({
+            ...item,
+            children: item.children
+              ?.filter((child) => !restrict || canAccessMcPath(mcUser, child.path))
+              .map((child) =>
+                child.path === '#new-ticket' ? { ...child, onAction: onOpenNewTicket } : child
+              ),
+          }))
+          .filter((item) => !restrict || !item.children || item.children.length > 0),
+      }))
+      .filter((section) => !restrict || section.items.length > 0);
+  }, [rawNavData, onOpenNewTicket, mcUser, fullAccess]);
 
   const isNavMini = settings.state.navLayout === 'mini';
   const isNavHorizontal = settings.state.navLayout === 'horizontal';

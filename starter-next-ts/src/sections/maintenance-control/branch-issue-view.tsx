@@ -28,6 +28,7 @@ import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { useMcCurrentUser } from './context/current-user-context';
+import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
 import {
   fetchStockReport,
   createStockReturn,
@@ -121,6 +122,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const [reportLoading, setReportLoading] = useState(false);
 
   const [docSearch, setDocSearch] = useState('');
+  const [selectedDocNo, setSelectedDocNo] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const evidenceInputRef = useRef<HTMLInputElement>(null);
@@ -376,7 +378,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
   const handleExportCsv = () => {
     const headers =
       reportTab === 'stock'
-        ? ['รหัส', 'ชื่อ', 'หน่วย', 'คงเหลือ', 'จุดสั่งซื้อ', 'ต้นทุน/หน่วย', 'มูลค่า']
+        ? ['รหัส', 'ชื่อ', 'หน่วย', 'คงเหลือ', 'เกณฑ์ขั้นต่ำ', 'ต้นทุน/หน่วย', 'มูลค่า']
         : ['วันที่-เวลา', 'ประเภท', 'รายการ', 'รับเข้า', 'จ่ายออก', 'คงเหลือ', 'เอกสาร', 'ผู้ทำรายการ'];
     const lines = report.rows.map((row) =>
       reportTab === 'stock'
@@ -562,7 +564,7 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
     },
     {
       field: 'reorderPoint',
-      headerName: 'จุดสั่งซื้อ',
+      headerName: 'เกณฑ์ขั้นต่ำ',
       flex: 0.7,
       minWidth: 88,
       align: 'right',
@@ -656,7 +658,9 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
       flex: 1,
       minWidth: 132,
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.docNo}</Typography>
+        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
+          {row.docNo}
+        </Typography>
       ),
     },
     {
@@ -1321,13 +1325,14 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
             ยังไม่มีประวัติการเบิกอะไหล่
           </Box>
         ) : (
-          <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
+          <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden', '& .MuiDataGrid-row': { cursor: 'pointer' } }}>
             <DataGrid
               rows={filteredDocs}
               columns={docColumns}
               getRowId={(row) => row.id}
               autoHeight
               disableRowSelectionOnClick
+              onRowClick={(params) => setSelectedDocNo(params.row.docNo)}
               showToolbar={false}
               rowHeight={52}
               columnHeaderHeight={44}
@@ -1339,6 +1344,8 @@ export function BranchIssueView({ data }: { data: BranchIssueInitialData }) {
           </Box>
         )}
       </Box>
+
+      <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

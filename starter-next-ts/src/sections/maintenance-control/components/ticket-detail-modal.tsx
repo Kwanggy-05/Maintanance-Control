@@ -1233,16 +1233,19 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               >
                 {REPAIR_WIZARD_STEPS.map((stepItem) => {
                   const active = repairStep === stepItem.step;
+                  const canGoBack = stepItem.step < repairStep;
                   return (
                     <Box
                       key={stepItem.step}
                       component="button"
                       type="button"
                       onClick={() => setRepairStep(stepItem.step)}
+                      disabled={!canGoBack}
+                      aria-current={active ? 'step' : undefined}
                       sx={{
                         all: 'unset',
                         boxSizing: 'border-box',
-                        cursor: 'pointer',
+                        cursor: canGoBack ? 'pointer' : 'default',
                         display: 'flex',
                         alignItems: 'center',
                         gap: 1.25,
@@ -1252,7 +1255,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                         border: `1.5px solid ${active ? MC_COLORS.greenPrimary : MC_COLORS.cardBorder}`,
                         bgcolor: active ? '#e8f2ec' : '#ffffff',
                         transition: 'all 0.15s',
-                        '&:hover': { borderColor: MC_COLORS.greenBorder },
+                        ...(canGoBack && { '&:hover': { borderColor: MC_COLORS.greenBorder } }),
                       }}
                     >
                       <Box

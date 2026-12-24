@@ -19,9 +19,29 @@ import type {
   BranchIssueInitialData,
 } from './types';
 
+import { redirect } from 'next/navigation';
+
+import { paths } from 'src/routes/paths';
+
 import { apiServerFetch, getCurrentUserServer } from 'src/lib/api-server';
 
+import { hasFullAccess, canHandleTickets } from './permissions';
+
 export { getCurrentUserServer };
+
+/** Supervisor/admin pages redirect everyone else back to the tracking page. */
+export async function requireFullAccessPage() {
+  const user = await getCurrentUserServer();
+  if (!user) redirect('/auth/jwt/sign-in');
+  if (!hasFullAccess(user)) redirect(paths.dashboard.maintenanceControl.root);
+}
+
+/** Technician/supervisor/admin pages redirect reporters back to the tracking page. */
+export async function requireStaffPage() {
+  const user = await getCurrentUserServer();
+  if (!user) redirect('/auth/jwt/sign-in');
+  if (!canHandleTickets(user)) redirect(paths.dashboard.maintenanceControl.root);
+}
 
 const jsonInit = (body: unknown): RequestInit => ({
   method: 'POST',

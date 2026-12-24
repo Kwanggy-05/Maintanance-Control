@@ -603,7 +603,7 @@ export const INITIAL_MATERIAL_REQUESTS: MaterialRequestItem[] = [
     status: 'รออนุมัติ',
     erpDocNo: '-',
     createdAt: '15/12/2569 08:50',
-    note: 'สต๊อกคงเหลือต่ำกว่าจุดสั่งซื้อ ขอเบิกสำรอง 1 ตัว',
+    note: 'สต๊อกคงเหลือต่ำกว่าเกณฑ์ขั้นต่ำ ขอเบิกสำรอง 1 ตัว',
   },
 ];
 

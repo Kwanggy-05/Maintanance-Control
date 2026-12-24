@@ -18,6 +18,8 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { McPageShell } from './components/mc-shell';
+import { canApproveMaterialRequests } from './permissions';
+import { useMcCurrentUser } from './context/current-user-context';
 import {
   issueMaterialRequest,
   createMaterialRequest,
@@ -47,6 +49,8 @@ export function MaterialRequestView({
   initialTicketNo?: string;
 }) {
   const router = useRouter();
+  const currentUser = useMcCurrentUser();
+  const canApprove = canApproveMaterialRequests(currentUser);
   const [requests, setRequests] = useState<MaterialRequestItem[]>(initialRequests);
   const mtTickets = tickets.filter((t) => t.id.startsWith('MT-'));
   const preselectedTicket = mtTickets.find((t) => t.id === initialTicketNo);
@@ -292,9 +296,13 @@ export function MaterialRequestView({
     },
   ];
 
+  const visibleColumns = canApprove
+    ? columns
+    : columns.filter((column) => column.field !== 'actions');
+
   return (
     <McPageShell
-      title="Material Request / ERP Approval"
+      title={canApprove ? 'Material Request / ERP Approval' : 'Material Request'}
       subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
     >
       {/* Form card matching 19.png */}
@@ -384,16 +392,18 @@ export function MaterialRequestView({
       <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
         <Box sx={{ p: 2.5 }}>
           <Typography variant="h6" sx={{ fontWeight: 800 }}>
-            รายการขอเบิกและอนุมัติ
+            {canApprove ? 'รายการขอเบิกและอนุมัติ' : 'รายการขอเบิก'}
           </Typography>
           <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-            Request → Approval → ERP Issue → บันทึกกลับเข้า Job
+            {canApprove
+              ? 'Request → Approval → ERP Issue → บันทึกกลับเข้า Job'
+              : 'ติดตามสถานะรายการขอเบิก'}
           </Typography>
         </Box>
 
         <DataGrid
           rows={requests}
-          columns={columns}
+          columns={visibleColumns}
           getRowId={(row) => row.id}
           autoHeight
           disableRowSelectionOnClick

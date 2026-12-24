@@ -110,6 +110,21 @@ export type BranchTransferDocView = {
   items: BranchTransferItemView[];
 };
 
+export type BranchTransferEvidenceView = {
+  id: string;
+  url: string;
+  fileName: string;
+};
+
+export type BranchTransferDetailView = BranchTransferDocView & {
+  evidence: BranchTransferEvidenceView[];
+  signatures: {
+    keyerUrl: string | null;
+    senderUrl: string | null;
+    receiverUrl: string | null;
+  };
+};
+
 export type StockReportFilters = {
   tab: 'stock' | 'in' | 'out' | 'move';
   period: 'day' | 'monthly' | 'years' | 'custom';
@@ -247,6 +262,10 @@ export type CreateSparePartPayload = {
   isExternalPurchase?: boolean;
   categoryId?: string;
   image?: File | null;
+};
+
+export type UpdateSparePartPayload = Omit<CreateSparePartPayload, 'stockQty'> & {
+  removeImage?: boolean;
 };
 
 export type CreateMasterDataPayload = {

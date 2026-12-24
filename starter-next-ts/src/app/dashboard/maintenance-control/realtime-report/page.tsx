@@ -4,6 +4,7 @@ import { RealtimeReportView } from 'src/sections/maintenance-control/realtime-re
 import {
   getTickets,
   getAppSetting,
+  requireFullAccessPage,
 } from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
@@ -11,6 +12,7 @@ import {
 export const metadata = { title: `รายงาน Real-time | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page() {
+  await requireFullAccessPage();
   const [tickets, manpower] = await Promise.all([
     getTickets(),
     getAppSetting<{ techCount: number; asrsCount: number }>('manpower', {

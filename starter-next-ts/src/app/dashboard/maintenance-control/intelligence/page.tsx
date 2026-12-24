@@ -1,7 +1,10 @@
 import { CONFIG } from 'src/global-config';
 
-import { getIntelligenceData } from 'src/sections/maintenance-control/api-server';
 import { IntelligenceView } from 'src/sections/maintenance-control/intelligence-view';
+import {
+  getIntelligenceData,
+  requireFullAccessPage,
+} from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
 
@@ -10,6 +13,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requireFullAccessPage();
   const data = await getIntelligenceData();
   return <IntelligenceView data={data} />;
 }

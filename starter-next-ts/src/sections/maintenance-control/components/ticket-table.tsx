@@ -10,8 +10,9 @@ import { DataGrid } from '@mui/x-data-grid';
 import Typography from '@mui/material/Typography';
 
 import { StatusPill } from './status-legend';
+import { canHandleTickets } from '../permissions';
+import { isOpen } from '../repair-tickets/shared/utils';
 import { useMcCurrentUser } from '../context/current-user-context';
-import { isOpen, canHandleTickets } from '../repair-tickets/shared/utils';
 import {
   MC_COLORS,
   mcDataGridSx,
