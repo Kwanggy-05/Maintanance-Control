@@ -4,7 +4,7 @@ import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-// Now the "รอช่างรับ" filter of the tracking tab; keep old links working.
+// The "รอช่างรับ" filter of the tracking page; keep old links working.
 export default function Page() {
-  redirect(`${paths.dashboard.maintenanceControl.root}?tab=tracking&status=waiting`);
+  redirect(`${paths.dashboard.maintenanceControl.tracking}?status=waiting`);
 }

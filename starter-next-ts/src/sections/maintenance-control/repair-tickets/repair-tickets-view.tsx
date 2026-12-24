@@ -1,13 +1,12 @@
 'use client';
 
 import type { RepairTicket } from '../mock-data';
+import type { StatusGroup } from './shared/utils';
 
 import { useRef, useState, useEffect } from 'react';
 
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-
-import { useSearchParams } from 'src/routes/hooks';
+import { paths } from 'src/routes/paths';
+import { useRouter, useSearchParams } from 'src/routes/hooks';
 
 import { apiFetch } from 'src/lib/api-client';
 
@@ -21,24 +20,27 @@ import { TicketDetailModal } from '../components/ticket-detail-modal';
 
 const REFRESH_INTERVAL_MS = 15_000;
 
-const TABS = [
-  { value: 'tracking', label: 'ติดตามใบแจ้งซ่อม' },
-  { value: 'overview', label: 'ภาพรวมงานซ่อม' },
-];
+type Tab = 'tracking' | 'overview';
 
 type Props = {
+  tab: Tab;
   initialTickets: RepairTicket[];
-  lowStockCount: number;
-  dbConnected: boolean;
+  lowStockCount?: number;
+  dbConnected?: boolean;
 };
 
-export function RepairTicketsView({ initialTickets, lowStockCount, dbConnected }: Props) {
+export function RepairTicketsView({
+  tab,
+  initialTickets,
+  lowStockCount = 0,
+  dbConnected = false,
+}: Props) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [tickets, setTickets] = useState(initialTickets);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
   const openedTicketRef = useRef<string | null>(null);
 
-  const tab = TABS.find((t) => t.value === searchParams.get('tab'))?.value ?? 'tracking';
   const status = parseStatusGroup(searchParams.get('status'));
   const ticketId = searchParams.get('ticket');
 
@@ -77,11 +79,16 @@ export function RepairTicketsView({ initialTickets, lowStockCount, dbConnected }
     };
   }, []);
 
-  // The URL holds the tab and status, so links, refresh and the Back button work.
-  const goTo = (nextTab: string, nextStatus = 'all') => {
-    const params = new URLSearchParams({ tab: nextTab });
+  // The URL holds the status, so links, refresh and the Back button work.
+  const openTracking = (nextStatus: StatusGroup | 'all' = 'all') => {
+    const params = new URLSearchParams();
     if (nextStatus !== 'all') params.set('status', nextStatus);
-    window.history.pushState(null, '', `?${params}`);
+    const query = params.toString();
+    if (tab === 'tracking') {
+      window.history.pushState(null, '', query ? `?${query}` : window.location.pathname);
+      return;
+    }
+    router.push(`${paths.dashboard.maintenanceControl.tracking}${query ? `?${query}` : ''}`);
   };
 
   const handleTicketUpdated = (updated: RepairTicket) => {
@@ -100,47 +107,30 @@ export function RepairTicketsView({ initialTickets, lowStockCount, dbConnected }
 
   return (
     <McPageShell
-      title="ติดตามใบแจ้งซ่อม"
-      subtitle="แจ้ง ติดตาม รับงาน และดูภาพรวมงานซ่อมในหน้าเดียว"
+      title={tab === 'overview' ? 'ภาพรวมงานซ่อม' : 'ติดตามใบแจ้งซ่อม'}
+      subtitle={
+        tab === 'overview'
+          ? 'ภาพรวมสถานะงานซ่อม SLA และสิ่งที่ต้องตัดสินใจ'
+          : 'แจ้ง ติดตาม และรับงานซ่อมแบบ Real-time'
+      }
     >
-      <Tabs
-        value={tab}
-        onChange={(_, next: string) => goTo(next)}
-        variant="scrollable"
-        allowScrollButtonsMobile
-        aria-label="ติดตามใบแจ้งซ่อม"
-        sx={{ mb: 2.5 }}
-      >
-        {TABS.map((t) => (
-          <Tab
-            key={t.value}
-            id={`repair-tab-${t.value}`}
-            aria-controls="repair-tab-panel"
-            value={t.value}
-            label={t.label}
-          />
-        ))}
-      </Tabs>
-
-      <div role="tabpanel" id="repair-tab-panel" aria-labelledby={`repair-tab-${tab}`}>
-        {tab === 'tracking' && (
-          <TrackingView
-            tickets={tickets}
-            status={status}
-            onStatusChange={(next) => goTo('tracking', next)}
-            onSelect={setSelected}
-          />
-        )}
-        {tab === 'overview' && (
-          <OverviewView
-            tickets={tickets}
-            lowStockCount={lowStockCount}
-            dbConnected={dbConnected}
-            onStatusClick={(next) => goTo('tracking', next)}
-            onSelect={setSelected}
-          />
-        )}
-      </div>
+      {tab === 'tracking' && (
+        <TrackingView
+          tickets={tickets}
+          status={status}
+          onStatusChange={(next) => openTracking(next)}
+          onSelect={setSelected}
+        />
+      )}
+      {tab === 'overview' && (
+        <OverviewView
+          tickets={tickets}
+          lowStockCount={lowStockCount}
+          dbConnected={dbConnected}
+          onStatusClick={(next) => openTracking(next)}
+          onSelect={setSelected}
+        />
+      )}
 
       <TicketDetailModal
         ticket={selected}

@@ -1,19 +1,10 @@
-import { CONFIG } from 'src/global-config';
+import { redirect } from 'next/navigation';
 
-import { TvRealtimeView } from 'src/sections/maintenance-control/tv-realtime-view';
-import {
-  getTickets,
-  requireFullAccessPage,
-} from 'src/sections/maintenance-control/api-server';
+import { paths } from 'src/routes/paths';
 
 // ----------------------------------------------------------------------
 
-export const dynamic = 'force-dynamic';
-
-export const metadata = { title: `TV Real-time | Maintenance Control - ${CONFIG.appName}` };
-
-export default async function Page() {
-  await requireFullAccessPage();
-  const tickets = await getTickets();
-  return <TvRealtimeView initialTickets={tickets} />;
+// Moved under the "รายงาน" group; keep old links working.
+export default function Page() {
+  redirect(paths.dashboard.maintenanceControl.tvRealtime);
 }
