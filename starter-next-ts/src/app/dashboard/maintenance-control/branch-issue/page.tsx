@@ -10,8 +10,13 @@ import {
 
 export const metadata = { title: `สต๊อกเบิกจ่ายสาขา | Maintenance Control - ${CONFIG.appName}` };
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ doc?: string }>;
+}) {
   await requireFullAccessPage();
   const data = await getBranchIssueInitialData();
-  return <BranchIssueView data={data} />;
+  const params = await searchParams;
+  return <BranchIssueView data={data} focusDocId={params.doc} />;
 }
