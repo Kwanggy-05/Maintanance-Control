@@ -29,6 +29,7 @@ import { McPageShell } from './components/mc-shell';
 import { SignaturePad } from './components/signature-pad';
 import { useMcCurrentUser } from './context/current-user-context';
 import { BranchReturnPanel } from './components/branch-return-panel';
+import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
 import { fetchStockReport, createStockTransfer } from './api-client';
 import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
 import {
@@ -118,6 +119,7 @@ export function BranchIssueView({
 
   const [docSearch, setDocSearch] = useState('');
   const [selectedDocNo, setSelectedDocNo] = useState<string | null>(null);
+  const [selectedPartCode, setSelectedPartCode] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const evidenceInputRef = useRef<HTMLInputElement>(null);
@@ -168,16 +170,23 @@ export function BranchIssueView({
     setSelectedDocNo(doc.docNo);
   }, [focusDocId, data.docs]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setReportLoading(true);
-    fetchStockReport({
-      tab: reportTab,
+  const reportRange = useMemo(
+    () => ({
       period: reportPeriod,
       date: reportDate,
       month: reportMonth,
       from: dateFrom,
       to: dateTo,
+    }),
+    [reportPeriod, reportDate, reportMonth, dateFrom, dateTo]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setReportLoading(true);
+    fetchStockReport({
+      ...reportRange,
+      tab: reportTab,
       search: reportSearch,
     })
       .then((res) => {
@@ -192,7 +201,9 @@ export function BranchIssueView({
     return () => {
       cancelled = true;
     };
-  }, [reportTab, reportPeriod, reportDate, reportMonth, dateFrom, dateTo, reportSearch]);
+  }, [reportTab, reportRange, reportSearch]);
+
+  const selectedPart = parts.find((part) => part.code === selectedPartCode);
 
   const addPart = (partId: string, qty = 1) => {
     if (!partId) return;
@@ -1113,6 +1124,11 @@ export function BranchIssueView({
               rows={report.rows}
               columns={reportTab === 'stock' ? stockReportColumns : movementReportColumns}
               getRowId={(row) => row.key}
+              getRowClassName={() => 'mc-row-interactive'}
+              onRowClick={({ row }) => setSelectedPartCode(row.code)}
+              onCellKeyDown={({ row }, event) => {
+                if (event.key === 'Enter') setSelectedPartCode(row.code);
+              }}
               autoHeight
               disableRowSelectionOnClick
               showToolbar={false}
@@ -1127,6 +1143,14 @@ export function BranchIssueView({
         </Box>
       </Box>
 
+      {selectedPart && (
+        <StockPartDetailDialog
+          part={selectedPart}
+          range={reportRange}
+          onClose={() => setSelectedPartCode(null)}
+          onOpenDoc={setSelectedDocNo}
+        />
+      )}
       <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />

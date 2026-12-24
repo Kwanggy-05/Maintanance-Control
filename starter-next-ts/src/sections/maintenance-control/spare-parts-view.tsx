@@ -23,6 +23,8 @@ import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { SparePartPrintPanel } from './spare-part-print-panel';
+import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
+import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
 import {
   calculatePartCost,
   type SparePartPriceMode,
@@ -129,6 +131,8 @@ export function SparePartsView({
   const [movements, setMovements] = useState<StockMovement[]>(initialMovements);
   const [mode, setMode] = useState<'in' | 'add' | 'edit' | 'qr'>('in');
   const [editingPart, setEditingPart] = useState<SparePartItem | null>(null);
+  const [selectedPart, setSelectedPart] = useState<SparePartItem | null>(null);
+  const [selectedDocNo, setSelectedDocNo] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -363,6 +367,17 @@ export function SparePartsView({
   };
 
   const stockRows = filteredParts.map((p, idx) => ({ ...p, seq: idx + 1 }));
+
+  const openStockRow = ({ field, row }: { field: string; row: SparePartItem }) => {
+    if (field !== 'actions') setSelectedPart(row);
+  };
+
+  const openMovementRow = ({ row }: { row: StockMovement }) => {
+    // shortcut: ledger rows carry only the part name, match by code once the backend returns it.
+    const matches = parts.filter((part) => part.name === row.partName);
+    if (matches.length === 1) setSelectedPart(matches[0]);
+    else setToast('ระบุอะไหล่จากชื่อนี้ไม่ได้ กรุณาค้นหาในตารางสต๊อกคงเหลือ');
+  };
 
   const stockColumns: GridColDef<SparePartItem & { seq: number }>[] = [
     {
@@ -1198,6 +1213,11 @@ export function SparePartsView({
           rows={stockRows}
           columns={stockColumns}
           getRowId={(row) => row.id}
+          getRowClassName={() => 'mc-row-interactive'}
+          onCellClick={openStockRow}
+          onCellKeyDown={(params, event) => {
+            if (event.key === 'Enter') openStockRow(params);
+          }}
           autoHeight
           disableRowSelectionOnClick
           showToolbar={false}
@@ -1224,6 +1244,11 @@ export function SparePartsView({
           rows={movements}
           columns={movementColumns}
           getRowId={(row) => row.id}
+          getRowClassName={() => 'mc-row-interactive'}
+          onCellClick={openMovementRow}
+          onCellKeyDown={(params, event) => {
+            if (event.key === 'Enter') openMovementRow(params);
+          }}
           autoHeight
           disableRowSelectionOnClick
           showToolbar={false}
@@ -1238,6 +1263,15 @@ export function SparePartsView({
 
         </>
       )}
+
+      {selectedPart && (
+        <StockPartDetailDialog
+          part={selectedPart}
+          onClose={() => setSelectedPart(null)}
+          onOpenDoc={setSelectedDocNo}
+        />
+      )}
+      <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>
