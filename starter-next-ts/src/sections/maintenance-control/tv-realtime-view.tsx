@@ -47,6 +47,12 @@ function ticketDateKey(value?: string) {
 const REFRESH_INTERVAL_MS = 15_000;
 const SLIDE_INTERVAL_MS = 6_000;
 
+const ONE_LINE_ELLIPSIS_SX = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
+
 function TvTicketRow({
   item,
   accentColor,
@@ -58,9 +64,9 @@ function TvTicketRow({
 }) {
   const st = TICKET_STATUS_META[item.status];
   return (
-    <Box sx={{ py: 1.5 }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
-        <Typography sx={{ fontWeight: 800, fontSize: 14 }}>{item.id}</Typography>
+    <Box sx={{ py: 1.5, minWidth: 0 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mb: 0.4 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: 14, ...ONE_LINE_ELLIPSIS_SX }}>{item.id}</Typography>
         <Box
           sx={{
             px: 1.1,
@@ -70,18 +76,36 @@ function TvTicketRow({
             fontWeight: 700,
             border: `1px solid ${st.dotColor}`,
             color: st.dotColor,
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
           }}
         >
           {st.label}
         </Box>
       </Stack>
-      <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,0.85)', mb: 0.75 }}>
+      <Typography
+        title={item.issue}
+        sx={{ fontSize: 12.5, color: 'rgba(255,255,255,0.85)', mb: 0.75, ...ONE_LINE_ELLIPSIS_SX }}
+      >
         {item.issue}
       </Typography>
-      <Stack direction="row" justifyContent="space-between" sx={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
-        <span>{item.location}</span>
-        <span>ช่าง {item.technicianName}</span>
-        <Box component="span" sx={{ color: accentColor, fontWeight: 700 }}>
+      <Stack
+        direction="row"
+        justifyContent="space-between"
+        spacing={1}
+        sx={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', minWidth: 0 }}
+      >
+        <Box component="span" title={item.location} sx={{ display: 'block', minWidth: 0, ...ONE_LINE_ELLIPSIS_SX }}>
+          {item.location}
+        </Box>
+        <Box
+          component="span"
+          title={`ช่าง ${item.technicianName}`}
+          sx={{ display: 'block', minWidth: 0, ...ONE_LINE_ELLIPSIS_SX }}
+        >
+          ช่าง {item.technicianName}
+        </Box>
+        <Box component="span" sx={{ color: accentColor, fontWeight: 700, flexShrink: 0, whiteSpace: 'nowrap' }}>
           {footerPrefix} {item.durationText}
         </Box>
       </Stack>
@@ -380,8 +404,8 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
           </Box>
         </Grid>
 
-        <Grid size={{ xs: 12, md: 2 }}>
-          <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
+        <Grid size={{ xs: 12, md: 2 }} sx={{ minWidth: 0 }}>
+          <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%', minWidth: 0 }}>
             <Stack direction="row" justifyContent="space-between" sx={{ mb: 1.25 }}>
               <Typography sx={{ fontSize: 11.5, fontWeight: 700 }}>ประสิทธิภาพการปิดงาน</Typography>
               <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{monthYearDisplay}</Typography>
@@ -389,12 +413,16 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
             <Stack spacing={1.75}>
               {sectionStats.map((s) => (
                 <Box key={s.name}>
-                  <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
-                    <Box>
-                      <Typography sx={{ fontSize: 12, fontWeight: 700 }}>{s.name}</Typography>
+                  <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ mb: 0.4, minWidth: 0 }}>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography title={s.name} sx={{ fontSize: 12, fontWeight: 700, ...ONE_LINE_ELLIPSIS_SX }}>
+                        {s.name}
+                      </Typography>
                       <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)' }}>ปิด {s.closed}/{s.total} · เปิด {s.open}</Typography>
                     </Box>
-                    <Typography sx={{ fontSize: 18, fontWeight: 800, color: MC_COLORS.tvGreen }}>{s.pct}%</Typography>
+                    <Typography sx={{ fontSize: 18, fontWeight: 800, color: MC_COLORS.tvGreen, flexShrink: 0 }}>
+                      {s.pct}%
+                    </Typography>
                   </Stack>
                   <LinearProgress variant="determinate" value={s.pct} sx={{ height: 6, borderRadius: 99, bgcolor: 'rgba(255,255,255,0.1)', '& .MuiLinearProgress-bar': { bgcolor: MC_COLORS.tvGreen } }} />
                 </Box>
@@ -484,6 +512,7 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
             border: `1px solid ${MC_COLORS.tvBorder}`,
             borderTop: `3px solid ${selectedConfig?.color ?? MC_COLORS.tvYellow}`,
             p: 2,
+            minWidth: 0,
           }}
         >
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.5 }}>
@@ -535,7 +564,7 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
             const page = slide % pageCount;
             const visibleItems = col.items.slice(page * 3, page * 3 + 3);
             return (
-              <Grid key={col.title} size={{ xs: 12, lg: 4 }}>
+              <Grid key={col.title} size={{ xs: 12, lg: 4 }} sx={{ minWidth: 0 }}>
                 <Box
                   sx={{
                     borderRadius: '16px',
@@ -544,6 +573,7 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
                     borderTop: `3px solid ${col.color}`,
                     p: 2,
                     height: '100%',
+                    minWidth: 0,
                   }}
                 >
                   <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.5 }}>

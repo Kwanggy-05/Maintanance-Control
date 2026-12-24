@@ -24,13 +24,16 @@ export function AuthProvider({ children }: Props) {
       });
       if (res.ok) {
         const data = await res.json();
-        setState({ user: data.user ?? null, loading: false });
-      } else {
-        setState({ user: null, loading: false });
+        const user = data.user ?? null;
+        setState({ user, loading: false });
+        return Boolean(user);
       }
+      setState({ user: null, loading: false });
+      return false;
     } catch (error) {
       console.error(error);
       setState({ user: null, loading: false });
+      return false;
     }
   }, [setState]);
 

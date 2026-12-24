@@ -20,7 +20,7 @@ type GuestGuardProps = {
 export function GuestGuard({ children }: GuestGuardProps) {
   const router = useRouter();
 
-  const { loading, authenticated } = useAuthContext();
+  const { loading, authenticated, checkUserSession } = useAuthContext();
 
   const [isChecking, setIsChecking] = useState(true);
 
@@ -33,8 +33,13 @@ export function GuestGuard({ children }: GuestGuardProps) {
     }
 
     if (authenticated) {
-      router.replace(redirectUrl);
-      return;
+      // Client state can be stale (e.g. the session was revoked). Verify before redirecting,
+      // otherwise the server layout redirects back to sign-in and the two guards loop forever.
+      const stillAuthenticated = await checkUserSession?.();
+      if (stillAuthenticated) {
+        router.replace(redirectUrl);
+        return;
+      }
     }
 
     setIsChecking(false);
