@@ -87,6 +87,7 @@ export type BranchTransferItemView = {
   partName: string;
   barcode: string;
   qty: number;
+  returnedQty?: number;
   unit: string;
   unitCost: number;
   amount: number;
