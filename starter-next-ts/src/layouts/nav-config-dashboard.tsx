@@ -125,11 +125,23 @@ export const navData: NavSectionProps['data'] = [
             ],
           },
           { title: 'Material Request', path: paths.dashboard.maintenanceControl.materialRequest },
-          { title: 'เบิกอะไหล่จ่ายสาขา', path: paths.dashboard.maintenanceControl.branchIssue },
-          { title: 'คลังอะไหล่', path: paths.dashboard.maintenanceControl.spareParts },
-          { title: 'บัญชีสมาชิก', path: paths.dashboard.maintenanceControl.members },
-          { title: 'ตั้งค่าระบบ', path: paths.dashboard.maintenanceControl.settings },
-          { title: 'สำรองข้อมูล', path: paths.dashboard.maintenanceControl.backup },
+          {
+            title: 'คลังอะไหล่',
+            path: paths.dashboard.maintenanceControl.spareParts,
+            children: [
+              { title: 'สต๊อกและรับเข้า', path: paths.dashboard.maintenanceControl.spareParts },
+              { title: 'เบิกจ่ายและคืน', path: paths.dashboard.maintenanceControl.branchIssue },
+            ],
+          },
+          {
+            title: 'ตั้งค่าระบบ',
+            path: paths.dashboard.maintenanceControl.settings,
+            children: [
+              { title: 'ข้อมูลระบบ', path: paths.dashboard.maintenanceControl.settings },
+              { title: 'บัญชีสมาชิก', path: paths.dashboard.maintenanceControl.members },
+            ],
+          },
+          // The backup page still works by URL; it is left out of the menu on purpose.
         ],
       },
     ],

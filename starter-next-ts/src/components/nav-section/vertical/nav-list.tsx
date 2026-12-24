@@ -3,12 +3,13 @@
 import type { NavListProps, NavSubListProps } from '../types';
 
 import { useBoolean } from 'minimal-shared/hooks';
+import { isExternalLink } from 'minimal-shared/utils';
 import { useRef, useEffect, useCallback } from 'react';
-import { isActiveLink, isExternalLink } from 'minimal-shared/utils';
 
 import { usePathname } from 'src/routes/hooks';
 
 import { NavItem } from './nav-item';
+import { isNavItemActive } from '../utils';
 import { navSectionClasses } from '../styles';
 import { NavUl, NavLi, NavCollapse } from '../components';
 
@@ -25,15 +26,12 @@ export function NavList({
   const pathname = usePathname();
   const navItemRef = useRef<HTMLButtonElement>(null);
 
-  const isActive =
-    !data.onAction && isActiveLink(pathname, data.path, data.deepMatch ?? !!data.children);
+  const isActive = !data.onAction && isNavItemActive(pathname, data);
 
-  const { value: open, onFalse: onClose, onToggle } = useBoolean(isActive);
+  const { value: open, setValue: setOpen, onToggle } = useBoolean(isActive);
 
   useEffect(() => {
-    if (!isActive) {
-      onClose();
-    }
+    setOpen(isActive);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
