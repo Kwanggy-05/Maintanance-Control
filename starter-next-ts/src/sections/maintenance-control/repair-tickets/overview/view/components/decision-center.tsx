@@ -89,7 +89,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
           >
             SMART OPERATIONS · RULE-BASED PRIORITY
           </Typography>
-          <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.25 }}>
+          <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.25, fontSize: { xs: 20, md: 28 } }}>
             ศูนย์ช่วยตัดสินใจงานซ่อม
           </Typography>
           <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.75)', mt: 0.5 }}>
@@ -140,6 +140,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
 
       {/* Next best action */}
       <Box
+        onClick={() => nextTicket && onSelect(nextTicket)}
         sx={{
           p: 2,
           mb: 2.5,
@@ -149,6 +150,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
           display: 'flex',
           alignItems: 'center',
           gap: 1.75,
+          cursor: nextTicket ? 'pointer' : 'default',
         }}
       >
         <Box
@@ -228,7 +230,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
                 </Box>
               </Grid>
             ))}
-            <Grid size={{ xs: 12 }}>
+            <Grid size={{ xs: 12 }} sx={{ display: { xs: 'none', md: 'block' } }}>
               <Box
                 sx={{
                   p: 2,

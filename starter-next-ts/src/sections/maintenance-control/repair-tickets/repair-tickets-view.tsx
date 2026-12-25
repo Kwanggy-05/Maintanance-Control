@@ -12,6 +12,7 @@ import { apiFetch } from 'src/lib/api-client';
 
 import { parseStatusGroup } from './shared/utils';
 import { McPageShell } from '../components/mc-shell';
+import { useIsMobile } from '../mobile/use-is-mobile';
 import { OverviewView } from './overview/view/overview-view';
 import { TrackingView } from './tracking/view/tracking-view';
 import { TicketDetailModal } from '../components/ticket-detail-modal';
@@ -37,6 +38,7 @@ export function RepairTicketsView({
 }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const isMobile = useIsMobile();
   const [tickets, setTickets] = useState(initialTickets);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
   const openedTicketRef = useRef<string | null>(null);
@@ -107,6 +109,7 @@ export function RepairTicketsView({
 
   return (
     <McPageShell
+      hideHeader={isMobile}
       title={tab === 'overview' ? 'ภาพรวมงานซ่อม' : 'ติดตามใบแจ้งซ่อม'}
       subtitle={
         tab === 'overview'

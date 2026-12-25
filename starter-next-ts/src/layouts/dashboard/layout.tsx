@@ -15,12 +15,16 @@ import { useTheme } from '@mui/material/styles';
 import { iconButtonClasses } from '@mui/material/IconButton';
 
 import { paths } from 'src/routes/paths';
+import { usePathname } from 'src/routes/hooks';
 
 import { _contacts } from 'src/_mock';
 
 import { Logo } from 'src/components/logo';
 import { useSettingsContext } from 'src/components/settings';
 
+import { McBrandBadge } from 'src/sections/maintenance-control/components/mc-shell';
+import { useIsMobile } from 'src/sections/maintenance-control/mobile/use-is-mobile';
+import { isMcMobileReadyPath } from 'src/sections/maintenance-control/mobile/mobile-routes';
 import { NewTicketModal } from 'src/sections/maintenance-control/components/new-ticket-modal';
 import { hasFullAccess, canAccessMcPath } from 'src/sections/maintenance-control/permissions';
 import { useMcCurrentUser } from 'src/sections/maintenance-control/context/current-user-context';
@@ -68,6 +72,9 @@ export function DashboardLayout({
   layoutQuery = 'lg',
 }: DashboardLayoutProps) {
   const theme = useTheme();
+  const pathname = usePathname();
+  const isMobile = useIsMobile();
+  const compactMobileHeader = isMobile && isMcMobileReadyPath(pathname);
 
   const { user } = useMockedUser();
   const mcUser = useMcCurrentUser();
@@ -98,13 +105,21 @@ export function DashboardLayout({
             children: item.children
               ?.filter((child) => !restrict || canAccessMcPath(mcUser, child.path))
               .map((child) =>
-                child.path === '#new-ticket' ? { ...child, onAction: onOpenNewTicket } : child
+                child.path === '#new-ticket'
+                  ? {
+                      ...child,
+                      onAction: () => {
+                        onClose();
+                        onOpenNewTicket();
+                      },
+                    }
+                  : child
               ),
           }))
           .filter((item) => !restrict || !item.children || item.children.length > 0),
       }))
       .filter((section) => !restrict || section.items.length > 0);
-  }, [rawNavData, onOpenNewTicket, mcUser, fullAccess]);
+  }, [rawNavData, onClose, onOpenNewTicket, mcUser, fullAccess]);
 
   const isNavMini = settings.state.navLayout === 'mini';
   const isNavHorizontal = settings.state.navLayout === 'horizontal';
@@ -157,6 +172,12 @@ export function DashboardLayout({
             checkPermissions={canDisplayItemByRole}
           />
 
+          {compactMobileHeader && (
+            <Box sx={{ ml: 0.5, display: 'flex', alignItems: 'center', '& img': { width: 74 } }}>
+              <McBrandBadge compact />
+            </Box>
+          )}
+
           {/** @slot Logo */}
           {isNavHorizontal && (
             <Logo
@@ -173,36 +194,46 @@ export function DashboardLayout({
           )}
 
           {/** @slot Workspace popover */}
-          <WorkspacesPopover
-            data={_workspaces}
-            sx={{ ...(isNavHorizontal && { color: 'var(--layout-nav-text-primary-color)' }) }}
-          />
+          {!compactMobileHeader && (
+            <WorkspacesPopover
+              data={_workspaces}
+              sx={{ ...(isNavHorizontal && { color: 'var(--layout-nav-text-primary-color)' }) }}
+            />
+          )}
         </>
       ),
       rightArea: (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0, sm: 0.75 } }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: compactMobileHeader ? 0.25 : { xs: 0, sm: 0.75 },
+          }}
+        >
           {/** @slot Searchbar */}
-          <Searchbar data={navData} />
+          <Searchbar data={navData} sx={compactMobileHeader ? { display: 'none' } : undefined} />
 
           {/** @slot Language popover */}
-          <LanguagePopover
-            data={[
-              { value: 'en', label: 'English', countryCode: 'GB' },
-              { value: 'fr', label: 'French', countryCode: 'FR' },
-              { value: 'vi', label: 'Vietnamese', countryCode: 'VN' },
-              { value: 'cn', label: 'Chinese', countryCode: 'CN' },
-              { value: 'ar', label: 'Arabic', countryCode: 'SA' },
-            ]}
-          />
+          {!compactMobileHeader && (
+            <LanguagePopover
+              data={[
+                { value: 'en', label: 'English', countryCode: 'GB' },
+                { value: 'fr', label: 'French', countryCode: 'FR' },
+                { value: 'vi', label: 'Vietnamese', countryCode: 'VN' },
+                { value: 'cn', label: 'Chinese', countryCode: 'CN' },
+                { value: 'ar', label: 'Arabic', countryCode: 'SA' },
+              ]}
+            />
+          )}
 
           {/** @slot Notifications popover */}
           <NotificationsBell />
 
           {/** @slot Contacts popover */}
-          <ContactsPopover data={_contacts} />
+          {!compactMobileHeader && <ContactsPopover data={_contacts} />}
 
           {/** @slot Settings button */}
-          <SettingsButton />
+          {!compactMobileHeader && <SettingsButton />}
 
           {/** @slot Account drawer */}
           <AccountDrawer data={_account} />
@@ -217,7 +248,14 @@ export function DashboardLayout({
         {...slotProps?.header}
         slots={{ ...headerSlots, ...slotProps?.header?.slots }}
         slotProps={merge(headerSlotProps, slotProps?.header?.slotProps ?? {})}
-        sx={slotProps?.header?.sx}
+        sx={
+          compactMobileHeader
+            ? {
+                '--layout-header-mobile-height': '56px',
+                bgcolor: 'rgba(246, 248, 246, 0.94)',
+              }
+            : slotProps?.header?.sx
+        }
       />
     );
   };

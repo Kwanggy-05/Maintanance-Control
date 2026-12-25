@@ -18,7 +18,10 @@ import Typography from '@mui/material/Typography';
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
+import { useIsMobile } from './mobile/use-is-mobile';
+import { inGroup, STATUS_GROUPS } from './repair-tickets/shared/utils';
 import { HistoryDetailDialog } from './components/history-detail-dialog';
+import { s, MobilePageHead, MobileStatusPill } from './mobile/mobile-ui';
 import {
   mcCardSx,
   MC_COLORS,
@@ -33,6 +36,8 @@ import {
 
 const formatBaht = (val: number) =>
   `฿${val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const formatBahtShort = (val: number) => `฿${Math.round(val).toLocaleString('th-TH')}`;
 
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
@@ -64,6 +69,7 @@ export function HistoryView({
   const [category, setCategory] = useState('all');
   const [rangeMode, setRangeMode] = useState('all');
   const [detailTicket, setDetailTicket] = useState<RepairTicket | null>(null);
+  const isMobile = useIsMobile();
 
   const tickets = initialTickets;
   const categories = useMemo(
@@ -385,6 +391,303 @@ export function HistoryView({
       ),
     },
   ];
+
+  if (isMobile) {
+    const issueMax = Math.max(...frequentIssues.map((item) => item.count), 1);
+    const chartMonths = [...monthlyCostSummary].reverse();
+    const monthMax = Math.max(...chartMonths.map((item) => item.total), 1);
+
+    return (
+      <McPageShell hideHeader title="ประวัติการซ่อม" subtitle="รายงานและวิเคราะห์">
+        <div className={s.root}>
+          <MobilePageHead
+            title="ประวัติการซ่อม"
+            subtitle="ค้นหาและสรุปค่าใช้จ่ายจากงานซ่อมที่ปิดแล้ว"
+          />
+
+          <div className={s.row}>
+            <div className={s.searchWrap}>
+              <Iconify icon="eva:search-fill" width={17} />
+              <input
+                className={s.input}
+                type="search"
+                placeholder="ค้นหาเลขใบงาน อาการ ผู้แจ้ง หรือประเภทงาน"
+                aria-label="ค้นหาประวัติการซ่อม"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className={s.searchBtn}
+              onClick={handleExportCsv}
+              aria-label="ส่งออกประวัติการซ่อมเป็น CSV"
+            >
+              <Iconify icon="solar:download-bold" width={19} />
+            </button>
+            <button
+              type="button"
+              className={s.searchBtn}
+              onClick={() => window.print()}
+              aria-label="พิมพ์รายงานประวัติการซ่อม"
+            >
+              <Iconify icon="solar:printer-minimalistic-bold" width={19} />
+            </button>
+          </div>
+
+          <div className={`${s.chips} ${s.mt10}`} role="group" aria-label="ช่วงเวลาของประวัติ">
+            {[
+              { key: 'all', label: 'ทั้งหมด' },
+              { key: 'day', label: 'รายวัน' },
+              { key: 'month', label: 'รายเดือน' },
+              { key: 'year', label: 'รายปี' },
+            ].map((mode) => (
+              <button
+                key={mode.key}
+                type="button"
+                className={`${s.chip} ${mode.key === 'all' ? s.chipAll : ''} ${
+                  rangeMode === mode.key ? s.chipActive : ''
+                }`}
+                style={
+                  mode.key === 'all'
+                    ? undefined
+                    : rangeMode === mode.key
+                      ? { background: '#eaf2ed', color: MC_COLORS.greenText }
+                      : { background: '#fff', color: MC_COLORS.textSecondary }
+                }
+                aria-pressed={rangeMode === mode.key}
+                onClick={() => setRangeMode(mode.key)}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+
+          <div className={`${s.rowBetween} ${s.mb10}`}>
+            <select
+              className={s.miniSelect}
+              aria-label="กรองตามประเภทงาน"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              style={{ flex: 1 }}
+            >
+              <option value="all">ทุกประเภทงาน</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <span className={`${s.tiny} ${s.muted}`} style={{ whiteSpace: 'nowrap' }}>
+              {rangeLabel}
+            </span>
+          </div>
+
+          <div className={`${s.grid2} ${s.mb10}`}>
+            {[
+              {
+                label: 'ใบงานที่พบ',
+                value: String(filtered.length),
+                sub: 'ทุกสถานะ',
+                small: false,
+              },
+              {
+                label: 'ปิดงานแล้ว',
+                value: String(closedCount),
+                sub: `${closedPct}% ของทั้งหมด`,
+                small: false,
+              },
+              {
+                label: 'อะไหล่ที่เปลี่ยน',
+                value: String(replacedPartsQty),
+                sub: 'หน่วย',
+                small: false,
+              },
+              {
+                label: 'ค่าอะไหล่ก่อน VAT',
+                value: formatBaht(totalParts),
+                sub: `VAT ${formatBaht(totalVat)}`,
+                small: true,
+              },
+            ].map((kpi) => (
+              <div key={kpi.label} className={s.stat}>
+                <span className={s.statLabel}>{kpi.label}</span>
+                <b className={`${s.statNum} ${kpi.small ? s.statNumSmall : ''}`}>{kpi.value}</b>
+                <span className={s.statSub}>{kpi.sub}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className={`${s.totalCostCard} ${s.mb12}`}>
+            <div>
+              <span className={s.eyebrow}>TOTAL COST</span>
+              <small>ค่าใช้จ่ายรวมทุกใบงาน</small>
+            </div>
+            <b>{formatBaht(grandTotal)}</b>
+            <span>
+              อะไหล่ {formatBaht(totalParts + totalVat)} + เพิ่มเติม {formatBaht(totalExtra)}
+            </span>
+          </div>
+
+          <section className={`${s.card} ${s.cardPad} ${s.mb12}`}>
+            <div className={`${s.rowBetween} ${s.mb10}`}>
+              <div>
+                <h2 className={s.cardTitle}>ปัญหาที่พบบ่อย</h2>
+                <p className={s.sectionSub}>จากข้อมูลในฐานข้อมูล</p>
+              </div>
+              <span className={`${s.pill} ${s.pillNeutral}`}>Top {frequentIssues.length}</span>
+            </div>
+            {frequentIssues.length === 0 ? (
+              <div className={s.emptyBox}>ไม่พบข้อมูลประเภทงานในช่วงนี้</div>
+            ) : (
+              <div className={s.barList}>
+                {frequentIssues.map((issue) => (
+                  <div key={issue.rank}>
+                    <div className={s.barHead}>
+                      <span>
+                        <b className={s.issueRank}>{issue.rank}</b>
+                        {issue.title}
+                      </span>
+                      <b className={s.num}>{issue.count} ครั้ง</b>
+                    </div>
+                    <div className={s.progress}>
+                      <span
+                        style={{
+                          width: `${Math.max(4, (issue.count / issueMax) * 100)}%`,
+                          background: issue.rank === 1 ? '#0b4f2d' : '#3f8a63',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className={`${s.card} ${s.cardPad} ${s.mb12}`}>
+            <div className={`${s.rowBetween} ${s.mb12}`}>
+              <div>
+                <h2 className={s.cardTitle}>สรุปค่าใช้จ่ายตามช่วงเวลา</h2>
+                <p className={s.sectionSub}>หน่วยเป็นบาท · รวมค่าอะไหล่และค่าใช้จ่ายเพิ่มเติม</p>
+              </div>
+              <span className={`${s.pill} ${s.pillNeutral}`}>รายเดือน</span>
+            </div>
+            {chartMonths.length === 0 ? (
+              <div className={s.emptyBox}>ไม่พบข้อมูลค่าใช้จ่าย</div>
+            ) : (
+              <div className={s.colChart}>
+                {chartMonths.map((monthItem) => (
+                  <div
+                    key={monthItem.month}
+                    className={s.colItem}
+                    style={{ minWidth: 58 }}
+                    title={`${monthItem.month} · ${monthItem.jobs} งาน · ${formatBaht(monthItem.total)}`}
+                  >
+                    <span className={s.colVal}>{formatBahtShort(monthItem.total)}</span>
+                    <div className={s.colBarWrap}>
+                      <div
+                        className={s.colBar}
+                        style={{
+                          height: `${Math.max(8, Math.round((monthItem.total / monthMax) * 100))}%`,
+                          background:
+                            monthItem.month === chartMonths[chartMonths.length - 1]?.month
+                              ? 'linear-gradient(180deg, #f7be16, #dba50a)'
+                              : undefined,
+                        }}
+                      />
+                    </div>
+                    <span className={s.colLabel} style={{ fontSize: 9.5 }}>
+                      {monthItem.month}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div
+              className={`${s.rowBetween} ${s.mt10}`}
+              style={{ paddingTop: 10, borderTop: `1px solid ${MC_COLORS.cardBorder}` }}
+            >
+              <div>
+                <span className={`${s.tiny} ${s.muted}`}>รายปี {annualYear}</span>
+                <div className={s.small} style={{ fontWeight: 700 }}>
+                  {annualJobs} งาน
+                </div>
+              </div>
+              <b className={s.num} style={{ color: MC_COLORS.greenDark, fontSize: 15 }}>
+                {formatBaht(annualTotal)}
+              </b>
+            </div>
+          </section>
+
+          <div className={s.sectionHead}>
+            <h2>รายการประวัติใบแจ้งซ่อม</h2>
+            <span className={s.hint}>{filtered.length} รายการ</span>
+          </div>
+
+          <div className={s.ticketList}>
+            {filtered.length === 0 ? (
+              <div className={s.emptyBox}>
+                <div className={s.emptyIc}>
+                  <Iconify icon="eva:search-fill" width={22} />
+                </div>
+                <b>ไม่พบประวัติการซ่อม</b>
+                ลองค้นหาด้วยเลขใบงาน อาการ หรือผู้แจ้ง
+              </div>
+            ) : (
+              filtered.map((ticket) => {
+                const group = STATUS_GROUPS.find((g) => inGroup(ticket, g.key)) ?? STATUS_GROUPS[0];
+                return (
+                  <article
+                    key={ticket.id}
+                    className={s.historyCard}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`ดูประวัติ ${ticket.id}`}
+                    onClick={() => setDetailTicket(ticket)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setDetailTicket(ticket);
+                      }
+                    }}
+                  >
+                    <div className={`${s.rowBetween} ${s.mb8}`}>
+                      <span className={s.tcId}>{ticket.id}</span>
+                      <MobileStatusPill status={group.key} label={group.label} />
+                    </div>
+                    <h3 className={s.hcIssue}>{ticket.issue}</h3>
+                    <div className={s.tcTags}>
+                      <span className={s.tag}>&#123; {ticket.category} &#125;</span>
+                      <span className={`${s.tiny} ${s.muted} ${s.truncate}`}>
+                        {ticket.reporterName} · {ticket.createdShort}
+                      </span>
+                    </div>
+                    <div className={s.hcFoot}>
+                      <div>
+                        <small>อะไหล่ {formatBaht(ticket.partsCost)}</small>
+                        <small>เพิ่มเติม {formatBaht(ticket.extraCost)}</small>
+                        <b>{formatBaht(ticket.partsCost + ticket.vatCost + ticket.extraCost)}</b>
+                      </div>
+                      <span className={s.hcView}>
+                        ดูรายละเอียด
+                        <Iconify icon="eva:arrow-ios-forward-fill" width={13} />
+                      </span>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <HistoryDetailDialog
+          ticket={detailTicket}
+          materialRequests={initialMaterialRequests}
+          onClose={() => setDetailTicket(null)}
+        />
+      </McPageShell>
+    );
+  }
 
   return (
     <McPageShell

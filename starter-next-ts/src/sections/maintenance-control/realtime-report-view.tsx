@@ -1,5 +1,7 @@
 'use client';
 
+import type { IconifyProps } from 'src/components/iconify';
+
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect } from 'react';
 
@@ -19,7 +21,9 @@ import { Iconify } from 'src/components/iconify';
 import { type RepairTicket } from './mock-data';
 import { saveManpowerSettings } from './api-client';
 import { McPageShell } from './components/mc-shell';
+import { useIsMobile } from './mobile/use-is-mobile';
 import { McDonutChart } from './components/mc-charts';
+import { s, MobileFlag, MobilePageHead } from './mobile/mobile-ui';
 import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
 import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
 import { ExecutiveDashboardDocument } from './report-export/templates/executive-dashboard-document';
@@ -70,6 +74,7 @@ export function RealtimeReportView({
   initialManpower?: { techCount: number; asrsCount: number };
 }) {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
   const [periodType, setPeriodType] = useState('monthly');
   const [month, setMonth] = useState('2026-12');
@@ -353,6 +358,521 @@ export function RealtimeReportView({
     }
     setToast('คัดลอกข้อความสรุป KPI สำหรับส่ง LINE แล้ว');
   };
+
+  if (isMobile) {
+    const topCategory = CATEGORY_SUMMARY[0];
+    const topPct =
+      topCategory && totalCategoryCount
+        ? `${Math.round((topCategory.count / totalCategoryCount) * 100)}%`
+        : '0%';
+    const exportTiles: {
+      key: string;
+      label: string;
+      icon: IconifyProps['icon'];
+      dark?: boolean;
+    }[] = [
+      { key: 'line', label: 'สรุป KPI ส่ง LINE', icon: 'solar:file-text-bold' },
+      { key: 'report-png', label: 'ดาวน์โหลดรูป PNG', icon: 'solar:download-bold' },
+      { key: 'report-pdf', label: 'ส่งออก PDF', icon: 'eva:cloud-download-fill' },
+      { key: 'monthly-png', label: 'สรุปเดือน PNG', icon: 'solar:calendar-date-bold' },
+      { key: 'excel', label: 'ส่งออก Excel', icon: 'solar:chart-square-outline' },
+      { key: 'dashboard', label: 'Dashboard ผู้บริหาร', icon: 'solar:monitor-bold', dark: true },
+    ];
+
+    return (
+      <McPageShell hideHeader title="รายงาน Real-time" subtitle="รายงานและวิเคราะห์">
+        <div className={s.root}>
+          <MobilePageHead
+            title="รายงาน Real-time"
+            subtitle="แยกประเภทงานตามช่วงเวลาและส่วนงาน พร้อมส่งออกได้ทันที"
+            flags={
+              <MobileFlag tone="green">
+                <span className={s.liveDot} />
+                อัปเดตอัตโนมัติทุก 30 วินาที
+              </MobileFlag>
+            }
+          />
+
+          <div className={`${s.card} ${s.cardPad} ${s.rtFilter}`}>
+            <div className={`${s.seg} ${s.mb10}`} role="group" aria-label="ช่วงเวลารายงาน">
+              {[
+                { key: 'monthly', label: 'รายเดือน' },
+                { key: 'daily', label: 'รายวัน' },
+                { key: 'yearly', label: 'รายปี' },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`${s.segBtn} ${periodType === item.key ? s.segActive : ''}`}
+                  aria-pressed={periodType === item.key}
+                  onClick={() => setPeriodType(item.key)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className={s.grid2}>
+              <div className={s.field}>
+                <label className={s.fieldLabel} htmlFor="mc-rt-month">
+                  เดือน
+                </label>
+                <input
+                  id="mc-rt-month"
+                  className={s.input}
+                  type="month"
+                  value={month}
+                  onChange={(e) => setMonth(e.target.value)}
+                />
+              </div>
+              <div className={s.field}>
+                <label className={s.fieldLabel} htmlFor="mc-rt-section">
+                  ส่วนงาน
+                </label>
+                <select
+                  id="mc-rt-section"
+                  className={s.select}
+                  value={section}
+                  onChange={(e) => setSection(e.target.value)}
+                >
+                  <option value="all">รวมทั้งแผนกเทคนิค</option>
+                  <option value="maint">ส่วนงานซ่อมบำรุงเทคนิค</option>
+                  <option value="asrs">ส่วนงาน Support ASRS</option>
+                </select>
+              </div>
+            </div>
+
+            <div className={s.manpowerRow}>
+              <div
+                className={s.manpowerBox}
+                style={{ background: '#eef9f2', border: '1px solid #bce2cb', color: MC_COLORS.greenText }}
+              >
+                <span style={{ flex: 1 }}>กำลังพลซ่อมบำรุง</span>
+                <input
+                  type="number"
+                  aria-label="กำลังพลเทคนิคซ่อมบำรุง"
+                  value={techCount}
+                  onChange={(e) => setTechCount(Number(e.target.value) || 1)}
+                  onBlur={handleSaveManpower}
+                />
+                <span>คน</span>
+              </div>
+              <div
+                className={s.manpowerBox}
+                style={{
+                  background: MC_COLORS.purpleSoft,
+                  border: `1px solid ${MC_COLORS.purpleBorder}`,
+                  color: MC_COLORS.purpleText,
+                }}
+              >
+                <span style={{ flex: 1 }}>กำลังพล ASRS</span>
+                <input
+                  type="number"
+                  aria-label="กำลังพลเทคนิค Support ASRS"
+                  value={asrsCount}
+                  onChange={(e) => setAsrsCount(Number(e.target.value) || 1)}
+                  onBlur={handleSaveManpower}
+                />
+                <span>คน</span>
+              </div>
+            </div>
+
+            <p className={`${s.tiny} ${s.muted} ${s.mt10}`}>
+              {formatThaiMonth(month)} · ข้อมูลจากฐานข้อมูลล่าสุด
+            </p>
+          </div>
+
+          <div className={s.rtKpis}>
+            {([
+              {
+                label: 'งานทั้งหมด',
+                value: tickets.length,
+                sub: 'รายการ',
+                icon: 'solar:file-text-bold',
+              },
+              {
+                label: 'กำลังดำเนินการ',
+                value: inProgressCount,
+                sub: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของทั้งหมด`,
+                icon: 'solar:clock-circle-bold',
+              },
+              {
+                label: 'ปิดงานสำเร็จ',
+                value: closedJobsCount,
+                sub: `ประสิทธิภาพ ${closedPercent}%`,
+                icon: 'solar:check-circle-bold',
+              },
+            ] as const).map((kpi) => (
+              <div key={kpi.label} className={s.rtKpi}>
+                <span className={s.rtKpiIc}>
+                  <Iconify icon={kpi.icon} width={15} />
+                </span>
+                <span className={s.rtKpiLabel}>{kpi.label}</span>
+                <b>{kpi.value}</b>
+                <small>{kpi.sub}</small>
+              </div>
+            ))}
+          </div>
+
+          <div className={s.sectionPctRow}>
+            {sectionCards.map((cardItem) => (
+              <div
+                key={cardItem.title}
+                className={s.sectionPctCard}
+                style={{ background: cardItem.bg, border: `1.5px solid ${cardItem.border}` }}
+              >
+                <p style={{ color: cardItem.color }}>{cardItem.title}</p>
+                <strong style={{ color: cardItem.color }}>{cardItem.pct}</strong>
+                <small>{cardItem.meta}</small>
+              </div>
+            ))}
+          </div>
+
+          <section className={`${s.card} ${s.cardPad} ${s.mb12}`}>
+            <div className={`${s.rowBetween} ${s.rowTop} ${s.mb12}`}>
+              <div>
+                <h2 className={s.cardTitle}>ปริมาณงานแยกตามประเภท</h2>
+                <p className={s.sectionSub}>จำนวนใบงานทั้งหมดในช่วงเวลาที่เลือก</p>
+              </div>
+              <span className={`${s.pill} ${s.pillNeutral}`}>{formatThaiMonth(month)}</span>
+            </div>
+            {CATEGORY_SUMMARY.length === 0 ? (
+              <div className={s.emptyBox}>ยังไม่มีข้อมูลงานแยกตามประเภท</div>
+            ) : (
+              <div className={s.barList}>
+                {CATEGORY_SUMMARY.map((cat) => (
+                  <div key={cat.name}>
+                    <div className={s.barHead}>
+                      <span>{cat.name}</span>
+                      <b className={s.num}>{cat.count}</b>
+                    </div>
+                    <div className={s.progress}>
+                      <span style={{ width: `${cat.percent}%`, background: cat.color }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className={`${s.card} ${s.cardPad} ${s.mb12}`}>
+            <h2 className={`${s.cardTitle} ${s.mb12}`}>สัดส่วนตามประเภทงาน</h2>
+            <div className={s.shareBody}>
+              <McDonutChart
+                size={116}
+                thickness={15}
+                trackColor="#edf1ee"
+                textColor={MC_COLORS.textPrimary}
+                subTextColor={MC_COLORS.textSecondary}
+                centerLabel={topPct}
+                centerSublabel={topCategory?.name ?? 'งานทั้งหมด'}
+                segments={CATEGORY_SUMMARY.map((c) => ({
+                  value: c.count,
+                  color: c.color,
+                  label: c.name,
+                }))}
+              />
+              <div className={s.shareLegend}>
+                {CATEGORY_SUMMARY.map((c) => (
+                  <div key={c.name}>
+                    <i style={{ background: c.color }} />
+                    <span>{c.name}</span>
+                    <b className={s.num}>{c.count}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className={s.lineCard}>
+            <div className={`${s.row} ${s.rowTop} ${s.mb10}`}>
+              <span className={s.actionIc}>
+                <Iconify icon="solar:file-text-bold" width={19} />
+              </span>
+              <div>
+                <p className={s.eyebrow}>MONTHLY KPI · LINE EXECUTIVE REPORT</p>
+                <h2 className={s.cardTitle}>สรุป KPI ประจำเดือน สำหรับส่ง LINE</h2>
+                <p className={s.sectionSub}>
+                  ระบบเรียบเรียงจากข้อมูลงานจริง แก้ไขข้อความก่อนคัดลอกได้
+                </p>
+              </div>
+            </div>
+            <textarea
+              className={s.linePreview}
+              rows={9}
+              value={lineText}
+              onChange={(e) => setLineText(e.target.value)}
+              aria-label="ข้อความสรุป KPI สำหรับส่ง LINE"
+            />
+            <div className={`${s.row} ${s.mt10}`}>
+              <button
+                type="button"
+                className={`${s.btn} ${s.btnPrimary} ${s.grow}`}
+                onClick={() => void handleCopyLine()}
+              >
+                <Iconify icon="solar:copy-bold" width={17} />
+                คัดลอกสำหรับ LINE
+              </button>
+              <button
+                type="button"
+                className={`${s.btn} ${s.btnOutline}`}
+                style={{ width: 44, padding: 0 }}
+                onClick={() => {
+                  setLineText(generatedLineText);
+                  setToast('สร้างข้อความสรุปใหม่แล้ว');
+                }}
+                aria-label="สร้างข้อความสรุปใหม่"
+              >
+                <Iconify icon="solar:restart-bold" width={18} />
+              </button>
+              <button
+                type="button"
+                className={`${s.btn} ${s.btnOutline}`}
+                style={{ width: 44, padding: 0 }}
+                onClick={handleDownloadLineText}
+                aria-label="ดาวน์โหลดเอกสารสรุป KPI"
+              >
+                <Iconify icon="solar:download-bold" width={18} />
+              </button>
+            </div>
+          </section>
+
+          <section className={`${s.card} ${s.cardPad} ${s.mb12}`}>
+            <h2 className={s.cardTitle}>ส่งออกรายงาน</h2>
+            <p className={`${s.sectionSub} ${s.mb10}`}>
+              เลือกไฟล์ที่ต้องการ ระบบจะสร้างจากข้อมูลชุดเดียวกับรายงานด้านบน
+            </p>
+            <div className={s.exportGrid}>
+              {exportTiles.map((tile) => (
+                <button
+                  key={tile.key}
+                  type="button"
+                  className={`${s.exportTile} ${tile.dark ? s.exportTileDark : ''}`}
+                  disabled={exporting !== null}
+                  onClick={() => void handleTopAction(tile.key, tile.label)}
+                >
+                  <span className={s.exportIc}>
+                    <Iconify icon={tile.icon} width={16} />
+                  </span>
+                  <span>{tile.label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className={`${s.card} ${s.cardPad} ${s.mb12}`}>
+            <div className={`${s.rowBetween} ${s.rowTop} ${s.mb10}`}>
+              <div>
+                <h2 className={s.cardTitle}>เอกสารรายงานใบแจ้งซ่อม</h2>
+                <p className={s.sectionSub}>รายงานพร้อมรูปภาพ แยกตามช่วงเวลาและสถานะ</p>
+              </div>
+              <span className={`${s.pill} ${s.pillGreen}`}>
+                <Iconify icon="solar:file-text-bold" width={13} />
+                PDF / รูปภาพ
+              </span>
+            </div>
+
+            <div className={s.grid2}>
+              <select
+                className={s.miniSelect}
+                aria-label="ช่วงเวลาของเอกสารรายงาน"
+                value={reportPeriod}
+                onChange={(e) =>
+                  setReportPeriod(e.target.value as 'all' | 'monthly' | 'range')
+                }
+              >
+                <option value="all">ทั้งหมด</option>
+                <option value="monthly">รายเดือน</option>
+                <option value="range">ช่วงวันที่</option>
+              </select>
+              <select
+                className={s.miniSelect}
+                aria-label="ส่วนงานของเอกสารรายงาน"
+                value={reportSection}
+                onChange={(e) => setReportSection(e.target.value)}
+              >
+                {REPORT_SECTION_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              {reportPeriod === 'monthly' && (
+                <input
+                  className={s.miniInput}
+                  type="month"
+                  aria-label="เดือนของเอกสารรายงาน"
+                  value={reportMonth}
+                  onChange={(e) => setReportMonth(e.target.value)}
+                />
+              )}
+              {reportPeriod === 'range' && (
+                <>
+                  <input
+                    className={s.miniInput}
+                    type="date"
+                    aria-label="จากวันที่"
+                    value={reportFrom}
+                    onChange={(e) => setReportFrom(e.target.value)}
+                  />
+                  <input
+                    className={s.miniInput}
+                    type="date"
+                    aria-label="ถึงวันที่"
+                    value={reportTo}
+                    onChange={(e) => setReportTo(e.target.value)}
+                  />
+                </>
+              )}
+              <select
+                className={s.miniSelect}
+                aria-label="สถานะงานของเอกสารรายงาน"
+                value={reportStatus}
+                onChange={(e) => setReportStatus(e.target.value as 'all' | TicketStatus)}
+              >
+                {REPORT_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={s.miniSelect}
+                aria-label="ประเภทงานของเอกสารรายงาน"
+                value={reportCategory}
+                onChange={(e) => setReportCategory(e.target.value)}
+              >
+                <option value="all">ทุกประเภทงาน</option>
+                {reportCategoryOptions.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <p className={`${s.small} ${s.mt10} ${s.mb10}`} style={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
+              พบ {reportTickets.length} Job · {reportPeriodLabel} · {reportSectionLabel} ·{' '}
+              {reportStatusLabel}
+            </p>
+
+            <div className={s.grid2}>
+              <button
+                type="button"
+                className={`${s.btn} ${s.btnSm} ${s.btnDark}`}
+                onClick={() => setToast('จำลองการส่งออกรายงาน PDF')}
+              >
+                <Iconify icon="eva:cloud-download-fill" width={16} />
+                Export PDF
+              </button>
+              <button
+                type="button"
+                className={`${s.btn} ${s.btnSm} ${s.btnSoft}`}
+                onClick={() => setToast('จำลองการส่งออกรูปภาพ')}
+              >
+                <Iconify icon="solar:download-bold" width={16} />
+                Export รูปภาพ
+              </button>
+            </div>
+
+            <div className={`${s.docPreview} ${s.mt12}`} style={{ maxHeight: 520, overflowY: 'auto' }}>
+              {reportTickets.length === 0 ? (
+                <div className={s.emptyBox}>ไม่พบงานตามเงื่อนไขที่เลือก</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {reportTickets.map((ticket) => {
+                    const reporterPhoto = (ticket.photos ?? []).find(
+                      (photo) => photo.type === 'reporter_photo'
+                    );
+                    const closingPhoto = (ticket.photos ?? []).find(
+                      (photo) => photo.type === 'closing_photo'
+                    );
+                    return (
+                      <article
+                        key={ticket.id}
+                        className={s.card}
+                        style={{ padding: 11, borderRadius: 14 }}
+                      >
+                        <div className={s.docHead}>
+                          <div>
+                            <b>{ticket.id}</b>
+                            <small>
+                              {ticket.createdAt} · {ticket.category}
+                            </small>
+                          </div>
+                          <span
+                            className={s.pill}
+                            style={{
+                              background: TICKET_STATUS_META[ticket.status].bgColor,
+                              borderColor: TICKET_STATUS_META[ticket.status].borderColor,
+                              color: TICKET_STATUS_META[ticket.status].textColor,
+                            }}
+                          >
+                            {TICKET_STATUS_META[ticket.status].label}
+                          </span>
+                        </div>
+                        <p className={s.docIssue}>{ticket.issue}</p>
+                        <div className={s.docMeta}>
+                          <div>
+                            <span>ผู้แจ้ง / แผนก</span>
+                            <b>
+                              {ticket.reporterName} · {ticket.reporterDept}
+                            </b>
+                          </div>
+                          <div>
+                            <span>สถานที่ / โซน</span>
+                            <b>
+                              {ticket.location || '-'}
+                              {ticket.zone ? ` · ${ticket.zone}` : ''}
+                            </b>
+                          </div>
+                          <div>
+                            <span>ช่างผู้รับงาน</span>
+                            <b>{ticket.technicianName}</b>
+                          </div>
+                          <div>
+                            <span>ระยะเวลา</span>
+                            <b>{ticket.durationText}</b>
+                          </div>
+                        </div>
+                        <div className={`${s.grid2} ${s.mt10}`}>
+                          {[
+                            { photo: reporterPhoto, label: 'รูปแจ้งซ่อม' },
+                            { photo: closingPhoto, label: 'รูปหลังซ่อม' },
+                          ].map((slot) => (
+                            <div key={slot.label}>
+                              <div className={s.docPhoto}>
+                                {slot.photo ? (
+                                  <img
+                                    className={s.docPhotoImg}
+                                    src={slot.photo.url}
+                                    alt={slot.photo.fileName || slot.label}
+                                  />
+                                ) : (
+                                  slot.label
+                                )}
+                              </div>
+                              <span className={s.docPhotoLabel}>{slot.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+        <Snackbar
+          open={Boolean(toast)}
+          autoHideDuration={2500}
+          onClose={() => setToast(null)}
+          message={toast}
+        />
+      </McPageShell>
+    );
+  }
 
   return (
     <McPageShell

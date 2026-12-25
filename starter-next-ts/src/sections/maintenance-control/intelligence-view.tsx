@@ -2,6 +2,9 @@
 
 import type { GridColDef } from '@mui/x-data-grid';
 import type { IntelligenceData } from './types';
+import type { IconifyProps } from 'src/components/iconify';
+
+import { useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -9,16 +12,230 @@ import Stack from '@mui/material/Stack';
 import { DataGrid } from '@mui/x-data-grid';
 import Typography from '@mui/material/Typography';
 
+import { Iconify } from 'src/components/iconify';
+
 import { McPageShell } from './components/mc-shell';
+import { useIsMobile } from './mobile/use-is-mobile';
+import { s, MobileFlag, MobilePageHead } from './mobile/mobile-ui';
 import { mcCardSx, MC_COLORS, mcDataGridSx, mcDataGridLocaleText } from './theme';
 
 // ----------------------------------------------------------------------
 
 export function IntelligenceView({ data }: { data: IntelligenceData }) {
   const { machines, summary } = data;
+  const isMobile = useIsMobile();
+  const [openMachineId, setOpenMachineId] = useState<string | null>(null);
   const suggestions = [...machines].sort(
     (a, b) => b.repeatCount - a.repeatCount || b.breakdowns - a.breakdowns
   );
+
+  if (isMobile) {
+    const kpis: {
+      label: string;
+      value: string;
+      sub: string;
+      icon: IconifyProps['icon'];
+      warn: boolean;
+    }[] = [
+      {
+        label: 'Breakdown ทั้งหมด',
+        value: summary.breakdowns.toLocaleString(),
+        sub: 'ครั้ง',
+        icon: 'solar:danger-triangle-bold',
+        warn: false,
+      },
+      {
+        label: 'เครื่อง/จุดงาน',
+        value: summary.linkedMachines.toLocaleString(),
+        sub: 'จุด',
+        icon: 'solar:box-minimalistic-bold',
+        warn: false,
+      },
+      {
+        label: 'Repeat Breakdown',
+        value: summary.repeatBreakdowns.toLocaleString(),
+        sub: 'ครั้ง',
+        icon: 'solar:restart-bold',
+        warn: true,
+      },
+      {
+        label: 'MTTR เฉลี่ย',
+        value: `${summary.avgMttrHours.toFixed(1)} ชม.`,
+        sub: 'เวลาซ่อมเฉลี่ย',
+        icon: 'solar:clock-circle-bold',
+        warn: false,
+      },
+    ];
+
+    return (
+      <McPageShell hideHeader title="Maintenance Intelligence" subtitle="รายงานและวิเคราะห์">
+        <div className={s.root}>
+          <MobilePageHead
+            title="Maintenance Intelligence"
+            subtitle="วิเคราะห์ Breakdown ซ้ำและอายุการใช้งานเครื่องจักร"
+            flags={
+              <MobileFlag tone="yellow" icon="solar:info-circle-bold">
+                ข้อมูลจากงานซ่อมย้อนหลัง
+              </MobileFlag>
+            }
+          />
+
+          <div className={`${s.grid2} ${s.mb12}`}>
+            {kpis.map((kpi) => (
+              <div
+                key={kpi.label}
+                className={`${s.stat} ${s.intelStat} ${kpi.warn ? s.intelStatWarn : ''}`}
+              >
+                <div className={s.rowBetween}>
+                  <span className={s.statLabel}>{kpi.label}</span>
+                  <span className={s.statIc}>
+                    <Iconify icon={kpi.icon} width={15} />
+                  </span>
+                </div>
+                <b className={s.statNum} style={{ fontSize: 23 }}>
+                  {kpi.value}
+                </b>
+                <span className={s.statSub}>{kpi.sub}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className={s.insightStrip}>
+            <Iconify
+              icon="solar:info-circle-bold"
+              width={17}
+              style={{ flex: '0 0 auto', marginTop: 2 }}
+            />
+            <span>
+              พบ <b>{summary.repeatBreakdowns} ครั้ง</b> ที่เป็น Breakdown ซ้ำจาก{' '}
+              {summary.linkedMachines} จุดงาน — ควรเพิ่มความถี่ PM ในเครื่องที่มี Repeat สูง
+            </span>
+          </div>
+
+          <div className={s.sectionHead}>
+            <div>
+              <h2>Machine History &amp; Reliability</h2>
+              <p className={s.sectionSub}>
+                MTTR = เวลาซ่อมเฉลี่ย · MTBF = ช่วงเวลาเฉลี่ยระหว่างการเสีย
+              </p>
+            </div>
+            <span className={s.hint}>{machines.length} เครื่อง</span>
+          </div>
+
+          <div className={s.machineList}>
+            {suggestions.length === 0 ? (
+              <div className={s.emptyBox}>ยังไม่มีข้อมูลอุปกรณ์</div>
+            ) : (
+              suggestions.map((machine) => {
+                const isOpen = openMachineId === machine.id;
+                return (
+                  <article key={machine.id} className={s.machineCard}>
+                    <button
+                      type="button"
+                      className={s.machineHead}
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenMachineId(isOpen ? null : machine.id)}
+                    >
+                      <span className={s.machineIc}>
+                        <Iconify icon="solar:settings-bold-duotone" width={18} />
+                      </span>
+                      <span className={s.machineName}>
+                        <b>{machine.name}</b>
+                        <small>{machine.subtitle}</small>
+                      </span>
+                      <span className={s.repeatBadge}>ซ้ำ {machine.repeatCount}</span>
+                      <Iconify
+                        icon="eva:arrow-ios-downward-fill"
+                        width={16}
+                        className={`${s.machineChevron} ${isOpen ? s.machineChevronOpen : ''}`}
+                      />
+                    </button>
+                    <div className={s.machineMetrics}>
+                      <div>
+                        <span>เสีย</span>
+                        <b>{machine.breakdowns}</b>
+                      </div>
+                      <div>
+                        <span>ปิดแล้ว</span>
+                        <b>{machine.closed}</b>
+                      </div>
+                      <div>
+                        <span>MTTR</span>
+                        <b>{machine.mttrHours.toFixed(1)} ชม.</b>
+                      </div>
+                      <div>
+                        <span>MTBF</span>
+                        <b>{machine.mtbfHours ? `${machine.mtbfHours.toFixed(1)} ชม.` : '-'}</b>
+                      </div>
+                    </div>
+                    {isOpen ? (
+                      <div className={s.machineNote}>
+                        <Iconify
+                          icon="solar:info-circle-bold"
+                          width={15}
+                          style={{ flex: '0 0 auto', marginTop: 2 }}
+                        />
+                        <div>
+                          <b>แนะนำ PM ทุก {machine.pmIntervalDays} วัน</b>
+                          <p>{machine.pmNote}</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className={s.machineFoot}>
+                        <span>
+                          <Iconify icon="solar:calendar-date-bold" width={13} />
+                          แนะนำ PM ทุก {machine.pmIntervalDays} วัน
+                        </span>
+                        <span className={s.machineMore}>ดูข้อเสนอ PM</span>
+                      </div>
+                    )}
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          <div className={s.sectionHead}>
+            <div>
+              <h2>PM Suggestions</h2>
+              <p className={s.sectionSub}>ข้อเสนอจากรูปแบบ Breakdown ที่เกิดซ้ำ</p>
+            </div>
+          </div>
+
+          <div className={s.pmSuggestionList}>
+            {suggestions.length === 0 ? (
+              <div className={s.emptyBox}>ยังไม่มีข้อเสนอ PM</div>
+            ) : (
+              suggestions.map((machine) => (
+                <article key={machine.id} className={s.pmCard}>
+                  <div className={`${s.rowBetween} ${s.mb8}`}>
+                    <span
+                      className={s.pmDays}
+                      style={
+                        machine.pmIntervalDays <= 14
+                          ? undefined
+                          : { background: '#fff7ed', color: '#b45309' }
+                      }
+                    >
+                      แนะนำทุก {machine.pmIntervalDays} วัน
+                    </span>
+                    <span className={`${s.pill} ${s.pillNeutral}`}>
+                      ซ้ำ {machine.repeatCount} ครั้ง
+                    </span>
+                  </div>
+                  <h3>{machine.name}</h3>
+                  <p className={s.pmMeta}>
+                    พบ Breakdown {machine.breakdowns} ครั้ง และเหตุซ้ำ {machine.repeatCount} ครั้ง
+                  </p>
+                  <p className={s.pmNote}>{machine.pmNote}</p>
+                </article>
+              ))
+            )}
+          </div>
+        </div>
+      </McPageShell>
+    );
+  }
 
   const columns: GridColDef<IntelligenceData['machines'][number]>[] = [
     {

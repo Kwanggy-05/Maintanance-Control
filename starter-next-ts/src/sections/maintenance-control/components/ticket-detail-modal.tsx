@@ -23,9 +23,11 @@ import Autocomplete from '@mui/material/Autocomplete';
 
 import { Iconify } from 'src/components/iconify';
 
+import { s } from '../mobile/mobile-ui';
 import { ALL_BRANCHES } from '../branches';
 import { StatusPill } from './status-legend';
 import { SignaturePad } from './signature-pad';
+import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
 import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
@@ -142,6 +144,7 @@ const selectSx = {
 
 export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const currentUser = useMcCurrentUser();
+  const isMobile = useIsMobile();
   const router = useRouter();
   const canEdit = Boolean(currentUser && (currentUser.roles.technician || currentUser.roles.admin));
   const canAccept = Boolean(
@@ -876,60 +879,85 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       }}
     >
       {/* Header */}
-      <Box
-        sx={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 2,
-          bgcolor: '#ffffff',
-          px: { xs: 2.5, md: 4 },
-          py: 2.25,
-          borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 2,
-        }}
-      >
-        <Typography sx={{ fontSize: 16, fontWeight: 800, color: MC_COLORS.greenDark }}>
-          {ticket.id}
-        </Typography>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Button
-            size="small"
-            onClick={(e) => setStepsAnchor(e.currentTarget)}
-            endIcon={<Iconify icon="eva:arrow-ios-upward-fill" width={16} />}
-            sx={{
-              height: 40,
-              px: 1.75,
-              borderRadius: '10px',
-              border: `1px solid ${MC_COLORS.cardBorder}`,
-              bgcolor: '#ffffff',
-              color: MC_COLORS.textPrimary,
-              fontSize: 13.5,
-              fontWeight: 700,
-              '&:hover': { bgcolor: MC_COLORS.greenSoft },
-            }}
-          >
-            ขั้นตอนช่าง
-          </Button>
-          <IconButton
+      {isMobile ? (
+        <div className={s.tdTopBar}>
+          <button
+            type="button"
+            className={s.btnIcon}
             onClick={onClose}
-            aria-label="ปิดรายละเอียด"
-            sx={{
-              width: 40,
-              height: 40,
-              borderRadius: '10px',
-              border: `1px solid ${MC_COLORS.cardBorder}`,
-              bgcolor: '#ffffff',
-              color: MC_COLORS.textPrimary,
-              '&:hover': { bgcolor: MC_COLORS.greenSoft },
-            }}
+            aria-label="ย้อนกลับ"
           >
-            <Iconify icon="mingcute:close-line" width={20} />
-          </IconButton>
-        </Stack>
-      </Box>
+            <Iconify icon="eva:arrow-ios-back-fill" width={20} />
+          </button>
+          <div className={s.tdTopTitle}>
+            <small>รายละเอียดใบงาน</small>
+            <b>{ticket.id}</b>
+          </div>
+          <button
+            type="button"
+            className={s.btnIcon}
+            onClick={(e) => setStepsAnchor(e.currentTarget)}
+            aria-label="เปลี่ยนสถานะงาน"
+          >
+            <Iconify icon="solar:restart-bold" width={19} />
+          </button>
+        </div>
+      ) : (
+        <Box
+          sx={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 2,
+            bgcolor: '#ffffff',
+            px: { xs: 2.5, md: 4 },
+            py: 2.25,
+            borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Typography sx={{ fontSize: 16, fontWeight: 800, color: MC_COLORS.greenDark }}>
+            {ticket.id}
+          </Typography>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Button
+              size="small"
+              onClick={(e) => setStepsAnchor(e.currentTarget)}
+              endIcon={<Iconify icon="eva:arrow-ios-upward-fill" width={16} />}
+              sx={{
+                height: 40,
+                px: 1.75,
+                borderRadius: '10px',
+                border: `1px solid ${MC_COLORS.cardBorder}`,
+                bgcolor: '#ffffff',
+                color: MC_COLORS.textPrimary,
+                fontSize: 13.5,
+                fontWeight: 700,
+                '&:hover': { bgcolor: MC_COLORS.greenSoft },
+              }}
+            >
+              ขั้นตอนช่าง
+            </Button>
+            <IconButton
+              onClick={onClose}
+              aria-label="ปิดรายละเอียด"
+              sx={{
+                width: 40,
+                height: 40,
+                borderRadius: '10px',
+                border: `1px solid ${MC_COLORS.cardBorder}`,
+                bgcolor: '#ffffff',
+                color: MC_COLORS.textPrimary,
+                '&:hover': { bgcolor: MC_COLORS.greenSoft },
+              }}
+            >
+              <Iconify icon="mingcute:close-line" width={20} />
+            </IconButton>
+          </Stack>
+        </Box>
+      )}
 
       <Menu
         anchorEl={stepsAnchor}
@@ -979,7 +1007,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       </Menu>
 
       {/* Body */}
-      <Box sx={{ px: { xs: 2.5, md: 4 }, py: 3, overflowY: 'auto', flex: 1 }}>
+      <Box sx={{ px: { xs: 2, md: 4 }, py: { xs: 2, md: 3 }, overflowY: 'auto', flex: 1 }}>
         <Stack spacing={2.25}>
           <Box>
             <StatusPill status={ticket.status} />
@@ -1104,11 +1132,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: {
-                    xs: 'repeat(2, minmax(0, 1fr))',
-                    md: 'repeat(4, minmax(0, 1fr))',
-                  },
-                  gap: 1.25,
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gap: { xs: 0.75, md: 1.25 },
                   mt: 1.75,
                 }}
               >
@@ -1128,10 +1153,14 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                         boxSizing: 'border-box',
                         cursor: canGoBack ? 'pointer' : 'default',
                         display: 'flex',
+                        flexDirection: { xs: 'column', md: 'row' },
                         alignItems: 'center',
-                        gap: 1.25,
-                        px: 1.5,
-                        py: 1.25,
+                        justifyContent: 'center',
+                        textAlign: { xs: 'center', md: 'left' },
+                        gap: { xs: 0.75, md: 1.25 },
+                        px: { xs: 0.5, md: 1.5 },
+                        py: { xs: 0.9, md: 1.25 },
+                        minWidth: 0,
                         borderRadius: '12px',
                         border: `1.5px solid ${active ? MC_COLORS.greenPrimary : MC_COLORS.cardBorder}`,
                         bgcolor: active ? '#e8f2ec' : '#ffffff',
@@ -1148,7 +1177,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: 12.5,
+                          fontSize: { xs: 11.5, md: 12.5 },
                           fontWeight: 800,
                           bgcolor: active ? MC_COLORS.greenPrimary : '#e3efe7',
                           color: active ? '#ffffff' : MC_COLORS.greenText,
@@ -1159,10 +1188,13 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                       <Typography
                         component="span"
                         sx={{
-                          fontSize: 13.5,
+                          maxWidth: '100%',
+                          fontSize: { xs: 9.5, md: 13.5 },
                           fontWeight: active ? 800 : 600,
                           color: active ? MC_COLORS.textPrimary : MC_COLORS.textSecondary,
-                          lineHeight: 1.3,
+                          lineHeight: 1.25,
+                          textAlign: 'center',
+                          overflowWrap: 'anywhere',
                         }}
                       >
                         {stepItem.label}
@@ -2062,12 +2094,18 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               ) : (
                 <>
                   <Typography sx={fieldLabelSx}>ผลการตรวจรับ</Typography>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ mb: 1.75 }}>
+                  <Stack direction="row" spacing={{ xs: 1, sm: 1.25 }} sx={{ mb: 1.75 }}>
                     <Button
                       fullWidth
                       onClick={() => setInspectionChoice('accepted')}
                       variant={inspectionChoice === 'accepted' ? 'contained' : 'outlined'}
-                      sx={inspectionChoice === 'accepted' ? mcPrimaryBtnSx : mcOutlinedBtnSx}
+                      sx={{
+                        ...(inspectionChoice === 'accepted' ? mcPrimaryBtnSx : mcOutlinedBtnSx),
+                        minWidth: 0,
+                        px: { xs: 1, sm: 2 },
+                        fontSize: { xs: 12, sm: 14 },
+                        lineHeight: 1.3,
+                      }}
                     >
                       ตรวจรับผ่าน — ปิดงาน
                     </Button>
@@ -2078,6 +2116,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                       sx={{
                         ...(inspectionChoice === 'rejected' ? mcPrimaryBtnSx : mcOutlinedBtnSx),
                         ...(inspectionChoice === 'rejected' ? { bgcolor: '#b42318', color: '#fff', '&:hover': { bgcolor: '#971b12' } } : {}),
+                        minWidth: 0,
+                        px: { xs: 1, sm: 2 },
+                        fontSize: { xs: 12, sm: 14 },
+                        lineHeight: 1.3,
                       }}
                     >
                       ไม่ผ่าน — ส่งกลับซ่อม

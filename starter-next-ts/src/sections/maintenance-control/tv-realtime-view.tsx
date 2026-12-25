@@ -15,8 +15,12 @@ import LinearProgress from '@mui/material/LinearProgress';
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
+import { Iconify } from 'src/components/iconify';
+
 import { McBrandBadge } from './components/mc-shell';
+import { s as mobileStyles } from './mobile/mobile-ui';
 import { MC_COLORS, TICKET_STATUS_META } from './theme';
+import { useIsMobilePortrait } from './mobile/use-is-mobile';
 import { McDonutChart, McTvLineChart } from './components/mc-charts';
 
 // ----------------------------------------------------------------------
@@ -115,6 +119,7 @@ function TvTicketRow({
 
 export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicket[] }) {
   const router = useRouter();
+  const isMobilePortrait = useIsMobilePortrait();
   const tickets = initialTickets;
   const [paused, setPaused] = useState(false);
   const [clock, setClock] = useState('');
@@ -258,6 +263,30 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
     const timer = setInterval(() => setSlide((s) => s + 1), SLIDE_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [paused, hasMorePages]);
+
+  if (isMobilePortrait) {
+    return (
+      <Box
+        sx={{
+          bgcolor: MC_COLORS.tvBg,
+          minHeight: 'calc(100vh - 56px)',
+          color: '#ffffff',
+          p: 2,
+        }}
+      >
+        <div className={mobileStyles.root}>
+          <div className={mobileStyles.tvRotateHint}>
+            <div className={mobileStyles.tvRotateIcon}>
+              <Iconify icon="solar:restart-bold" width={34} />
+            </div>
+            <b>โหมด TV ออกแบบสำหรับจอแนวนอน</b>
+            <span>หมุนโทรศัพท์เป็นแนวนอนเพื่อดูสถานะงานเต็มจอ</span>
+            <small>หรือเปิดหน้านี้บนจอ TV / คอมพิวเตอร์</small>
+          </div>
+        </div>
+      </Box>
+    );
+  }
 
   return (
     <Box
