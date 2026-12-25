@@ -31,6 +31,7 @@ import { MAX_PHOTOS, addPhotosWithinLimit } from './photo-limit';
 import { useMcCurrentUser } from './context/current-user-context';
 import { BranchReturnPanel } from './components/branch-return-panel';
 import { fetchStockReport, createStockTransfer } from './api-client';
+import { PhotoAttachmentGrid } from './components/photo-attachment-grid';
 import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
 import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
 import {
@@ -895,6 +896,14 @@ export function BranchIssueView({
                   ต้องมี 1-{MAX_PHOTOS} รูป
                 </Typography>
               </Stack>
+              <PhotoAttachmentGrid
+                files={evidenceFiles}
+                onRemove={(index) =>
+                  setEvidenceFiles((prev) => prev.filter((_, i) => i !== index))
+                }
+                removeAriaLabel="ลบรูปหลักฐาน"
+                sx={{ mt: 1.25 }}
+              />
             </Grid>
           </Grid>
         </Box>

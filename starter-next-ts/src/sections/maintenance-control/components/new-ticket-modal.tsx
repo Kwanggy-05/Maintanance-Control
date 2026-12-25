@@ -25,6 +25,8 @@ import { s } from '../mobile/mobile-ui';
 import { ALL_BRANCHES } from '../branches';
 import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
+import { PhotoAttachmentGrid } from './photo-attachment-grid';
+import { FileImage, ImagePreviewDialog } from './image-preview';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { createTicket, getTicketFormOptions } from '../api-client';
 import { MC_COLORS, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
@@ -71,12 +73,6 @@ function StepBadge({ number }: { number: number }) {
   );
 }
 
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps) {
   const user = useMcCurrentUser();
   const isMobile = useIsMobile();
@@ -95,10 +91,12 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   const [submitting, setSubmitting] = useState(false);
   const [nowText, setNowText] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) {
       setCameraOpen(false);
+      setPreviewIndex(null);
       return;
     }
     setError(null);
@@ -267,6 +265,14 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
     void handleSend();
   };
 
+  const previewFile = previewIndex !== null ? files[previewIndex] : undefined;
+  const movePreview = (delta: number) => {
+    if (files.length < 2) return;
+    setPreviewIndex((current) =>
+      current === null ? null : (current + delta + files.length) % files.length
+    );
+  };
+
   if (isMobile) {
     const selectedCategory = options.categories.find((c) => c.id === categoryId);
     const stepSubtitle =
@@ -344,6 +350,14 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   <div className={s.photoGrid}>
                     {files.map((file, index) => (
                       <div key={`${file.name}-${index}`} className={s.photoThumb} title={file.name}>
+                        <button
+                          type="button"
+                          className={s.photoThumbOpen}
+                          onClick={() => setPreviewIndex(index)}
+                          aria-label={`ดูตัวอย่างรูปที่ ${index + 1}`}
+                        >
+                          <FileImage file={file} alt={file.name} className={s.photoThumbImg} />
+                        </button>
                         <span className={s.photoThumbTag}>รูปที่ {index + 1}</span>
                         <button
                           type="button"
@@ -353,11 +367,6 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                         >
                           <Iconify icon="mingcute:close-line" width={12} />
                         </button>
-                        <Iconify
-                          icon="solar:gallery-wide-bold"
-                          width={26}
-                          style={{ margin: 'auto', color: '#fff', position: 'relative', zIndex: 1 }}
-                        />
                       </div>
                     ))}
                     {files.length < MAX_TICKET_PHOTOS && (
@@ -600,6 +609,19 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
             </div>
           </div>
         </Dialog>
+        <ImagePreviewDialog
+          target={
+            previewFile ? { kind: 'file', file: previewFile, title: previewFile.name } : null
+          }
+          onClose={() => setPreviewIndex(null)}
+          onPrev={files.length > 1 ? () => movePreview(-1) : undefined}
+          onNext={files.length > 1 ? () => movePreview(1) : undefined}
+          positionLabel={
+            files.length > 1 && previewIndex !== null
+              ? `${previewIndex + 1} / ${files.length}`
+              : undefined
+          }
+        />
         <CameraCaptureModal
           open={cameraOpen}
           onClose={() => setCameraOpen(false)}
@@ -781,37 +803,12 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               </Grid>
             </Grid>
 
-            {files.length > 0 && (
-              <Stack spacing={1} sx={{ mt: 1.5 }}>
-                {files.map((file, index) => (
-                  <Stack
-                    key={`${file.name}-${index}`}
-                    direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                    sx={{
-                      px: 1.5,
-                      py: 1,
-                      borderRadius: '10px',
-                      bgcolor: '#f4f7f5',
-                      border: `1px solid ${MC_COLORS.cardBorder}`,
-                    }}
-                  >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }} noWrap>
-                        {file.name}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
-                        {formatBytes(file.size)}
-                      </Typography>
-                    </Box>
-                    <IconButton size="small" onClick={() => removeFile(index)} aria-label="ลบรูป">
-                      <Iconify icon="mingcute:close-line" width={16} />
-                    </IconButton>
-                  </Stack>
-                ))}
-              </Stack>
-            )}
+            <PhotoAttachmentGrid
+              files={files}
+              onRemove={removeFile}
+              removeAriaLabel="ลบรูป"
+              sx={{ mt: 1.5 }}
+            />
           </Box>
 
           {/* Steps 2-5 */}

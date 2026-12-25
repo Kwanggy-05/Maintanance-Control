@@ -1797,6 +1797,16 @@
   display: block;
 }
 
+.docPhotoOpen {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  display: block;
+}
+
 .docPhotoLabel {
   display: block;
   margin-top: 4px;
@@ -2518,6 +2528,18 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.photoThumbOpen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  display: block;
 }
 
 .photoThumbTag {

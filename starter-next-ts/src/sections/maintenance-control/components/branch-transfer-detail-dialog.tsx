@@ -20,6 +20,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { Iconify } from 'src/components/iconify';
 
 import { getStockTransferDetail } from '../api-client';
+import { ImagePreviewDialog, type ImagePreviewTarget } from './image-preview';
 import {
   MC_COLORS,
   mcDataGridSx,
@@ -94,8 +95,10 @@ type Props = {
 export function BranchTransferDetailDialog({ docNo, onClose }: Props) {
   const [detail, setDetail] = useState<BranchTransferDetailView | null>(null);
   const [error, setError] = useState('');
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   useEffect(() => {
+    setPreviewIndex(null);
     if (!docNo) {
       setDetail(null);
       setError('');
@@ -141,7 +144,23 @@ export function BranchTransferDetailDialog({ docNo, onClose }: Props) {
       ]
     : [];
 
+  const evidencePreviewItems: ImagePreviewTarget[] = (detail?.evidence ?? []).map((photo) => ({
+    kind: 'url',
+    url: photo.url,
+    title: photo.fileName || 'รูปหลักฐานการส่งออก',
+  }));
+  const previewTarget = previewIndex !== null ? evidencePreviewItems[previewIndex] : undefined;
+  const hasMultipleEvidence = evidencePreviewItems.length > 1;
+  const moveEvidencePreview = (delta: number) => {
+    setPreviewIndex((current) =>
+      current === null
+        ? null
+        : (current + delta + evidencePreviewItems.length) % evidencePreviewItems.length
+    );
+  };
+
   return (
+    <>
     <Dialog
       open
       onClose={onClose}
@@ -296,20 +315,24 @@ export function BranchTransferDetailDialog({ docNo, onClose }: Props) {
                   gap: 1.5,
                 }}
               >
-                {detail.evidence.map((photo) => (
+                {detail.evidence.map((photo, index) => (
                   <Box
                     key={photo.id}
-                    component="a"
-                    href={photo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    component="button"
+                    type="button"
+                    onClick={() => setPreviewIndex(index)}
+                    aria-label={`ดูตัวอย่าง${photo.fileName || 'รูปหลักฐานการส่งออก'}`}
                     sx={{
                       display: 'block',
+                      width: '100%',
+                      p: 0,
                       borderRadius: '12px',
                       border: `1px solid ${MC_COLORS.cardBorder}`,
                       bgcolor: '#ffffff',
                       overflow: 'hidden',
-                      textDecoration: 'none',
+                      textAlign: 'left',
+                      font: 'inherit',
+                      cursor: 'zoom-in',
                       '&:hover': { borderColor: MC_COLORS.greenMid },
                     }}
                   >
@@ -393,5 +416,17 @@ export function BranchTransferDetailDialog({ docNo, onClose }: Props) {
         )}
       </DialogContent>
     </Dialog>
+    <ImagePreviewDialog
+      target={previewTarget ?? null}
+      onClose={() => setPreviewIndex(null)}
+      onPrev={hasMultipleEvidence ? () => moveEvidencePreview(-1) : undefined}
+      onNext={hasMultipleEvidence ? () => moveEvidencePreview(1) : undefined}
+      positionLabel={
+        hasMultipleEvidence && previewIndex !== null
+          ? `${previewIndex + 1} / ${evidencePreviewItems.length}`
+          : undefined
+      }
+    />
+    </>
   );
 }

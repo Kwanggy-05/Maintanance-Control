@@ -23,18 +23,19 @@ import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { SparePartPrintPanel } from './spare-part-print-panel';
+import { ImagePreviewDialog } from './components/image-preview';
 import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
 import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
-import {
-  calculatePartCost,
-  type SparePartPriceMode,
-  DEFAULT_STORAGE_LOCATION,
-} from './spare-part-pricing';
 import {
   createSparePart,
   updateSparePart,
   receiveStockBatch,
 } from './api-client';
+import {
+  calculatePartCost,
+  type SparePartPriceMode,
+  DEFAULT_STORAGE_LOCATION,
+} from './spare-part-pricing';
 import {
   mcCardSx,
   MC_COLORS,
@@ -145,6 +146,7 @@ export function SparePartsView({
   const [partForm, setPartForm] = useState<SparePartForm>({ ...EMPTY_PART_FORM });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState('');
+  const [imageLightboxOpen, setImageLightboxOpen] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(
@@ -221,6 +223,7 @@ export function SparePartsView({
     setAddError(null);
     setImageFile(null);
     setImagePreview('');
+    setImageLightboxOpen(false);
     setEditingPart(null);
     if (imageInputRef.current) imageInputRef.current.value = '';
   };
@@ -1013,18 +1016,38 @@ export function SparePartsView({
                       justifyContent="center"
                     >
                       <Box
-                        component="img"
-                        src={imagePreview}
-                        alt="ตัวอย่างรูปภาพอะไหล่"
+                        component="button"
+                        type="button"
+                        aria-label="ดูตัวอย่างรูปภาพอะไหล่"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setImageLightboxOpen(true);
+                        }}
                         sx={{
+                          flexShrink: 0,
                           width: 92,
                           height: 92,
-                          objectFit: 'cover',
-                          borderRadius: '10px',
+                          p: 0,
                           border: `1px solid ${MC_COLORS.cardBorder}`,
+                          borderRadius: '10px',
+                          overflow: 'hidden',
                           bgcolor: '#ffffff',
+                          cursor: 'zoom-in',
+                          display: 'block',
                         }}
-                      />
+                      >
+                        <Box
+                          component="img"
+                          src={imagePreview}
+                          alt="ตัวอย่างรูปภาพอะไหล่"
+                          sx={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                          }}
+                        />
+                      </Box>
                       <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
                         <Typography
                           sx={{ fontWeight: 800, color: MC_COLORS.greenDark, fontSize: 13.5 }}
@@ -1036,19 +1059,35 @@ export function SparePartsView({
                           sx={{ color: MC_COLORS.textSecondary, display: 'block' }}
                         >
                           {imageFile
-                            ? `${Math.max(1, Math.round(imageFile.size / 1024))} KB · คลิกเพื่อเปลี่ยนรูป`
+                            ? `${Math.max(1, Math.round(imageFile.size / 1024))} KB`
                             : ''}
                         </Typography>
-                        <Button
-                          size="small"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            clearImage();
-                          }}
-                          sx={{ mt: 0.5, color: '#b91c1c', fontWeight: 700 }}
+                        <Stack
+                          direction="row"
+                          spacing={0.5}
+                          justifyContent={{ xs: 'center', sm: 'flex-start' }}
                         >
-                          ลบรูปภาพ
-                        </Button>
+                          <Button
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              imageInputRef.current?.click();
+                            }}
+                            sx={{ mt: 0.5, color: MC_COLORS.greenText, fontWeight: 700 }}
+                          >
+                            เปลี่ยนรูป
+                          </Button>
+                          <Button
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              clearImage();
+                            }}
+                            sx={{ mt: 0.5, color: '#b91c1c', fontWeight: 700 }}
+                          >
+                            ลบรูปภาพ
+                          </Button>
+                        </Stack>
                       </Box>
                     </Stack>
                   ) : (
@@ -1272,6 +1311,18 @@ export function SparePartsView({
         />
       )}
       <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />
+      <ImagePreviewDialog
+        target={
+          imageLightboxOpen && imagePreview
+            ? {
+                kind: 'url',
+                url: imagePreview,
+                title: imageFile?.name ?? editingPart?.name ?? 'รูปภาพอะไหล่',
+              }
+            : null
+        }
+        onClose={() => setImageLightboxOpen(false)}
+      />
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

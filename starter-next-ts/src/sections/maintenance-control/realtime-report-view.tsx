@@ -24,6 +24,7 @@ import { McPageShell } from './components/mc-shell';
 import { useIsMobile } from './mobile/use-is-mobile';
 import { McDonutChart } from './components/mc-charts';
 import { s, MobileFlag, MobilePageHead } from './mobile/mobile-ui';
+import { ImagePreviewDialog, type ImagePreviewTarget } from './components/image-preview';
 import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
 import { PdfReportDocument, ReportPngDocument } from './report-export/templates/report-document';
 import { ExecutiveDashboardDocument } from './report-export/templates/executive-dashboard-document';
@@ -104,6 +105,10 @@ export function RealtimeReportView({
   const [expandedPreviewId, setExpandedPreviewId] = useState<string | null>(null);
   const [previewSearch, setPreviewSearch] = useState('');
   const [showAllPreview, setShowAllPreview] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<{
+    items: ImagePreviewTarget[];
+    index: number;
+  } | null>(null);
 
   const CATEGORY_SUMMARY = useMemo(() => {
     const counts = new Map<string, number>();
@@ -402,6 +407,51 @@ export function RealtimeReportView({
     }
     setToast('คัดลอกข้อความสรุป KPI สำหรับส่ง LINE แล้ว');
   };
+
+  const openTicketPhoto = (ticket: RepairTicket, photoId: string) => {
+    const photos = ticket.photos ?? [];
+    const items: ImagePreviewTarget[] = photos.map((photo) => ({
+      kind: 'url',
+      url: photo.url,
+      title:
+        photo.fileName ||
+        (photo.type === 'closing_photo' ? 'รูปหลังซ่อม / ปิดงาน' : 'รูปแจ้งซ่อม'),
+    }));
+    if (items.length === 0) return;
+    setPhotoPreview({
+      items,
+      index: Math.max(
+        0,
+        photos.findIndex((photo) => photo.id === photoId)
+      ),
+    });
+  };
+
+  const movePhotoPreview = (delta: number) => {
+    setPhotoPreview((current) => {
+      if (!current || current.items.length < 2) return current;
+      return {
+        ...current,
+        index: (current.index + delta + current.items.length) % current.items.length,
+      };
+    });
+  };
+
+  const photoPreviewTarget = photoPreview?.items[photoPreview.index] ?? null;
+  const hasMultiplePreviewPhotos = (photoPreview?.items.length ?? 0) > 1;
+  const photoPreviewDialog = (
+    <ImagePreviewDialog
+      target={photoPreviewTarget}
+      onClose={() => setPhotoPreview(null)}
+      onPrev={hasMultiplePreviewPhotos ? () => movePhotoPreview(-1) : undefined}
+      onNext={hasMultiplePreviewPhotos ? () => movePhotoPreview(1) : undefined}
+      positionLabel={
+        hasMultiplePreviewPhotos && photoPreview
+          ? `${photoPreview.index + 1} / ${photoPreview.items.length}`
+          : undefined
+      }
+    />
+  );
 
   if (isMobile) {
     const topCategory = CATEGORY_SUMMARY[0];
@@ -920,22 +970,32 @@ export function RealtimeReportView({
                           {[
                             { photo: reporterPhoto, label: 'รูปแจ้งซ่อม' },
                             { photo: closingPhoto, label: 'รูปหลังซ่อม' },
-                          ].map((slot) => (
-                            <div key={slot.label}>
-                              <div className={s.docPhoto}>
-                                {slot.photo ? (
-                                  <img
-                                    className={s.docPhotoImg}
-                                    src={slot.photo.url}
-                                    alt={slot.photo.fileName || slot.label}
-                                  />
-                                ) : (
-                                  slot.label
-                                )}
+                          ].map((slot) => {
+                            const photo = slot.photo;
+                            return (
+                              <div key={slot.label}>
+                                <div className={s.docPhoto}>
+                                  {photo ? (
+                                    <button
+                                      type="button"
+                                      className={s.docPhotoOpen}
+                                      aria-label={`ดูตัวอย่าง${photo.fileName || slot.label}`}
+                                      onClick={() => openTicketPhoto(ticket, photo.id)}
+                                    >
+                                      <img
+                                        className={s.docPhotoImg}
+                                        src={photo.url}
+                                        alt={photo.fileName || slot.label}
+                                      />
+                                    </button>
+                                  ) : (
+                                    slot.label
+                                  )}
+                                </div>
+                                <span className={s.docPhotoLabel}>{slot.label}</span>
                               </div>
-                              <span className={s.docPhotoLabel}>{slot.label}</span>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </article>
                     );
@@ -957,6 +1017,7 @@ export function RealtimeReportView({
             )}
           </section>
         </div>
+        {photoPreviewDialog}
         <Snackbar
           open={Boolean(toast)}
           autoHideDuration={2500}
@@ -1755,19 +1816,43 @@ export function RealtimeReportView({
                                     {photos.map((photo) => (
                                       <Box
                                         key={photo.id}
-                                        component="img"
-                                        src={photo.url}
-                                        alt={photo.fileName || slot.label}
+                                        component="button"
+                                        type="button"
+                                        title={photo.fileName}
+                                        aria-label={`ดูตัวอย่าง${photo.fileName || slot.label}`}
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          openTicketPhoto(ticket, photo.id);
+                                        }}
+                                        onKeyDown={(event) => event.stopPropagation()}
                                         sx={{
                                           width: '100%',
-                                          height: photos.length > 1 ? 110 : 150,
-                                          objectFit: 'cover',
-                                          borderRadius: '12px',
-                                          border: `1px solid ${MC_COLORS.cardBorder}`,
-                                          bgcolor: '#eef1ef',
+                                          p: 0,
+                                          border: 0,
+                                          bgcolor: 'transparent',
+                                          cursor: 'zoom-in',
                                           display: 'block',
+                                          borderRadius: '12px',
+                                          overflow: 'hidden',
                                         }}
-                                      />
+                                      >
+                                        <Box
+                                          component="img"
+                                          src={photo.url}
+                                          alt={photo.fileName || slot.label}
+                                          sx={{
+                                            width: '100%',
+                                            height: photos.length > 1 ? 110 : 150,
+                                            objectFit: 'cover',
+                                            borderRadius: '12px',
+                                            border: `1px solid ${MC_COLORS.cardBorder}`,
+                                            bgcolor: '#eef1ef',
+                                            display: 'block',
+                                            transition: 'transform 0.2s ease',
+                                            '&:hover': { transform: 'scale(1.03)' },
+                                          }}
+                                        />
+                                      </Box>
                                     ))}
                                   </Box>
                                 ) : (
@@ -1818,6 +1903,7 @@ export function RealtimeReportView({
         </Box>
       </Box>
 
+      {photoPreviewDialog}
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>
   );

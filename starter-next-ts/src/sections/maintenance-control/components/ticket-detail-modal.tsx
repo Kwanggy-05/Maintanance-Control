@@ -29,6 +29,7 @@ import { StatusPill } from './status-legend';
 import { SignaturePad } from './signature-pad';
 import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
+import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import {
@@ -1781,36 +1782,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           เลือกจากเครื่อง
                         </Button>
                       </Stack>
-                      {closingFiles.length > 0 && (
-                        <Stack spacing={1} sx={{ mt: 1.5 }}>
-                          {closingFiles.map((file, index) => (
-                            <Stack
-                              key={`${file.name}-${index}`}
-                              direction="row"
-                              alignItems="center"
-                              justifyContent="space-between"
-                              sx={{
-                                px: 1.5,
-                                py: 1,
-                                borderRadius: '10px',
-                                bgcolor: '#f4f7f5',
-                                border: `1px solid ${MC_COLORS.cardBorder}`,
-                              }}
-                            >
-                              <Typography variant="caption" sx={{ fontWeight: 700 }} noWrap>
-                                {file.name}
-                              </Typography>
-                              <IconButton
-                                size="small"
-                                onClick={() => removeClosingFile(index)}
-                                aria-label="ลบรูปปิดงาน"
-                              >
-                                <Iconify icon="mingcute:close-line" width={16} />
-                              </IconButton>
-                            </Stack>
-                          ))}
-                        </Stack>
-                      )}
+                      <PhotoAttachmentGrid
+                        files={closingFiles}
+                        onRemove={removeClosingFile}
+                        removeAriaLabel="ลบรูปปิดงาน"
+                        sx={{ mt: 1.5 }}
+                      />
                     </Box>
 
                     <Stack
