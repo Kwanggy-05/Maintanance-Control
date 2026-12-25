@@ -133,10 +133,12 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
               key={kpi.label}
               className={`${s.kpiCard} ${kpi.highlight ? s.kpiHighlight : ''}`}
             >
-              <span className={s.kpiIc}>
-                <Iconify icon={kpi.icon} width={17} />
-              </span>
-              <div className={s.kpiLabel}>{kpi.label}</div>
+              <div className={s.kpiHead}>
+                <span className={s.kpiIc}>
+                  <Iconify icon={kpi.icon} width={13} />
+                </span>
+                <div className={s.kpiLabel}>{kpi.label}</div>
+              </div>
               <div className={`${s.kpiNum} ${typeof kpi.value === 'string' ? s.kpiNumSmall : ''}`}>
                 {kpi.value}
               </div>

@@ -32,6 +32,12 @@ const CARD: CSSProperties = {
   border: '1px solid #d9e6de',
 };
 
+function truncateText(value: string | null | undefined, max: number) {
+  const text = (value ?? '').trim();
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
 function sectionLabelFor(sectionKey: SectionKey) {
   return (
     REPORT_SECTION_OPTIONS.find((opt) => opt.value === sectionKey)?.label ?? 'รวมทั้งแผนกเทคนิค'
@@ -197,13 +203,13 @@ export function ReportPngDocument({
             }}
           >
             <colgroup>
-              <col style={{ width: '4%' }} />
-              <col style={{ width: '15%' }} />
-              <col style={{ width: '32%' }} />
-              <col style={{ width: '17%' }} />
-              <col style={{ width: '10%' }} />
+              <col style={{ width: '3%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '30%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '13%' }} />
               <col style={{ width: '12%' }} />
-              <col style={{ width: '10%' }} />
+              <col style={{ width: '12%' }} />
             </colgroup>
             <thead>
               <tr style={{ background: '#eef3ef', color: '#2d4a3a' }}>
@@ -233,21 +239,60 @@ export function ReportPngDocument({
                 </tr>
               )}
               {tickets.map((ticket, idx) => (
-                <tr key={ticket.id} style={{ borderTop: '1px solid #e2ece6', verticalAlign: 'top' }}>
+                <tr key={ticket.id} style={{ height: 58, borderTop: '1px solid #e2ece6', verticalAlign: 'middle' }}>
                   <td style={{ padding: '11px 8px', textAlign: 'center', color: '#5b6f64' }}>{idx + 1}</td>
-                  <td style={{ padding: '11px 8px', fontWeight: 700 }}>{ticket.id}</td>
-                  <td style={{ padding: '11px 8px' }}>
-                    <div style={{ fontWeight: 700, ...CLAMP_2 }}>{ticket.issue}</div>
-                    <div style={{ fontSize: 11.5, color: '#7f9288', marginTop: 3, ...CLAMP_1 }}>
-                      {ticket.location}
+                  <td style={{ padding: '11px 8px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    {truncateText(ticket.id, 16)}
+                  </td>
+                  <td style={{ padding: '8px', minWidth: 0, maxWidth: 0, overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {truncateText(ticket.issue, 40)}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        color: '#7f9288',
+                        marginTop: 3,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {truncateText(ticket.location, 26)}
                     </div>
                   </td>
-                  <td style={{ padding: '11px 8px' }}>{ticket.category}</td>
-                  <td style={{ padding: '11px 8px' }}>{STATUS_LABELS[ticket.status]}</td>
-                  <td style={{ padding: '11px 8px', textAlign: 'center', color: '#5b6f64' }}>
-                    {ticket.durationText}
+                  <td style={{ padding: '11px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {truncateText(ticket.category, 20)}
                   </td>
-                  <td style={{ padding: '11px 8px', textAlign: 'center', color: '#5b6f64' }}>
+                  <td style={{ padding: '11px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {truncateText(STATUS_LABELS[ticket.status], 16)}
+                  </td>
+                  <td
+                    style={{
+                      padding: '11px 8px',
+                      textAlign: 'center',
+                      color: '#5b6f64',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {truncateText(ticket.durationText, 12)}
+                  </td>
+                  <td
+                    style={{
+                      padding: '11px 8px',
+                      textAlign: 'center',
+                      color: '#5b6f64',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {ticket.createdAt.split(' ')[0] ?? '-'}
                   </td>
                 </tr>
@@ -581,7 +626,7 @@ export function PdfReportDocument({
                         maxWidth: 250,
                       }}
                     >
-                      {ticket.category}
+                      {truncateText(ticket.category, 28)}
                     </div>
                     <div style={{ width: 9, height: 9, borderRadius: 99, background: catColor, flexShrink: 0 }} />
                   </div>
@@ -604,9 +649,28 @@ export function PdfReportDocument({
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.45, ...CLAMP_2 }}>{ticket.issue}</div>
-                <div style={{ fontSize: 11.5, color: '#7f9288', ...CLAMP_1 }}>
-                  {ticket.section} · {ticket.location}
+                <div
+                  style={{
+                    fontSize: 15.5,
+                    fontWeight: 700,
+                    lineHeight: 1.45,
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                    ...CLAMP_2,
+                  }}
+                >
+                  {truncateText(ticket.issue, 100)}
+                </div>
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    color: '#7f9288',
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                    ...CLAMP_1,
+                  }}
+                >
+                  {truncateText(`${ticket.section} · ${ticket.location}`, 80)}
                 </div>
               </div>
             );

@@ -33,7 +33,7 @@ const SEGMENT_COLORS: Record<StatusGroup, string> = {
 
 type Props = {
   tickets: RepairTicket[];
-  onStatusClick: (status: StatusGroup) => void;
+  onStatusClick: (status: StatusGroup | 'all') => void;
 };
 
 export function StatusSummary({ tickets, onStatusClick }: Props) {
@@ -62,6 +62,9 @@ export function StatusSummary({ tickets, onStatusClick }: Props) {
             สรุปสถานะใบงาน
           </Typography>
           <Box
+            component="button"
+            type="button"
+            onClick={() => onStatusClick('all')}
             sx={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -73,6 +76,9 @@ export function StatusSummary({ tickets, onStatusClick }: Props) {
               bgcolor: 'rgba(255,255,255,0.14)',
               border: '1px solid rgba(255,255,255,0.2)',
               color: '#ffffff',
+              font: 'inherit',
+              cursor: 'pointer',
+              '&:hover': { bgcolor: 'rgba(255,255,255,0.24)' },
             }}
           >
             <Typography variant="body2" sx={{ opacity: 0.9 }}>

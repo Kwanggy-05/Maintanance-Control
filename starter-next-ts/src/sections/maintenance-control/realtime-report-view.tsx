@@ -101,6 +101,9 @@ export function RealtimeReportView({
   const [reportSection, setReportSection] = useState<string>('all');
   const [reportStatus, setReportStatus] = useState<'all' | TicketStatus>('all');
   const [reportCategory, setReportCategory] = useState<string>('all');
+  const [expandedPreviewId, setExpandedPreviewId] = useState<string | null>(null);
+  const [previewSearch, setPreviewSearch] = useState('');
+  const [showAllPreview, setShowAllPreview] = useState(false);
 
   const CATEGORY_SUMMARY = useMemo(() => {
     const counts = new Map<string, number>();
@@ -144,6 +147,40 @@ export function RealtimeReportView({
       reportCategory,
     ]
   );
+
+  const previewTickets = useMemo(() => {
+    const q = previewSearch.trim().toLowerCase();
+    if (!q) return reportTickets;
+    return reportTickets.filter((t) =>
+      [
+        t.id,
+        t.issue,
+        t.reporterName,
+        t.reporterDept,
+        t.category,
+        TICKET_STATUS_META[t.status].label,
+        t.technicianName,
+        t.location ?? '',
+        t.zone ?? '',
+        t.reporterPhone ?? '',
+      ].some((value) => value.toLowerCase().includes(q))
+    );
+  }, [reportTickets, previewSearch]);
+
+  const visiblePreviewTickets = showAllPreview ? previewTickets : previewTickets.slice(0, 10);
+
+  useEffect(() => {
+    setShowAllPreview(false);
+  }, [
+    previewSearch,
+    reportPeriod,
+    reportMonth,
+    reportFrom,
+    reportTo,
+    reportSection,
+    reportStatus,
+    reportCategory,
+  ]);
 
   const generatedLineText = useMemo(
     () =>
@@ -352,6 +389,13 @@ export function RealtimeReportView({
     setToast('ดาวน์โหลดเอกสาร .txt แล้ว');
   };
 
+  const handleCopyTicketId = async (id: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(id).catch(() => {});
+    }
+    setToast(`คัดลอกเลขใบงาน ${id} แล้ว`);
+  };
+
   const handleCopyLine = async () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(lineText).catch(() => {});
@@ -372,7 +416,6 @@ export function RealtimeReportView({
       dark?: boolean;
     }[] = [
       { key: 'line', label: 'สรุป KPI ส่ง LINE', icon: 'solar:file-text-bold' },
-      { key: 'report-png', label: 'ดาวน์โหลดรูป PNG', icon: 'solar:download-bold' },
       { key: 'report-pdf', label: 'ส่งออก PDF', icon: 'eva:cloud-download-fill' },
       { key: 'monthly-png', label: 'สรุปเดือน PNG', icon: 'solar:calendar-date-bold' },
       { key: 'excel', label: 'ส่งออก Excel', icon: 'solar:chart-square-outline' },
@@ -504,10 +547,12 @@ export function RealtimeReportView({
               },
             ] as const).map((kpi) => (
               <div key={kpi.label} className={s.rtKpi}>
-                <span className={s.rtKpiIc}>
-                  <Iconify icon={kpi.icon} width={15} />
-                </span>
-                <span className={s.rtKpiLabel}>{kpi.label}</span>
+                <div className={s.rtKpiHead}>
+                  <span className={s.rtKpiIc}>
+                    <Iconify icon={kpi.icon} width={13} />
+                  </span>
+                  <span className={s.rtKpiLabel}>{kpi.label}</span>
+                </div>
                 <b>{kpi.value}</b>
                 <small>{kpi.sub}</small>
               </div>
@@ -760,7 +805,8 @@ export function RealtimeReportView({
               <button
                 type="button"
                 className={`${s.btn} ${s.btnSm} ${s.btnDark}`}
-                onClick={() => setToast('จำลองการส่งออกรายงาน PDF')}
+                disabled={exporting !== null}
+                onClick={() => void handleTopAction('report-pdf', 'ส่งออก PDF')}
               >
                 <Iconify icon="eva:cloud-download-fill" width={16} />
                 Export PDF
@@ -768,19 +814,36 @@ export function RealtimeReportView({
               <button
                 type="button"
                 className={`${s.btn} ${s.btnSm} ${s.btnSoft}`}
-                onClick={() => setToast('จำลองการส่งออกรูปภาพ')}
+                disabled={exporting !== null}
+                onClick={() => void handleTopAction('report-png', 'ดาวน์โหลดรูป PNG')}
               >
                 <Iconify icon="solar:download-bold" width={16} />
                 Export รูปภาพ
               </button>
             </div>
 
-            <div className={`${s.docPreview} ${s.mt12}`} style={{ maxHeight: 520, overflowY: 'auto' }}>
-              {reportTickets.length === 0 ? (
-                <div className={s.emptyBox}>ไม่พบงานตามเงื่อนไขที่เลือก</div>
+            <input
+              className={`${s.miniInput} ${s.mt10}`}
+              type="search"
+              placeholder="ค้นหาเลขใบงาน อาการ ผู้แจ้ง ประเภทงาน สถานะ"
+              aria-label="ค้นหาเอกสารรายงานใบแจ้งซ่อม"
+              value={previewSearch}
+              onChange={(e) => setPreviewSearch(e.target.value)}
+            />
+            <p className={`${s.tiny} ${s.muted} ${s.mt10}`}>
+              แสดง {visiblePreviewTickets.length} จาก {previewTickets.length} รายการ
+            </p>
+
+            <div className={`${s.docPreview} ${s.mt12}`}>
+              {previewTickets.length === 0 ? (
+                <div className={s.emptyBox}>
+                  {reportTickets.length === 0
+                    ? 'ไม่พบงานตามเงื่อนไขที่เลือก'
+                    : 'ไม่พบงานที่ตรงกับคำค้นหา'}
+                </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {reportTickets.map((ticket) => {
+                  {visiblePreviewTickets.map((ticket) => {
                     const reporterPhoto = (ticket.photos ?? []).find(
                       (photo) => photo.type === 'reporter_photo'
                     );
@@ -795,7 +858,25 @@ export function RealtimeReportView({
                       >
                         <div className={s.docHead}>
                           <div>
-                            <b>{ticket.id}</b>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyTicketId(ticket.id)}
+                              aria-label={`คัดลอกเลขใบงาน ${ticket.id}`}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: 0,
+                                border: 0,
+                                background: 'none',
+                                cursor: 'pointer',
+                                color: 'inherit',
+                                font: 'inherit',
+                              }}
+                            >
+                              <b>{ticket.id}</b>
+                              <Iconify icon="solar:copy-bold" width={13} />
+                            </button>
                             <small>
                               {ticket.createdAt} · {ticket.category}
                             </small>
@@ -862,6 +943,18 @@ export function RealtimeReportView({
                 </div>
               )}
             </div>
+            {previewTickets.length > 10 && (
+              <button
+                type="button"
+                className={`${s.btn} ${s.btnOutline} ${s.mt10}`}
+                style={{ width: '100%' }}
+                onClick={() => setShowAllPreview((v) => !v)}
+              >
+                {showAllPreview
+                  ? 'แสดง 10 รายการแรก'
+                  : `ดูทั้งหมด (${previewTickets.length} รายการ)`}
+              </button>
+            )}
           </section>
         </div>
         <Snackbar
@@ -986,13 +1079,12 @@ export function RealtimeReportView({
         <Grid container spacing={1.25}>
           {[
             { key: 'line', label: 'สรุป KPI ส่ง LINE', icon: 'solar:file-text-bold' as const, dark: false },
-            { key: 'report-png', label: 'ดาวน์โหลดรูป PNG', icon: 'solar:download-bold' as const, dark: false },
             { key: 'report-pdf', label: 'ส่งออก PDF', icon: 'eva:cloud-download-fill' as const, dark: false },
             { key: 'monthly-png', label: 'ดาวน์โหลดสรุปเดือน PNG', icon: 'solar:inbox-in-bold' as const, dark: false },
             { key: 'excel', label: 'ส่งออก Excel', icon: 'solar:chart-square-outline' as const, dark: false },
             { key: 'dashboard', label: 'Dashboard ผู้บริหาร', icon: 'solar:monitor-bold' as const, dark: true },
           ].map((btn) => (
-            <Grid key={btn.key} size={{ xs: 6, sm: 4, lg: 2 }}>
+            <Grid key={btn.key} size={{ xs: 6, sm: 4, lg: 'grow' }}>
               <Button
                 fullWidth
                 size="small"
@@ -1001,7 +1093,17 @@ export function RealtimeReportView({
                 onClick={() => {
                   void handleTopAction(btn.key, btn.label);
                 }}
-                sx={btn.dark ? { ...mcDarkBtnSx, py: 1 } : { ...mcOutlinedBtnSx, color: MC_COLORS.greenText, py: 1 }}
+                sx={
+                  btn.dark
+                    ? { ...mcDarkBtnSx, minHeight: 40, py: 1, whiteSpace: 'nowrap' }
+                    : {
+                        ...mcOutlinedBtnSx,
+                        minHeight: 40,
+                        color: MC_COLORS.greenText,
+                        py: 1,
+                        whiteSpace: 'nowrap',
+                      }
+                }
               >
                 {btn.label}
               </Button>
@@ -1009,6 +1111,140 @@ export function RealtimeReportView({
           ))}
         </Grid>
       </Stack>
+
+      {/* Dark Green REAL-TIME REPORT Bar matching 13.png */}
+      <Box
+        sx={{
+          bgcolor: MC_COLORS.greenDark,
+          color: '#ffffff',
+          borderRadius: '16px',
+          px: 2.5,
+          py: 1.5,
+          mb: 2,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1.5,
+        }}
+      >
+        <Typography sx={{ fontWeight: 800, fontSize: 13, letterSpacing: '0.06em' }}>
+          <Box component="span" sx={{ color: '#4ade80', mr: 1 }}>●</Box>
+          REAL-TIME REPORT
+        </Typography>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Box sx={{ px: 2, py: 0.75, borderRadius: '10px', bgcolor: '#ffffff', color: MC_COLORS.textPrimary, fontSize: 13, fontWeight: 700 }}>
+            ธันวาคม 2569 · รวมทั้งแผนกเทคนิค
+          </Box>
+          <Typography variant="caption" sx={{ opacity: 0.8 }}>อัปเดตอัตโนมัติทุก 30 วินาที</Typography>
+        </Stack>
+      </Box>
+
+      {/* 3 White KPIs + 3 Colored % Cards matching 13.png */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        {[
+          { label: 'งานทั้งหมด', value: tickets.length, sub: 'รายการ' },
+          { label: 'กำลังดำเนินการ', value: inProgressCount, sub: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของงานทั้งหมด` },
+          { label: 'ปิดงานสำเร็จ', value: closedJobsCount, sub: `ประสิทธิภาพ ${closedPercent}%` },
+        ].map((k) => (
+          <Grid key={k.label} size={{ xs: 12, md: 4 }}>
+            <Box sx={{ ...mcCardSx, p: 2.5 }}>
+              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 600 }}>{k.label}</Typography>
+              <Typography variant="h3" sx={{ fontWeight: 800, my: 0.5 }}>{k.value}</Typography>
+              <Typography variant="caption" sx={{ color: MC_COLORS.greenMid, fontWeight: 600 }}>{k.sub}</Typography>
+            </Box>
+          </Grid>
+        ))}
+
+        {sectionCards.map((c) => (
+          <Grid key={c.title} size={{ xs: 12, md: 4 }}>
+            <Box sx={{ p: 2.5, borderRadius: '16px', bgcolor: c.bg, border: `1.5px solid ${c.border}` }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                <Box>
+                  <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>เปอร์เซ็นต์งาน</Typography>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 800, color: c.color }}>{c.title}</Typography>
+                </Box>
+                <Typography variant="h4" sx={{ fontWeight: 800, color: c.color }}>{c.pct}</Typography>
+              </Stack>
+              <Typography variant="caption" sx={{ display: 'block', mt: 1.25, color: MC_COLORS.textSecondary, fontWeight: 600 }}>
+                {c.meta}
+              </Typography>
+            </Box>
+          </Grid>
+        ))}
+      </Grid>
+
+      {/* Bar & Donut Charts matching 13.png */}
+      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        <Grid size={{ xs: 12, lg: 7 }}>
+          <Box sx={{ ...mcCardSx, p: 2.5, height: '100%' }}>
+            <Typography variant="h6" sx={{ fontWeight: 800 }}>ปริมาณงานแยกตามประเภท</Typography>
+            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+              ข้อมูลแบบ Real-time · ธันวาคม 2569 · รวมทั้งแผนกเทคนิค
+            </Typography>
+            <Stack spacing={2} sx={{ mt: 2.5 }}>
+              {CATEGORY_SUMMARY.map((cat) => (
+                <Stack key={cat.name} direction="row" spacing={1.5} alignItems="center">
+                  <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: cat.color, flexShrink: 0 }} />
+                  <Typography variant="body2" sx={{ width: 150, fontWeight: 600, flexShrink: 0 }}>
+                    {cat.name}
+                  </Typography>
+                  <Box sx={{ flexGrow: 1 }}>
+                    <LinearProgress
+                      variant="determinate"
+                      value={cat.percent}
+                      sx={{
+                        height: 10,
+                        borderRadius: 99,
+                        bgcolor: '#edf1ee',
+                        '& .MuiLinearProgress-bar': { bgcolor: cat.color, borderRadius: 99 },
+                      }}
+                    />
+                  </Box>
+                  <Typography variant="body2" sx={{ width: 26, textAlign: 'right', fontWeight: 800 }}>
+                    {cat.count}
+                  </Typography>
+                  <Typography variant="caption" sx={{ width: 34, textAlign: 'right', color: MC_COLORS.textSecondary }}>
+                    {cat.percent}%
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </Box>
+        </Grid>
+
+        <Grid size={{ xs: 12, lg: 5 }}>
+          <Box sx={{ ...mcCardSx, p: 2.5, height: '100%' }}>
+            <Typography variant="h6" sx={{ fontWeight: 800 }}>สัดส่วนประเภทงาน</Typography>
+            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+              ภาพรวมทุกสถานะ
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} alignItems="center" justifyContent="center" sx={{ mt: 2.5 }}>
+              <McDonutChart
+                size={156}
+                thickness={22}
+                trackColor="#edf1ee"
+                textColor={MC_COLORS.textPrimary}
+                subTextColor={MC_COLORS.textSecondary}
+                centerLabel={`${totalCategoryCount}`}
+                centerSublabel="งานทั้งหมด"
+                segments={CATEGORY_SUMMARY.map((c) => ({ value: c.count, color: c.color, label: c.name }))}
+              />
+              <Stack spacing={1} sx={{ minWidth: 155 }}>
+                {CATEGORY_SUMMARY.map((c) => (
+                  <Stack key={c.name} direction="row" justifyContent="space-between" alignItems="center" spacing={1.5}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: c.color }} />
+                      <Typography variant="caption" sx={{ fontWeight: 600 }}>{c.name}</Typography>
+                    </Stack>
+                    <Typography variant="caption" sx={{ fontWeight: 800 }}>{c.count}</Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            </Stack>
+          </Box>
+        </Grid>
+      </Grid>
 
       {/* LINE Executive Report Card matching 09-10.png */}
       <Box
@@ -1205,16 +1441,18 @@ export function RealtimeReportView({
             </Typography>
             <Button
               variant="contained"
+              disabled={exporting !== null}
               startIcon={<Iconify icon="eva:cloud-download-fill" width={18} />}
-              onClick={() => setToast('จำลองการส่งออกรายงาน PDF')}
+              onClick={() => void handleTopAction('report-pdf', 'ส่งออก PDF')}
               sx={mcDarkBtnSx}
             >
               Export PDF
             </Button>
             <Button
               variant="contained"
+              disabled={exporting !== null}
               startIcon={<Iconify icon="solar:download-bold" width={18} />}
-              onClick={() => setToast('จำลองการส่งออกรูปภาพ')}
+              onClick={() => void handleTopAction('report-png', 'ดาวน์โหลดรูป PNG')}
               sx={mcPrimaryBtnSx}
             >
               Export รูปภาพ
@@ -1222,25 +1460,36 @@ export function RealtimeReportView({
           </Stack>
         </Stack>
 
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          alignItems={{ sm: 'center' }}
+          justifyContent="space-between"
+          sx={{ mt: 2.5 }}
+        >
+          <TextField
+            size="small"
+            placeholder="ค้นหาเลขใบงาน อาการ ผู้แจ้ง ประเภทงาน สถานะ"
+            value={previewSearch}
+            onChange={(e) => setPreviewSearch(e.target.value)}
+            sx={{
+              width: { xs: '100%', sm: 380 },
+              '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' },
+            }}
+          />
+          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 600 }}>
+            แสดง {visiblePreviewTickets.length} จาก {previewTickets.length} รายการ
+          </Typography>
+        </Stack>
+
         {/* Preview Doc Card matching 12.png */}
         <Box
           sx={{
-            mt: 2.5,
+            mt: 1.5,
             p: 2.5,
             borderRadius: '16px',
             bgcolor: '#ffffff',
             border: `1px solid ${MC_COLORS.cardBorder}`,
-            maxHeight: { xs: 480, md: 640 },
-            overflowY: 'auto',
-            overscrollBehavior: 'contain',
-            scrollbarWidth: 'thin',
-            scrollbarColor: `${MC_COLORS.greenMid} #eef2ee`,
-            '&::-webkit-scrollbar': { width: 8 },
-            '&::-webkit-scrollbar-track': { bgcolor: '#eef2ee', borderRadius: 99 },
-            '&::-webkit-scrollbar-thumb': {
-              bgcolor: MC_COLORS.greenMid,
-              borderRadius: 99,
-            },
           }}
         >
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
@@ -1264,7 +1513,7 @@ export function RealtimeReportView({
             </Typography>
           </Stack>
 
-          {reportTickets.length === 0 ? (
+          {previewTickets.length === 0 ? (
             <Box
               sx={{
                 py: 6,
@@ -1275,274 +1524,299 @@ export function RealtimeReportView({
                 fontWeight: 600,
               }}
             >
-              ไม่พบงานตามเงื่อนไขที่เลือก
+              {reportTickets.length === 0
+                ? 'ไม่พบงานตามเงื่อนไขที่เลือก'
+                : 'ไม่พบงานที่ตรงกับคำค้นหา'}
             </Box>
           ) : (
-            <Stack spacing={2}>
-              {reportTickets.map((ticket) => {
+            <Box
+              sx={{
+                border: `1px solid ${MC_COLORS.cardBorder}`,
+                borderRadius: '12px',
+                overflow: 'hidden',
+                bgcolor: '#ffffff',
+              }}
+            >
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: '1.15fr 2.1fr 1.05fr 0.95fr 32px',
+                  gap: 1.5,
+                  px: 2,
+                  py: 1.25,
+                  bgcolor: '#f3f6f4',
+                  borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  color: MC_COLORS.textPrimary,
+                }}
+              >
+                <span>ใบงาน / วันที่แจ้ง</span>
+                <span>ปัญหา / ผู้แจ้ง</span>
+                <span>ประเภทงาน</span>
+                <span>สถานะ</span>
+                <span />
+              </Box>
+
+              {visiblePreviewTickets.map((ticket) => {
                 const st = TICKET_STATUS_META[ticket.status];
+                const expanded = expandedPreviewId === ticket.id;
                 return (
                   <Box
                     key={ticket.id}
                     sx={{
-                      p: 2,
-                      borderRadius: '12px',
-                      border: `1px solid ${MC_COLORS.cardBorder}`,
+                      borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+                      '&:last-of-type': { borderBottom: 0 },
                     }}
                   >
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ pb: 1.5, borderBottom: `3px solid ${MC_COLORS.yellowPrimary}`, mb: 2 }}>
-                      <Box>
-                        <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
+                    <Box
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={expanded}
+                      onClick={() => setExpandedPreviewId(expanded ? null : ticket.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setExpandedPreviewId(expanded ? null : ticket.id);
+                        }
+                      }}
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: '1.15fr 2.1fr 1.05fr 0.95fr 32px',
+                        gap: 1.5,
+                        alignItems: 'center',
+                        px: 2,
+                        py: 1.75,
+                        cursor: 'pointer',
+                        bgcolor: expanded ? '#f7fbf8' : '#ffffff',
+                        '&:hover': { bgcolor: '#f7fbf8' },
+                      }}
+                    >
+                      <Box sx={{ minWidth: 0 }}>
+                        <Box
+                          component="button"
+                          type="button"
+                          aria-label={`คัดลอกเลขใบงาน ${ticket.id}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void handleCopyTicketId(ticket.id);
+                          }}
+                          onKeyDown={(event) => event.stopPropagation()}
+                          sx={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            p: 0,
+                            border: 0,
+                            bgcolor: 'transparent',
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                            fontSize: 14,
+                            fontWeight: 800,
+                            color: MC_COLORS.greenDark,
+                            '&:hover': { color: MC_COLORS.greenMid },
+                          }}
+                        >
                           {ticket.id}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                          {ticket.category} · {ticket.section}
+                          <Iconify icon="solar:copy-bold" width={13} />
+                        </Box>
+                        <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textMuted }}>
+                          {ticket.createdAt}
                         </Typography>
                       </Box>
+
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography
+                          title={ticket.issue}
+                          sx={{
+                            fontWeight: 700,
+                            fontSize: 13.5,
+                            lineHeight: 1.4,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-word',
+                          }}
+                        >
+                          {ticket.issue}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          noWrap
+                          title={`${ticket.reporterName} · ${ticket.reporterDept}`}
+                          sx={{ display: 'block', color: MC_COLORS.textSecondary }}
+                        >
+                          {ticket.reporterName} · {ticket.reporterDept}
+                        </Typography>
+                      </Box>
+
                       <Box
+                        component="span"
                         sx={{
-                          px: 1.5,
-                          py: 0.4,
+                          justifySelf: 'start',
+                          px: 1.25,
+                          py: 0.3,
+                          borderRadius: 99,
+                          bgcolor: MC_COLORS.greenSoft,
+                          color: MC_COLORS.greenText,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {ticket.category}
+                      </Box>
+
+                      <Box
+                        component="span"
+                        sx={{
+                          justifySelf: 'start',
+                          px: 1.25,
+                          py: 0.3,
                           borderRadius: 99,
                           bgcolor: st.bgColor,
                           color: st.textColor,
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: 700,
+                          whiteSpace: 'nowrap',
                         }}
                       >
                         {st.label}
                       </Box>
-                    </Stack>
 
-                    <Grid container spacing={1.25} sx={{ mb: 2 }}>
-                      {[
-                        { label: 'วันที่แจ้ง', value: ticket.createdAt },
-                        { label: 'ผู้แจ้ง / แผนก', value: `${ticket.reporterName} · ${ticket.reporterDept}` },
-                        { label: 'เบอร์โทร', value: ticket.reporterPhone || '-' },
-                        { label: 'ประเภทงาน', value: ticket.category },
-                        { label: 'สถานที่ (สาขา)', value: ticket.location || '-' },
-                        { label: 'โซน', value: ticket.zone || '-' },
-                        { label: 'ระดับความเร่งด่วน', value: ticket.urgency || 'ปกติ' },
-                      ].map((cell) => (
-                        <Grid key={cell.label} size={{ xs: 12, sm: 6 }}>
-                          <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
-                            <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{cell.label}</Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                              {cell.value}
-                            </Typography>
-                          </Box>
-                        </Grid>
-                      ))}
-                      <Grid size={{ xs: 12 }}>
-                        <Box sx={{ p: 1.25, borderRadius: '10px', bgcolor: '#f6f8f6' }}>
-                          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>ปัญหาที่พบ</Typography>
-                          <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                            {ticket.issue}
-                          </Typography>
-                        </Box>
-                      </Grid>
-                    </Grid>
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: MC_COLORS.greenText }}>
+                        <Iconify
+                          icon={expanded ? 'eva:arrow-ios-downward-fill' : 'eva:arrow-ios-forward-fill'}
+                          width={18}
+                        />
+                      </Box>
+                    </Box>
 
-                    <Grid container spacing={2}>
-                      {[
-                        { type: 'reporter_photo' as const, placeholder: 'ไม่มีรูปแจ้งซ่อม', label: 'รูปแจ้งซ่อม' },
-                        { type: 'closing_photo' as const, placeholder: 'ยังไม่มีรูปปิดงาน', label: 'รูปหลังซ่อม / ปิดงาน' },
-                      ].map((slot) => {
-                        const photos = (ticket.photos ?? []).filter((photo) => photo.type === slot.type);
-                        return (
-                          <Grid key={slot.type} size={{ xs: 12, sm: 6 }}>
-                            {photos.length > 0 ? (
+                    {expanded && (
+                      <Box sx={{ px: 2, pb: 2, bgcolor: '#fbfcfb' }}>
+                        <Grid container spacing={1.25}>
+                          {[
+                            { label: 'อาการที่พบ', value: ticket.issue },
+                            { label: 'ช่างผู้รับงาน', value: ticket.technicianName },
+                            { label: 'ระดับความเร่งด่วน', value: ticket.urgency || 'ปกติ' },
+                            { label: 'ผู้แจ้ง / แผนก', value: `${ticket.reporterName} · ${ticket.reporterDept}` },
+                            { label: 'เบอร์โทร', value: ticket.reporterPhone || '-' },
+                            { label: 'สถานที่ (สาขา)', value: ticket.location || '-' },
+                            { label: 'โซน', value: ticket.zone || '-' },
+                            { label: 'ระยะเวลา', value: ticket.durationText },
+                          ].map((cell) => (
+                            <Grid
+                              key={cell.label}
+                              size={{ xs: 12, sm: 6, lg: cell.label === 'อาการที่พบ' ? 12 : 3 }}
+                            >
                               <Box
                                 sx={{
-                                  display: 'grid',
-                                  gridTemplateColumns:
-                                    photos.length > 1 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
-                                  gap: 1,
-                                }}
-                              >
-                                {photos.map((photo) => (
-                                  <Box
-                                    key={photo.id}
-                                    component="img"
-                                    src={photo.url}
-                                    alt={photo.fileName || slot.label}
-                                    sx={{
-                                      width: '100%',
-                                      height: photos.length > 1 ? 110 : 150,
-                                      objectFit: 'cover',
-                                      borderRadius: '12px',
-                                      border: `1px solid ${MC_COLORS.cardBorder}`,
-                                      bgcolor: '#eef1ef',
-                                      display: 'block',
-                                    }}
-                                  />
-                                ))}
-                              </Box>
-                            ) : (
-                              <Box
-                                sx={{
-                                  height: 150,
-                                  borderRadius: '12px',
-                                  bgcolor: '#eef1ef',
+                                  p: 1.25,
+                                  height: '100%',
+                                  borderRadius: '10px',
+                                  bgcolor: '#ffffff',
                                   border: `1px solid ${MC_COLORS.cardBorder}`,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  color: MC_COLORS.textMuted,
-                                  fontWeight: 600,
                                 }}
                               >
-                                {slot.placeholder}
+                                <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+                                  {cell.label}
+                                </Typography>
+                                <Typography
+                                  variant="body2"
+                                  sx={{ fontWeight: 700, overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+                                >
+                                  {cell.value}
+                                </Typography>
                               </Box>
-                            )}
-                            <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontWeight: 700 }}>
-                              {slot.label}
-                            </Typography>
-                          </Grid>
-                        );
-                      })}
-                    </Grid>
+                            </Grid>
+                          ))}
+                        </Grid>
+
+                        <Grid container spacing={2} sx={{ mt: 0.5 }}>
+                          {[
+                            { type: 'reporter_photo' as const, placeholder: 'ไม่มีรูปแจ้งซ่อม', label: 'รูปแจ้งซ่อม' },
+                            { type: 'closing_photo' as const, placeholder: 'ยังไม่มีรูปปิดงาน', label: 'รูปหลังซ่อม / ปิดงาน' },
+                          ].map((slot) => {
+                            const photos = (ticket.photos ?? []).filter((photo) => photo.type === slot.type);
+                            return (
+                              <Grid key={slot.type} size={{ xs: 12, sm: 6 }}>
+                                {photos.length > 0 ? (
+                                  <Box
+                                    sx={{
+                                      display: 'grid',
+                                      gridTemplateColumns:
+                                        photos.length > 1 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+                                      gap: 1,
+                                    }}
+                                  >
+                                    {photos.map((photo) => (
+                                      <Box
+                                        key={photo.id}
+                                        component="img"
+                                        src={photo.url}
+                                        alt={photo.fileName || slot.label}
+                                        sx={{
+                                          width: '100%',
+                                          height: photos.length > 1 ? 110 : 150,
+                                          objectFit: 'cover',
+                                          borderRadius: '12px',
+                                          border: `1px solid ${MC_COLORS.cardBorder}`,
+                                          bgcolor: '#eef1ef',
+                                          display: 'block',
+                                        }}
+                                      />
+                                    ))}
+                                  </Box>
+                                ) : (
+                                  <Box
+                                    sx={{
+                                      height: 150,
+                                      borderRadius: '12px',
+                                      bgcolor: '#eef1ef',
+                                      border: `1px solid ${MC_COLORS.cardBorder}`,
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: MC_COLORS.textMuted,
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    {slot.placeholder}
+                                  </Box>
+                                )}
+                                <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontWeight: 700 }}>
+                                  {slot.label}
+                                </Typography>
+                              </Grid>
+                            );
+                          })}
+                        </Grid>
+                      </Box>
+                    )}
                   </Box>
                 );
               })}
-            </Stack>
+              {previewTickets.length > 10 && (
+                <Box sx={{ py: 1.25, textAlign: 'center' }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => setShowAllPreview((v) => !v)}
+                    sx={mcOutlinedBtnSx}
+                  >
+                    {showAllPreview
+                      ? 'แสดง 10 รายการแรก'
+                      : `ดูทั้งหมด (${previewTickets.length} รายการ)`}
+                  </Button>
+                </Box>
+              )}
+            </Box>
           )}
         </Box>
       </Box>
-
-      {/* Dark Green REAL-TIME REPORT Bar matching 13.png */}
-      <Box
-        sx={{
-          bgcolor: MC_COLORS.greenDark,
-          color: '#ffffff',
-          borderRadius: '16px',
-          px: 2.5,
-          py: 1.5,
-          mb: 2,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1.5,
-        }}
-      >
-        <Typography sx={{ fontWeight: 800, fontSize: 13, letterSpacing: '0.06em' }}>
-          <Box component="span" sx={{ color: '#4ade80', mr: 1 }}>●</Box>
-          REAL-TIME REPORT
-        </Typography>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Box sx={{ px: 2, py: 0.75, borderRadius: '10px', bgcolor: '#ffffff', color: MC_COLORS.textPrimary, fontSize: 13, fontWeight: 700 }}>
-            ธันวาคม 2569 · รวมทั้งแผนกเทคนิค
-          </Box>
-          <Typography variant="caption" sx={{ opacity: 0.8 }}>อัปเดตอัตโนมัติทุก 30 วินาที</Typography>
-        </Stack>
-      </Box>
-
-      {/* 3 White KPIs + 3 Colored % Cards matching 13.png */}
-      <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        {[
-          { label: 'งานทั้งหมด', value: tickets.length, sub: 'รายการ' },
-          { label: 'กำลังดำเนินการ', value: inProgressCount, sub: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของงานทั้งหมด` },
-          { label: 'ปิดงานสำเร็จ', value: closedJobsCount, sub: `ประสิทธิภาพ ${closedPercent}%` },
-        ].map((k) => (
-          <Grid key={k.label} size={{ xs: 12, md: 4 }}>
-            <Box sx={{ ...mcCardSx, p: 2.5 }}>
-              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 600 }}>{k.label}</Typography>
-              <Typography variant="h3" sx={{ fontWeight: 800, my: 0.5 }}>{k.value}</Typography>
-              <Typography variant="caption" sx={{ color: MC_COLORS.greenMid, fontWeight: 600 }}>{k.sub}</Typography>
-            </Box>
-          </Grid>
-        ))}
-
-        {sectionCards.map((c) => (
-          <Grid key={c.title} size={{ xs: 12, md: 4 }}>
-            <Box sx={{ p: 2.5, borderRadius: '16px', bgcolor: c.bg, border: `1.5px solid ${c.border}` }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                <Box>
-                  <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>เปอร์เซ็นต์งาน</Typography>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800, color: c.color }}>{c.title}</Typography>
-                </Box>
-                <Typography variant="h4" sx={{ fontWeight: 800, color: c.color }}>{c.pct}</Typography>
-              </Stack>
-              <Typography variant="caption" sx={{ display: 'block', mt: 1.25, color: MC_COLORS.textSecondary, fontWeight: 600 }}>
-                {c.meta}
-              </Typography>
-            </Box>
-          </Grid>
-        ))}
-      </Grid>
-
-      {/* Bar & Donut Charts matching 13.png */}
-      <Grid container spacing={2} sx={{ mb: 2.5 }}>
-        <Grid size={{ xs: 12, lg: 7 }}>
-          <Box sx={{ ...mcCardSx, p: 2.5, height: '100%' }}>
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>ปริมาณงานแยกตามประเภท</Typography>
-            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ข้อมูลแบบ Real-time · ธันวาคม 2569 · รวมทั้งแผนกเทคนิค
-            </Typography>
-            <Stack spacing={2} sx={{ mt: 2.5 }}>
-              {CATEGORY_SUMMARY.map((cat) => (
-                <Stack key={cat.name} direction="row" spacing={1.5} alignItems="center">
-                  <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: cat.color, flexShrink: 0 }} />
-                  <Typography variant="body2" sx={{ width: 150, fontWeight: 600, flexShrink: 0 }}>
-                    {cat.name}
-                  </Typography>
-                  <Box sx={{ flexGrow: 1 }}>
-                    <LinearProgress
-                      variant="determinate"
-                      value={cat.percent}
-                      sx={{
-                        height: 10,
-                        borderRadius: 99,
-                        bgcolor: '#edf1ee',
-                        '& .MuiLinearProgress-bar': { bgcolor: cat.color, borderRadius: 99 },
-                      }}
-                    />
-                  </Box>
-                  <Typography variant="body2" sx={{ width: 26, textAlign: 'right', fontWeight: 800 }}>
-                    {cat.count}
-                  </Typography>
-                  <Typography variant="caption" sx={{ width: 34, textAlign: 'right', color: MC_COLORS.textSecondary }}>
-                    {cat.percent}%
-                  </Typography>
-                </Stack>
-              ))}
-            </Stack>
-          </Box>
-        </Grid>
-
-        <Grid size={{ xs: 12, lg: 5 }}>
-          <Box sx={{ ...mcCardSx, p: 2.5, height: '100%' }}>
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>สัดส่วนประเภทงาน</Typography>
-            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ภาพรวมทุกสถานะ
-            </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} alignItems="center" justifyContent="center" sx={{ mt: 2.5 }}>
-              <McDonutChart
-                size={156}
-                thickness={22}
-                trackColor="#edf1ee"
-                textColor={MC_COLORS.textPrimary}
-                subTextColor={MC_COLORS.textSecondary}
-                centerLabel={`${totalCategoryCount}`}
-                centerSublabel="งานทั้งหมด"
-                segments={CATEGORY_SUMMARY.map((c) => ({ value: c.count, color: c.color, label: c.name }))}
-              />
-              <Stack spacing={1} sx={{ minWidth: 155 }}>
-                {CATEGORY_SUMMARY.map((c) => (
-                  <Stack key={c.name} direction="row" justifyContent="space-between" alignItems="center" spacing={1.5}>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: c.color }} />
-                      <Typography variant="caption" sx={{ fontWeight: 600 }}>{c.name}</Typography>
-                    </Stack>
-                    <Typography variant="caption" sx={{ fontWeight: 800 }}>{c.count}</Typography>
-                  </Stack>
-                ))}
-              </Stack>
-            </Stack>
-          </Box>
-        </Grid>
-      </Grid>
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

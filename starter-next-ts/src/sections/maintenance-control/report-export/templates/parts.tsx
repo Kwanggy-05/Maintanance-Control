@@ -9,6 +9,8 @@ export const CLAMP_2: CSSProperties = {
   WebkitLineClamp: 2,
   WebkitBoxOrient: 'vertical',
   overflow: 'hidden',
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
 };
 
 export const CLAMP_1: CSSProperties = {
@@ -16,6 +18,8 @@ export const CLAMP_1: CSSProperties = {
   WebkitLineClamp: 1,
   WebkitBoxOrient: 'vertical',
   overflow: 'hidden',
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
 };
 
 export function ExportLogo({ height = 90 }: { height?: number }) {
