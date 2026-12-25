@@ -16,11 +16,15 @@ import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
+import ButtonBase from '@mui/material/ButtonBase';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import LinearProgress from '@mui/material/LinearProgress';
 import InputAdornment from '@mui/material/InputAdornment';
 
 import { Iconify } from 'src/components/iconify';
 
 import { createStockReturn } from '../api-client';
+import { PhonePill, QtyStepper, PhoneSearch } from './phone-parts';
 import {
   mcCardSx,
   MC_COLORS,
@@ -124,6 +128,9 @@ const ACTION_TAG_SX: Record<BranchReturnAction, object> = {
   },
 };
 
+const PHONE_DOC_LIMIT = 20;
+const PHONE_ACTION_ICON = { return: 'mc:refresh', receive: 'mc:box', cancel: 'mc:alert' } as const;
+
 type CancelRow = {
   id: string;
   partCode: string;
@@ -140,6 +147,7 @@ function defaultBangkokDateTime() {
 
 export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   const router = useRouter();
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
 
   const [localDocs, setLocalDocs] = useState(docs);
   const [query, setQuery] = useState('');
@@ -270,8 +278,8 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   const clearSelection = (openMenuAfter: boolean) => {
     resetSelection();
     setQuery('');
+    setMenuQuery('');
     if (openMenuAfter) {
-      setMenuQuery('');
       setMenuOpen(true);
       requestAnimationFrame(() => inputRef.current?.focus());
     } else {
@@ -707,7 +715,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         ...ACTION_TAG_SX[value],
       }}
     >
-      {withIcon && <Iconify icon={ACTION_CONFIG[value].icon} width={15} />}
+      {withIcon && <Iconify icon={isPhone ? PHONE_ACTION_ICON[value] : ACTION_CONFIG[value].icon} width={15} />}
       {ACTION_CONFIG[value].title}
     </Box>
   );
@@ -788,7 +796,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             py: 1.35,
             bgcolor: '#fcfefd',
             borderBottom: '1px solid #eef3ef',
-            fontSize: 11.5,
+            fontSize: { xs: 13, sm: 11.5 },
             color: MC_COLORS.textSecondary,
           }}
         >
@@ -814,6 +822,132 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             </span>
           )}
         </Stack>
+      </>
+    );
+  };
+
+  const renderPhoneItem = (
+    item: { id: string; partCode: string; partName: string },
+    detail: string,
+    badge: React.ReactNode,
+    input?: React.ReactNode
+  ) => (
+    <Box key={item.id} sx={{ p: 1.5, borderBottom: '1px solid #eef3ef', '&:last-of-type': { borderBottom: 0 } }}>
+      <Stack direction="row" justifyContent="space-between" spacing={1.5}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>{item.partName}</Typography>
+          <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+            {item.partCode} · {detail}
+          </Typography>
+        </Box>
+        <Box sx={{ flexShrink: 0 }}>{badge}</Box>
+      </Stack>
+      {input}
+    </Box>
+  );
+
+  const renderPhoneQuantity = (item: BranchTransferItemView, currentCfg: (typeof ACTION_CONFIG)['return']) => {
+    const remaining = itemRemainingQty(item);
+    const invalid = !isDraftQtyValid(draftQty, item);
+    return renderPhoneItem(
+      item,
+      `ในเอกสาร ${item.qty} · ${currentCfg.doneLabel} ${returnedQtyOf(item)} ${item.unit}`,
+      remaining === 0 ? (
+        <PhonePill tone="green" icon="mc:check">ครบแล้ว</PhonePill>
+      ) : (
+        <PhonePill tone="yellow">เหลือ {remaining}</PhonePill>
+      ),
+      remaining > 0 && (
+        <Box sx={{ mt: 1 }}>
+          <Typography sx={{ mb: 0.5, fontSize: 13, fontWeight: 700 }}>
+            {currentCfg.inputLabel} ({item.unit})
+          </Typography>
+          <QtyStepper
+            min={0}
+            max={remaining}
+            label={`${currentCfg.inputLabel} ${item.partName}`}
+            value={draftQty[item.id] ?? '0'}
+            error={invalid}
+            disabled={submitting}
+            onChange={(value) => setDraft(item.id, value)}
+          />
+          {invalid && (
+            <Typography sx={{ mt: 0.5, fontSize: 12.5, fontWeight: 700, color: MC_COLORS.overdueBadge }}>
+              กรอกได้ไม่เกิน {remaining} {item.unit}
+            </Typography>
+          )}
+        </Box>
+      )
+    );
+  };
+
+  const renderPhonePicker = () => {
+    // Documents still waiting to come back are what people open this tab for.
+    const isWaiting = (doc: BranchTransferDocView) => doc.mode !== 'branch' && hasPendingWork(doc);
+    const docCards = [...menuDocs.filter(isWaiting), ...menuDocs.filter((doc) => !isWaiting(doc))];
+
+    return (
+      <>
+        <PhoneSearch
+          inputRef={inputRef}
+          id="branch-return-doc-search"
+          placeholder="ค้นหาเลขที่เอกสาร สาขา หรืออะไหล่"
+          value={query}
+          disabled={submitting}
+          onChange={handleInputChange}
+        />
+        {docCards.length === 0 && (
+          <Typography sx={{ py: 2, textAlign: 'center', color: MC_COLORS.textSecondary }}>
+            ไม่พบเอกสารที่ค้นหา
+          </Typography>
+        )}
+        <Stack direction="row" spacing={1} sx={{ mx: -2, px: 2, pb: 0.5, overflowX: 'auto', scrollbarWidth: 'none' }}>
+          {docCards.slice(0, PHONE_DOC_LIMIT).map((doc) => {
+            const active = doc.docNo === selectedDocNo;
+            const value = primaryReturnAction(doc);
+            return (
+              <ButtonBase
+                key={doc.docNo}
+                aria-pressed={active}
+                disabled={submitting}
+                onClick={() => selectDoc(doc.docNo)}
+                sx={{
+                  p: 1.25,
+                  gap: 0.5,
+                  width: 200,
+                  flexShrink: 0,
+                  textAlign: 'left',
+                  borderRadius: '14px',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  justifyContent: 'flex-start',
+                  bgcolor: active ? '#fffdf5' : '#ffffff',
+                  border: active
+                    ? `2px solid ${MC_COLORS.yellowPrimary}`
+                    : `1px solid ${MC_COLORS.cardBorder}`,
+                }}
+              >
+                <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ width: 1 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 800, color: MC_COLORS.greenDark }}>
+                    {doc.docNo}
+                  </Typography>
+                  <Iconify icon="mc:chevron-right" width={16} sx={{ color: MC_COLORS.textMuted }} />
+                </Stack>
+                <Typography noWrap sx={{ width: 1, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                  {MODE_LABEL[doc.mode]} · {doc.destBranchName}
+                </Typography>
+                <PhonePill tone={doc.status === 'cancelled' ? 'red' : isWaiting(doc) ? 'yellow' : 'green'}>
+                  {menuStatus(doc, value)}
+                </PhonePill>
+              </ButtonBase>
+            );
+          })}
+        </Stack>
+        <Typography sx={{ mt: 1, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+          {docCards.length > PHONE_DOC_LIMIT
+            ? `แสดง ${PHONE_DOC_LIMIT} จาก ${docCards.length} ใบ พิมพ์ค้นหาเพื่อหาใบอื่น`
+            : `${docCards.length} ใบ · ปัดซ้ายขวาเพื่อดูเพิ่ม แล้วแตะเพื่อเลือก`}
+        </Typography>
       </>
     );
   };
@@ -892,6 +1026,14 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         }}
       >
         {renderResultHead(doc, value)}
+        {isPhone && (
+          <LinearProgress
+            variant="determinate"
+            aria-label={currentCfg.doneLabel}
+            value={progress.total ? (progress.done / progress.total) * 100 : 0}
+            sx={{ height: 6 }}
+          />
+        )}
         <Box sx={{ p: 2 }}>
           <Box
             sx={{
@@ -908,7 +1050,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               spacing={1}
               sx={{ px: 1.75, py: 1.25, borderBottom: '1px solid #eef3ef', bgcolor: '#fcfefd' }}
             >
-              <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary }}>
+              <Typography sx={{ fontSize: { xs: 13, sm: 12 }, color: MC_COLORS.textSecondary }}>
                 <Box component="span" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
                   รายการอะไหล่ในเอกสาร
                 </Box>{' '}
@@ -933,6 +1075,9 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                 </Button>
               </Stack>
             </Stack>
+{isPhone ? (
+<>{doc.items.map((item) => renderPhoneQuantity(item, currentCfg))}</>
+) : (
             <DataGrid
               rows={doc.items}
               columns={quantityColumns}
@@ -946,6 +1091,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               sx={mcDataGridSx}
               localeText={mcDataGridLocaleText}
             />
+)}
           </Box>
         </Box>
         <Stack
@@ -962,7 +1108,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             placeholder={currentCfg.notePlaceholder}
             disabled={submitting}
             sx={{
-              flex: '1 1 260px',
+              flex: { xs: 'none', md: '1 1 260px' },
               maxWidth: { md: 440 },
               '& .MuiOutlinedInput-root': { borderRadius: '10px' },
             }}
@@ -1005,6 +1151,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             <Button
               variant="contained"
               disabled={!canSubmit}
+              startIcon={isPhone && <Iconify icon="mc:check" />}
               onClick={handleSubmit}
               sx={{ ...mcPrimaryBtnSx, whiteSpace: 'nowrap' }}
             >
@@ -1051,11 +1198,15 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             }}
           >
             <Iconify
-              icon={cancelled ? 'solar:danger-triangle-bold' : 'solar:check-circle-bold'}
+              icon={
+                isPhone
+                  ? cancelled ? 'mc:alert' : 'mc:check'
+                  : cancelled ? 'solar:danger-triangle-bold' : 'solar:check-circle-bold'
+              }
               width={18}
               sx={{ mt: 0.1 }}
             />
-            <Typography sx={{ fontSize: 12, lineHeight: 1.55 }}>{message}</Typography>
+            <Typography sx={{ fontSize: { xs: 13.5, sm: 12 }, lineHeight: 1.55 }}>{message}</Typography>
           </Stack>
           <Box
             sx={{
@@ -1079,6 +1230,9 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                 ทำแล้ว {progress.done}/{progress.total} หน่วย
               </Typography>
             </Stack>
+{isPhone ? (
+<>{doc.items.map((item) => renderPhoneItem(item, 'ในเอกสาร', <PhonePill tone="green">{item.qty} {item.unit}</PhonePill>))}</>
+) : (
             <DataGrid
               rows={doc.items}
               columns={readOnlyColumns}
@@ -1092,6 +1246,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               sx={mcDataGridSx}
               localeText={mcDataGridLocaleText}
             />
+)}
           </Box>
         </Box>
       </Box>
@@ -1123,11 +1278,11 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           }}
         >
           <Iconify
-            icon="solar:danger-triangle-bold"
+            icon={isPhone ? 'mc:alert' : 'solar:danger-triangle-bold'}
             width={18}
             sx={{ color: MC_COLORS.overdueBadge, mt: 0.1 }}
           />
-          <Typography sx={{ fontSize: 12, lineHeight: 1.55 }}>
+          <Typography sx={{ fontSize: { xs: 13.5, sm: 12 }, lineHeight: 1.55 }}>
             ระบบจะคืนอะไหล่ทั้งหมด{' '}
             <Box component="span" sx={{ fontWeight: 800 }}>
               {cancelRows.length} รายการ · {cancelTotal} หน่วย
@@ -1161,6 +1316,9 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               ตรวจสอบจำนวนก่อนยืนยัน
             </Typography>
           </Stack>
+{isPhone ? (
+<>{cancelRows.map((row) => renderPhoneItem(row, 'คืนเข้าสต๊อก', <PhonePill tone="red">{row.qty} {row.unit}</PhonePill>))}</>
+) : (
           <DataGrid
             rows={cancelRows}
             columns={cancelColumns}
@@ -1174,6 +1332,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             sx={mcDataGridSx}
             localeText={mcDataGridLocaleText}
           />
+)}
         </Box>
       </Box>
       <Stack
@@ -1190,7 +1349,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           placeholder={cfg?.notePlaceholder ?? 'หมายเหตุการยกเลิก (ไม่บังคับ)'}
           disabled={submitting}
           sx={{
-            flex: '1 1 260px',
+            flex: { xs: 'none', md: '1 1 260px' },
             maxWidth: { md: 440 },
             '& .MuiOutlinedInput-root': { borderRadius: '10px' },
           }}
@@ -1269,7 +1428,15 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   // ----------------------------------------------------------------------
 
   return (
-    <Box sx={{ ...mcCardSx, overflow: 'visible', mb: 2.5 }}>
+    <Box
+      sx={{
+        ...mcCardSx,
+        overflow: 'visible',
+        mb: 2.5,
+        ...(isPhone && { '& .MuiButton-root': { minHeight: 44, fontSize: 13.5 } }),
+      }}
+    >
+{!isPhone && (
       <Stack
         direction="row"
         justifyContent="space-between"
@@ -1341,8 +1508,13 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           </Typography>
         </Stack>
       </Stack>
+)}
 
       <Box sx={{ p: { xs: 2, sm: 2.75 } }}>
+{isPhone ? (
+ renderPhonePicker()
+) : (
+<>
         <Typography
           component="label"
           htmlFor="branch-return-doc-search"
@@ -1601,8 +1773,10 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             ใบ
           </span>
         </Stack>
+</>
+)}
 
-        {!selectedDoc && renderGuide()}
+        {!selectedDoc && !isPhone && renderGuide()}
         {selectedDoc && readOnly && renderReadOnlyView(selectedDoc)}
         {selectedDoc &&
           !readOnly &&
@@ -1618,6 +1792,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         autoHideDuration={3200}
         onClose={() => setToast(null)}
         message={toast}
+        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
       />
     </Box>
   );

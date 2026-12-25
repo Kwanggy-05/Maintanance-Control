@@ -23,7 +23,7 @@ type CameraCaptureModalProps = {
 
 type FacingMode = 'environment' | 'user';
 
-function cameraErrorMessage(err: unknown) {
+export function cameraErrorMessage(err: unknown) {
   const name = err instanceof DOMException ? err.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return 'ไม่ได้รับอนุญาตให้ใช้กล้อง กรุณาอนุญาตการเข้าถึงกล้องในการตั้งค่าเบราว์เซอร์';

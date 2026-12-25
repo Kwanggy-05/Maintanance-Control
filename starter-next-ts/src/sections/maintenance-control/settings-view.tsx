@@ -4,11 +4,12 @@ import type { GridColDef } from '@mui/x-data-grid';
 import type { MasterDataItem } from './mock-data';
 import type { AuditLogItem, SettingsAsset, SettingsPmPlan } from './types';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
+import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import { DataGrid } from '@mui/x-data-grid';
@@ -16,6 +17,9 @@ import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+
+import { Iconify, type IconifyName } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { createAsset, createPmPlan, createMasterData, generateDuePmTickets } from './api-client';
@@ -24,10 +28,87 @@ import {
   MC_COLORS,
   mcDataGridSx,
   mcPrimaryBtnSx,
+  mcOutlinedBtnSx,
   mcDataGridLocaleText,
 } from './theme';
+import {
+  PhoneIcon,
+  PhonePill,
+  PhoneChips,
+  PhoneEmpty,
+  PhonePager,
+  PhoneSheet,
+  PhoneSearch,
+  PhoneSegments,
+  type PhoneTone,
+} from './components/phone-parts';
 
 // ----------------------------------------------------------------------
+
+type SettingsTab = 'master' | 'machine' | 'pm' | 'audit';
+
+const TABS: { key: SettingsTab; label: string }[] = [
+  { key: 'master', label: 'ข้อมูลกลาง' },
+  { key: 'machine', label: 'ทะเบียนอุปกรณ์' },
+  { key: 'pm', label: 'แผน PM' },
+  { key: 'audit', label: 'Audit Log' },
+];
+
+const MASTER_GROUPS: MasterDataItem['group'][] = [
+  'สถานที่',
+  'โซน',
+  'ประเภทงาน',
+  'หัวข้องาน',
+  'หน่วยนับ',
+  'แผนก',
+  'ตำแหน่ง',
+];
+
+const CARDS_PER_PAGE = 10;
+
+const PHONE_TEXT: Record<SettingsTab, { search: string; add?: string }> = {
+  master: { search: 'ค้นหารหัส ชื่อ หรือหมวดข้อมูล', add: 'เพิ่มข้อมูลกลาง' },
+  machine: { search: 'ค้นหารหัส ชื่อ รุ่น หรือสถานที่', add: 'เพิ่มทะเบียนอุปกรณ์' },
+  pm: { search: 'ค้นหาอุปกรณ์ ชื่อแผน หรือ Checklist', add: 'เพิ่มแผน PM' },
+  audit: { search: 'ค้นหาผู้ดำเนินการ ข้อมูล หรือรายละเอียด' },
+};
+
+type PhoneCard = {
+  id: string;
+  badge: string;
+  aside?: string;
+  title: string;
+  lines: { text: string; icon?: IconifyName }[];
+  status?: { label: string; tone: PhoneTone };
+};
+
+/** The add form: a card on the page, or a bottom sheet on a phone. */
+function AddPanel({
+  phone,
+  open,
+  title,
+  children,
+  onClose,
+}: {
+  phone: boolean;
+  open: boolean;
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  if (phone)
+    return (
+      <PhoneSheet open={open} title={title} onClose={onClose}>
+        {children}
+      </PhoneSheet>
+    );
+  return (
+    <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
+      <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2 }}>{title}</Typography>
+      {children}
+    </Box>
+  );
+}
 
 export function SettingsView({
   initialMasterData,
@@ -41,7 +122,7 @@ export function SettingsView({
   auditLogs: AuditLogItem[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'master' | 'machine' | 'pm' | 'audit'>('master');
+  const [tab, setTab] = useState<SettingsTab>('master');
   const [items, setItems] = useState<MasterDataItem[]>(initialMasterData);
   const [group, setGroup] = useState<MasterDataItem['group']>('สถานที่');
   const [code, setCode] = useState('');
@@ -64,6 +145,13 @@ export function SettingsView({
   const [pmPlans, setPmPlans] = useState<SettingsPmPlan[]>(initialPmPlans);
   const [toast, setToast] = useState<string | null>(null);
   const [generatingPm, setGeneratingPm] = useState(false);
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<string | null>(null);
+  const [cardPage, setCardPage] = useState(0);
+  // Bangkok date, to compare with the YYYY-MM-DD values from the API
+  const [today] = useState(() => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
 
   const handleGeneratePm = async () => {
     if (generatingPm) return;
@@ -112,6 +200,7 @@ export function SettingsView({
     setPmFrequency(30);
     setPmNextDue('');
     setPmChecklist('');
+    setSheetOpen(false);
     setToast('บันทึกแผน PM เรียบร้อย');
     router.refresh();
   };
@@ -142,6 +231,7 @@ export function SettingsView({
     setAssetLocation('');
     setAssetZone('');
     setWarrantyEnd('');
+    setSheetOpen(false);
     setToast('บันทึกอุปกรณ์เรียบร้อย');
     router.refresh();
   };
@@ -167,6 +257,7 @@ export function SettingsView({
     setName('');
     setParentCode('');
     setOrder(0);
+    setSheetOpen(false);
     setToast('บันทึกข้อมูลกลางเรียบร้อย');
     router.refresh();
   };
@@ -324,24 +415,198 @@ export function SettingsView({
     },
   ];
 
+  const getPhoneCards = (): PhoneCard[] => {
+    if (tab === 'master')
+      return items
+        .filter((item) => !filter || item.group === filter)
+        .map((item) => ({
+          id: item.id,
+          badge: item.code,
+          title: item.name,
+          lines: [{ text: `${item.group} · รหัสแม่ ${item.parentCode || '-'} · ลำดับ ${item.order}` }],
+        }));
+    if (tab === 'machine')
+      return assets.map((asset) => ({
+        id: asset.id,
+        badge: asset.code,
+        title: asset.name,
+        lines: [
+          { text: `รุ่น ${asset.model || '-'} · S/N ${asset.serial || '-'}` },
+          { icon: 'mc:pin', text: [asset.location, asset.zone].filter(Boolean).join(' · ') || '-' },
+        ],
+        status: asset.warrantyEnd
+          ? asset.warrantyEnd < today
+            ? { label: `หมดประกัน ${asset.warrantyEnd}`, tone: 'red' }
+            : { label: `ประกันถึง ${asset.warrantyEnd}`, tone: 'green' }
+          : undefined,
+      }));
+    if (tab === 'pm')
+      return pmPlans.map((plan) => ({
+        id: plan.id,
+        badge: plan.asset,
+        title: plan.name,
+        lines: [
+          { icon: 'mc:refresh', text: `ทุก ${plan.frequency} วัน · กำหนดถัดไป ${plan.nextDue || '-'}` },
+          { text: plan.checklist },
+        ],
+        status: plan.nextDue && plan.nextDue <= today ? { label: 'ถึงกำหนดแล้ว', tone: 'red' } : undefined,
+      }));
+    return auditRows
+      .filter((log) => !filter || log.action === filter)
+      .map((log) => ({
+        id: log.id,
+        badge: log.action,
+        aside: `${log.date} ${log.time}`,
+        title: log.actor,
+        lines: [{ text: log.data }, { text: log.detail }],
+      }));
+  };
+
+  const renderPhoneList = () => {
+    const query = search.trim().toLowerCase();
+    const cards = getPhoneCards().filter((card) =>
+      [card.badge, card.title, ...card.lines.map((line) => line.text)].join(' ').toLowerCase().includes(query)
+    );
+    const page = Math.min(cardPage, Math.max(0, Math.ceil(cards.length / CARDS_PER_PAGE) - 1));
+    const filters: string[] =
+      tab === 'master'
+        ? MASTER_GROUPS
+        : tab === 'audit'
+          ? [...new Set(auditLogs.map((log) => log.action))]
+          : [];
+    const text = PHONE_TEXT[tab];
+
+    return (
+      <>
+        <PhoneSearch
+          placeholder={text.search}
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setCardPage(0);
+          }}
+        />
+        {text.add && (
+          <Button
+            fullWidth
+            variant={tab === 'pm' ? 'outlined' : 'contained'}
+            startIcon={<Iconify icon="mingcute:add-line" />}
+            onClick={() => setSheetOpen(true)}
+            sx={{ ...(tab === 'pm' ? mcOutlinedBtnSx : mcPrimaryBtnSx), mb: 1.25, minHeight: 46 }}
+          >
+            {text.add}
+          </Button>
+        )}
+        {filters.length > 0 && (
+          <PhoneChips
+            value={filter}
+            options={[{ key: null, label: 'ทั้งหมด' }, ...filters.map((key) => ({ key, label: key }))]}
+            onChange={(key) => {
+              setFilter(key);
+              setCardPage(0);
+            }}
+          />
+        )}
+        <Typography sx={{ mb: 1, fontSize: 12.5, color: MC_COLORS.textSecondary }}>{cards.length} รายการ</Typography>
+        {cards.length === 0 && (
+          <PhoneEmpty icon={query || filter ? 'mc:search' : 'mc:file'}>
+            {query || filter ? 'ไม่พบข้อมูลที่ค้นหา' : 'ยังไม่มีข้อมูล'}
+          </PhoneEmpty>
+        )}
+        <Stack spacing={1}>
+          {cards.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE).map((card) => (
+            <Box key={card.id} sx={{ ...mcCardSx, p: 1.5 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                <Box
+                  component="span"
+                  sx={{
+                    px: 1,
+                    py: 0.3,
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    borderRadius: '8px',
+                    overflowWrap: 'anywhere',
+                    color: MC_COLORS.greenText,
+                    bgcolor: MC_COLORS.greenSoft,
+                    border: `1px solid ${MC_COLORS.greenBorder}`,
+                    ...(tab === 'audit' && {
+                      borderRadius: 99,
+                      borderColor: '#e2e8f0',
+                      bgcolor: '#eef2f0',
+                      color: MC_COLORS.textSecondary,
+                    }),
+                  }}
+                >
+                  {card.badge}
+                </Box>
+                {card.aside && (
+                  <Typography sx={{ flexShrink: 0, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                    {card.aside}
+                  </Typography>
+                )}
+              </Stack>
+              <Typography sx={{ mt: 0.75, fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>
+                {card.title}
+              </Typography>
+              {card.lines.map(
+                (line, index) =>
+                  line.text && (
+                    <Typography
+                      key={index}
+                      sx={{ fontSize: 13, color: MC_COLORS.textSecondary, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
+                    >
+                      {line.icon && (
+                        <Iconify
+                          width={15}
+                          icon={line.icon}
+                          sx={{ mr: 0.5, verticalAlign: '-3px', color: MC_COLORS.textMuted }}
+                        />
+                      )}
+                      {line.text}
+                    </Typography>
+                  )
+              )}
+              {card.status && (
+                <Box sx={{ mt: 0.75 }}>
+                  <PhonePill tone={card.status.tone}>{card.status.label}</PhonePill>
+                </Box>
+              )}
+            </Box>
+          ))}
+        </Stack>
+        <PhonePager count={cards.length} page={page} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
+      </>
+    );
+  };
+
   return (
     <McPageShell
       title="ตั้งค่าระบบ"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
+      subtitle={
+        isPhone
+          ? 'ข้อมูลกลาง ทะเบียนอุปกรณ์ แผน PM และประวัติการใช้งาน'
+          : 'ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time'
+      }
     >
-      {/* 4 Pill Tabs matching 25.png */}
+      {isPhone ? (
+        <PhoneSegments
+          value={tab}
+          options={TABS}
+          onChange={(key) => {
+            setTab(key);
+            setSearch('');
+            setFilter(null);
+            setCardPage(0);
+          }}
+        />
+      ) : (
       <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
-        {[
-          { key: 'master', label: 'ข้อมูลกลาง' },
-          { key: 'machine', label: 'ทะเบียนอุปกรณ์' },
-          { key: 'pm', label: 'แผน PM' },
-          { key: 'audit', label: 'Audit Log' },
-        ].map((t) => {
+        {TABS.map((t) => {
           const active = tab === t.key;
           return (
             <Grid key={t.key} size={{ xs: 6, md: 4 }}>
               <Box
-                onClick={() => setTab(t.key as 'master' | 'machine' | 'pm' | 'audit')}
+                onClick={() => setTab(t.key)}
                 sx={{
                   px: 2.5,
                   py: 1.75,
@@ -360,11 +625,11 @@ export function SettingsView({
           );
         })}
       </Grid>
+      )}
 
       {tab === 'master' && (
         <>
-          <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2 }}>เพิ่มข้อมูลกลาง</Typography>
+          <AddPanel phone={isPhone} open={sheetOpen} onClose={() => setSheetOpen(false)} title="เพิ่มข้อมูลกลาง">
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>หมวด</Typography>
@@ -378,13 +643,9 @@ export function SettingsView({
                   }}
                   sx={{ borderRadius: '10px' }}
                 >
-                  <MenuItem value="สถานที่">สถานที่</MenuItem>
-                  <MenuItem value="โซน">โซน</MenuItem>
-                  <MenuItem value="ประเภทงาน">ประเภทงาน</MenuItem>
-                  <MenuItem value="หัวข้องาน">หัวข้องาน</MenuItem>
-                  <MenuItem value="หน่วยนับ">หน่วยนับ</MenuItem>
-                  <MenuItem value="แผนก">แผนก</MenuItem>
-                  <MenuItem value="ตำแหน่ง">ตำแหน่ง</MenuItem>
+                  {MASTER_GROUPS.map((value) => (
+                    <MenuItem key={value} value={value}>{value}</MenuItem>
+                  ))}
                 </Select>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -410,13 +671,14 @@ export function SettingsView({
                 <TextField fullWidth size="small" type="number" value={order} onChange={(e) => setOrder(Number(e.target.value) || 0)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <Button variant="contained" onClick={handleSave} sx={mcPrimaryBtnSx}>
+                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} onClick={handleSave} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
                   บันทึกข้อมูลกลาง
                 </Button>
               </Grid>
             </Grid>
-          </Box>
+          </AddPanel>
 
+          {!isPhone && (
           <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
             <DataGrid
               rows={items}
@@ -433,13 +695,13 @@ export function SettingsView({
               localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูล' }}
             />
           </Box>
+          )}
         </>
       )}
 
       {tab === 'machine' && (
         <>
-          <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2 }}>เพิ่มทะเบียนอุปกรณ์</Typography>
+          <AddPanel phone={isPhone} open={sheetOpen} onClose={() => setSheetOpen(false)} title="เพิ่มทะเบียนอุปกรณ์">
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>รหัสทรัพย์สิน</Typography>
@@ -489,13 +751,14 @@ export function SettingsView({
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <Button variant="contained" onClick={handleSaveMachine} sx={mcPrimaryBtnSx}>
+                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} onClick={handleSaveMachine} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
                   บันทึกอุปกรณ์
                 </Button>
               </Grid>
             </Grid>
-          </Box>
+          </AddPanel>
 
+          {!isPhone && (
           <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
             <DataGrid
               rows={assets}
@@ -512,11 +775,37 @@ export function SettingsView({
               localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูล' }}
             />
           </Box>
+          )}
         </>
       )}
 
       {tab === 'pm' && (
         <>
+          {isPhone ? (
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={1.25}
+              sx={{
+                p: 1.5,
+                mb: 1.25,
+                borderRadius: '15px',
+                border: `1px solid ${MC_COLORS.yellowBorder}`,
+                background: 'linear-gradient(150deg, #fff9e6, #fffdf5)',
+              }}
+            >
+              <PhoneIcon icon="mc:calendar" tone="yellow" />
+              <Typography sx={{ flexGrow: 1, fontSize: 14, fontWeight: 800 }}>สร้างใบงาน PM ที่ถึงกำหนด</Typography>
+              <Button
+                variant="contained"
+                disabled={generatingPm}
+                onClick={handleGeneratePm}
+                sx={{ ...mcPrimaryBtnSx, px: 2, minHeight: 44, flexShrink: 0 }}
+              >
+                {generatingPm ? 'กำลังสร้าง...' : 'สร้างใบงาน'}
+              </Button>
+            </Stack>
+          ) : (
           <Button
             fullWidth
             variant="contained"
@@ -526,9 +815,9 @@ export function SettingsView({
           >
             {generatingPm ? 'กำลังสร้างใบงาน PM...' : 'สร้างใบงาน PM ที่ถึงกำหนด'}
           </Button>
+          )}
 
-          <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2 }}>เพิ่มแผน PM</Typography>
+          <AddPanel phone={isPhone} open={sheetOpen} onClose={() => setSheetOpen(false)} title="เพิ่มแผน PM">
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>อุปกรณ์</Typography>
@@ -579,13 +868,14 @@ export function SettingsView({
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <Button variant="contained" onClick={handleSavePm} sx={mcPrimaryBtnSx}>
+                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} onClick={handleSavePm} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
                   บันทึกแผน PM
                 </Button>
               </Grid>
             </Grid>
-          </Box>
+          </AddPanel>
 
+          {!isPhone && (
           <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
             <DataGrid
               rows={pmPlans}
@@ -602,10 +892,11 @@ export function SettingsView({
               localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูล' }}
             />
           </Box>
+          )}
         </>
       )}
 
-      {tab === 'audit' && (
+      {tab === 'audit' && !isPhone && (
         <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
           <DataGrid
             rows={auditRows}
@@ -623,7 +914,15 @@ export function SettingsView({
         </Box>
       )}
 
-      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
+      {isPhone && renderPhoneList()}
+
+      <Snackbar
+        open={Boolean(toast)}
+        autoHideDuration={2500}
+        onClose={() => setToast(null)}
+        message={toast}
+        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
+      />
     </McPageShell>
   );
 }
