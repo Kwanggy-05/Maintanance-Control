@@ -27,10 +27,11 @@ import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { SignaturePad } from './components/signature-pad';
+import { MAX_PHOTOS, addPhotosWithinLimit } from './photo-limit';
 import { useMcCurrentUser } from './context/current-user-context';
 import { BranchReturnPanel } from './components/branch-return-panel';
-import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
 import { fetchStockReport, createStockTransfer } from './api-client';
+import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
 import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
 import {
   mcCardSx,
@@ -245,6 +246,13 @@ export function BranchIssueView({
     setItems((prev) => prev.filter((x) => x.partId !== partId));
   };
 
+  const handleEvidencePicked = (picked: FileList | null) => {
+    if (!picked || picked.length === 0) return;
+    const result = addPhotosWithinLimit(evidenceFiles, picked);
+    setEvidenceFiles(result.files);
+    if (result.exceeded) setToast(`แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`);
+  };
+
   const handleConfirm = async () => {
     if (submitting) return;
     if (!sourceBranchName) {
@@ -265,6 +273,10 @@ export function BranchIssueView({
     }
     if (evidenceFiles.length === 0) {
       setToast('กรุณาแนบรูปหลักฐานการส่งออกอย่างน้อย 1 รูป');
+      return;
+    }
+    if (evidenceFiles.length > MAX_PHOTOS) {
+      setToast(`แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`);
       return;
     }
 
@@ -851,10 +863,7 @@ export function BranchIssueView({
                 multiple
                 hidden
                 onChange={(e) => {
-                  const picked = e.target.files;
-                  if (picked && picked.length > 0) {
-                    setEvidenceFiles((prev) => [...prev, ...Array.from(picked)]);
-                  }
+                  handleEvidencePicked(e.target.files);
                   e.target.value = '';
                 }}
               />
@@ -883,7 +892,7 @@ export function BranchIssueView({
                   รูปที่แนบแล้ว {evidenceFiles.length} รูป
                 </Typography>
                 <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
-                  ต้องมีอย่างน้อย 1 รูป
+                  ต้องมี 1-{MAX_PHOTOS} รูป
                 </Typography>
               </Stack>
             </Grid>

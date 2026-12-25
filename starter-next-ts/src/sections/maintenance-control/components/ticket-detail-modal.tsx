@@ -27,6 +27,7 @@ import { ALL_BRANCHES } from '../branches';
 import { StatusPill } from './status-legend';
 import { SignaturePad } from './signature-pad';
 import { CameraCaptureModal } from './camera-capture-modal';
+import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import {
   MC_COLORS,
@@ -327,16 +328,24 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     setExpenses((prev) => prev.filter((item) => item.key !== key));
   };
 
+  const closingPhotoRoom = () => {
+    const existingCount =
+      ticket.photos?.filter((photo) => photo.type === 'closing_photo').length ?? 0;
+    return Math.max(0, MAX_PHOTOS - existingCount);
+  };
+
   const handleClosingFilesPicked = (picked: FileList | null) => {
     if (!picked || picked.length === 0) return;
-    setError(null);
-    setClosingFiles((prev) => [...prev, ...Array.from(picked)]);
+    const result = addPhotosWithinLimit(closingFiles, picked, closingPhotoRoom());
+    setClosingFiles(result.files);
+    setError(result.exceeded ? `แนบรูปหลังซ่อมได้สูงสุด ${MAX_PHOTOS} รูป` : null);
     if (closingGalleryRef.current) closingGalleryRef.current.value = '';
   };
 
   const handleClosingCameraCapture = (file: File) => {
-    setError(null);
-    setClosingFiles((prev) => [...prev, file]);
+    const result = addPhotosWithinLimit(closingFiles, [file], closingPhotoRoom());
+    setClosingFiles(result.files);
+    setError(result.exceeded ? `แนบรูปหลังซ่อมได้สูงสุด ${MAX_PHOTOS} รูป` : null);
   };
 
   const removeClosingFile = (index: number) => {
@@ -1697,7 +1706,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                       }}
                     >
                       <Typography sx={{ fontSize: 14, fontWeight: 700, color: MC_COLORS.textPrimary }}>
-                        รูปหลังซ่อม / ปิดงาน (บังคับอย่างน้อย 1 รูป)
+                        รูปหลังซ่อม / ปิดงาน (1-{MAX_PHOTOS} รูป)
                       </Typography>
                       <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, mt: 0.25, mb: 1.25 }}>
                         แนบรูปหลักฐานหลังซ่อมเพื่อแสดงในรายงานและประกอบการตรวจรับของผู้แจ้ง
