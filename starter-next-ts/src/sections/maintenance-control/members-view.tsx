@@ -23,11 +23,13 @@ import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
+import { PhonePill, PhoneEmpty, PhonePager, PhoneSheet, PhoneSearch } from './components/phone-parts';
 import {
   mcCardSx,
   MC_COLORS,
@@ -65,12 +67,26 @@ type MemberFormState = {
   password: string;
 };
 
-const ROLE_OPTIONS: { key: keyof MemberAccount['roles']; label: string }[] = [
-  { key: 'reporter', label: 'ผู้แจ้งซ่อม' },
-  { key: 'technician', label: 'ช่างผู้ซ่อม' },
-  { key: 'supervisor', label: 'Supervisor' },
-  { key: 'admin', label: 'Admin' },
+const CARDS_PER_PAGE = 10;
+
+const ROLE_OPTIONS: {
+  key: keyof MemberAccount['roles'];
+  label: string;
+  tone: 'green' | 'blue' | 'yellow' | 'purple';
+}[] = [
+  { key: 'reporter', label: 'ผู้แจ้งซ่อม', tone: 'green' },
+  { key: 'technician', label: 'ช่างผู้ซ่อม', tone: 'blue' },
+  { key: 'supervisor', label: 'Supervisor', tone: 'yellow' },
+  { key: 'admin', label: 'Admin', tone: 'purple' },
 ];
+
+// The highest role picks the avatar color.
+function avatarSx({ roles }: MemberAccount) {
+  if (roles.admin) return { color: MC_COLORS.purpleText, bgcolor: MC_COLORS.purpleSoft };
+  if (roles.supervisor) return { color: '#2a1e00', bgcolor: MC_COLORS.yellowPrimary };
+  if (roles.technician) return { color: '#1d4ed8', bgcolor: '#dbeafe' };
+  return { color: MC_COLORS.greenText, bgcolor: MC_COLORS.greenSoft };
+}
 
 const ACCOUNT_TYPE_OPTIONS: { key: MemberAccountType; title: string; description: string }[] = [
   {
@@ -216,6 +232,11 @@ export function MembersView({
   const [form, setForm] = useState<MemberFormState>(emptyMemberForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const [cardPage, setCardPage] = useState(0);
+  const [manageId, setManageId] = useState<string | null>(null);
+  const managed = members.find((m) => m.id === manageId);
 
   const filtered = useMemo(
     () =>
@@ -582,11 +603,195 @@ export function MembersView({
     },
   ];
 
+  const renderPhoneList = () => (
+    <>
+      <Box sx={{ ...mcCardSx, p: 1.75, mb: 1.5 }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{ mb: 1.25 }}>
+          <Stack direction="row" spacing={0.75}>
+            <PhonePill tone="green">● Online {onlineCount}</PhonePill>
+            <PhonePill tone="neutral">{members.length} บัญชี</PhonePill>
+          </Stack>
+          <Button
+            startIcon={<Iconify icon="mc:refresh" width={18} />}
+            onClick={handleRefreshOnline}
+            sx={{ ...mcOutlinedBtnSx, px: 1.5, minHeight: 44, whiteSpace: 'nowrap' }}
+          >
+            อัปเดตสถานะ
+          </Button>
+        </Stack>
+        <PhoneSearch
+          label="ค้นหาบัญชีสมาชิก"
+          placeholder="ค้นหารหัส ชื่อ ชื่อเล่น หรือแผนก"
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setCardPage(0);
+          }}
+        />
+        <Button
+          fullWidth
+          variant="contained"
+          startIcon={<Iconify icon="mingcute:add-line" />}
+          onClick={openCreate}
+          sx={{ ...mcPrimaryBtnSx, minHeight: 46 }}
+        >
+          เพิ่มบัญชี
+        </Button>
+      </Box>
+
+      {filtered.length === 0 && (
+        <PhoneEmpty>ไม่พบบัญชีสมาชิกที่ค้นหา</PhoneEmpty>
+      )}
+      <Stack spacing={1.25}>
+        {filtered.slice(cardPage * CARDS_PER_PAGE, (cardPage + 1) * CARDS_PER_PAGE).map((member) => {
+          const active = member.accountStatus === 'ใช้งาน';
+          return (
+            <Box key={member.id} sx={{ ...mcCardSx, p: 1.75 }}>
+              <Stack direction="row" alignItems="center" spacing={1.25}>
+                <Box
+                  aria-hidden
+                  sx={{
+                    width: 44,
+                    height: 44,
+                    flexShrink: 0,
+                    fontSize: 18,
+                    fontWeight: 800,
+                    display: 'grid',
+                    placeItems: 'center',
+                    borderRadius: '14px',
+                    ...avatarSx(member),
+                  }}
+                >
+                  {/* Skip a leading Thai vowel, which cannot stand alone. */}
+                  {member.fullName.replace(/^[เแโใไ]/, '').slice(0, 1)}
+                </Box>
+                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                  <Typography sx={{ fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>{member.fullName}</Typography>
+                  <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                    {member.employeeCode} · ชื่อเล่น {member.nickname || '-'}
+                  </Typography>
+                </Box>
+                <IconButton
+                  aria-label={`สิทธิ์และสถานะบัญชี ${member.fullName}`}
+                  onClick={() => setManageId(member.id)}
+                  sx={{ width: 44, height: 44 }}
+                >
+                  <Iconify icon="eva:more-vertical-fill" />
+                </IconButton>
+              </Stack>
+
+              <Typography sx={{ mt: 1, fontSize: 13.5, overflowWrap: 'anywhere' }}>
+                {[member.department, member.position].filter((v) => v && v !== '-').join(' · ') || 'ไม่ระบุแผนก'}
+              </Typography>
+              <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                {[member.section, member.phone && `โทร ${member.phone}`].filter((v) => v && v !== '-').join(' · ')}
+              </Typography>
+              <Stack direction="row" flexWrap="wrap" sx={{ mt: 1, gap: 0.75 }}>
+                {ROLE_OPTIONS.filter((role) => member.roles[role.key]).map((role) => (
+                  <PhonePill key={role.key} tone={role.tone}>{role.label}</PhonePill>
+                ))}
+              </Stack>
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                spacing={1}
+                sx={{ my: 1.25, py: 1, borderTop: `1px solid ${MC_COLORS.cardBorder}`, borderBottom: `1px solid ${MC_COLORS.cardBorder}` }}
+              >
+                <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: member.online ? '#15803d' : MC_COLORS.textSecondary }}>
+                  ● {member.online ? 'Online' : 'Offline'} · ล่าสุด {member.lastSeen}
+                </Typography>
+                <PhonePill tone={active ? 'green' : 'neutral'}>{member.accountStatus}</PhonePill>
+              </Stack>
+              <Stack direction="row" spacing={1}>
+                <Button startIcon={<Iconify icon="mc:edit" />} onClick={() => openEdit(member)} sx={{ ...mcOutlinedBtnSx, flex: 1, minHeight: 44 }}>
+                  แก้ไขข้อมูล
+                </Button>
+                <Button
+                  startIcon={<Iconify icon="mc:lock" />}
+                  onClick={() => openResetPassword(member)}
+                  sx={{
+                    flex: 1,
+                    minHeight: 44,
+                    fontWeight: 700,
+                    borderRadius: '12px',
+                    color: MC_COLORS.yellowText,
+                    bgcolor: MC_COLORS.yellowSoft,
+                    border: `1px solid ${MC_COLORS.yellowBorder}`,
+                  }}
+                >
+                  รีเซ็ตรหัสผ่าน
+                </Button>
+              </Stack>
+            </Box>
+          );
+        })}
+      </Stack>
+      <PhonePager count={filtered.length} page={cardPage} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
+
+      <PhoneSheet
+        open={Boolean(managed)}
+        onClose={() => setManageId(null)}
+        title="สิทธิ์และสถานะบัญชี"
+        subtitle={managed && `${managed.fullName} · ${managed.employeeCode}`}
+      >
+        {managed && (
+          <>
+            <Box>
+              <Typography sx={{ fontSize: 14, fontWeight: 800 }}>สิทธิ์การใช้งาน</Typography>
+              <Typography sx={{ mb: 0.5, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                เลือกได้หลายสิทธิ์ · แตะแล้วมีผลทันที
+              </Typography>
+              {ROLE_OPTIONS.map((role) => (
+                <FormControlLabel
+                  key={role.key}
+                  label={role.label}
+                  sx={{ m: 0, width: 1, minHeight: 48 }}
+                  control={
+                    <Checkbox
+                      checked={managed.roles[role.key]}
+                      onChange={() => toggleRole(managed.id, role.key)}
+                      sx={{ '&.Mui-checked': { color: MC_COLORS.greenPrimary } }}
+                    />
+                  }
+                />
+              ))}
+            </Box>
+            <Box>
+              <Typography sx={{ mb: 1, fontSize: 14, fontWeight: 800 }}>
+                สถานะบัญชี: {managed.accountStatus}
+              </Typography>
+              {managed.accountStatus === 'ใช้งาน' ? (
+                <Button
+                  fullWidth
+                  onClick={() => handleStatusChange(managed.id, 'ระงับชั่วคราว')}
+                  sx={{ ...mcOutlinedBtnSx, minHeight: 46, color: MC_COLORS.overdueBadge, borderColor: MC_COLORS.overdueBorder }}
+                >
+                  ระงับบัญชีชั่วคราว
+                </Button>
+              ) : (
+                <Button
+                  fullWidth
+                  variant="contained"
+                  onClick={() => handleStatusChange(managed.id, 'ใช้งาน')}
+                  sx={{ ...mcPrimaryBtnSx, minHeight: 46 }}
+                >
+                  เปิดใช้งานบัญชีอีกครั้ง
+                </Button>
+              )}
+            </Box>
+          </>
+        )}
+      </PhoneSheet>
+    </>
+  );
+
   return (
     <McPageShell
       title="บัญชีสมาชิก"
       subtitle="ตรวจสอบและจัดการบัญชีผู้ใช้งานทั้งหมด"
     >
+      {isPhone ? renderPhoneList() : (
       <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
@@ -653,6 +858,7 @@ export function MembersView({
           localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบบัญชีสมาชิกที่ค้นหา' }}
         />
       </Box>
+      )}
 
       <Dialog
         open={formOpen}
@@ -994,7 +1200,13 @@ export function MembersView({
         </DialogActions>
       </Dialog>
 
-      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
+      <Snackbar
+        open={Boolean(toast)}
+        autoHideDuration={2500}
+        onClose={() => setToast(null)}
+        message={toast}
+        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
+      />
     </McPageShell>
   );
 }

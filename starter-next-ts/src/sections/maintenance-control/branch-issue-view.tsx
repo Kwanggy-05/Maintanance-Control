@@ -20,8 +20,11 @@ import { DataGrid } from '@mui/x-data-grid';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
+import ButtonBase from '@mui/material/ButtonBase';
+import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import Autocomplete from '@mui/material/Autocomplete';
+import useMediaQuery from '@mui/material/useMediaQuery';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -29,10 +32,12 @@ import { McPageShell } from './components/mc-shell';
 import { SignaturePad } from './components/signature-pad';
 import { MAX_PHOTOS, addPhotosWithinLimit } from './photo-limit';
 import { useMcCurrentUser } from './context/current-user-context';
+import { BarcodeScanButton } from './components/barcode-scan-button';
 import { BranchReturnPanel } from './components/branch-return-panel';
 import { fetchStockReport, createStockTransfer } from './api-client';
 import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
 import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
+import { PhoneIcon, PhonePill, PhoneEmpty, PhonePager, QtyStepper, stockLevel, PhoneSearch, PhoneSegments } from './components/phone-parts';
 import {
   mcCardSx,
   MC_COLORS,
@@ -54,6 +59,35 @@ const MODE_LABEL: Record<IssueMode, string> = {
   loan: 'ยืมทดสอบ',
   assembly: 'นำไปประกอบ',
 };
+
+const MODE_TIP: Record<IssueMode, string> = {
+  branch: 'ระบบจะตัดสต๊อกออกถาวร และบันทึกผู้รับสินค้าปลายทางเป็นหลักฐาน',
+  loan: 'ระบบจะตัดสต๊อก และติดตามเอกสารรอคืนด้วยเลขที่ใบเบิกนี้',
+  assembly: 'ระบบจะตัดสต๊อกส่วนประกอบทันที และติดตามการรับสินค้าชุดใหม่กลับเข้าคลัง',
+};
+
+const MODE_TONE = { branch: 'green', loan: 'blue', assembly: 'purple' } as const;
+const MODE_ICON = { branch: 'mc:send', loan: 'mc:refresh', assembly: 'mc:box' } as const;
+
+const ISSUE_STEPS = ['ประเภท', 'รายการ', 'หลักฐาน', 'ยืนยัน'];
+const DOCS_PER_PAGE = 5;
+const REPORT_ROWS_PER_PAGE = 10;
+
+const DOC_STATUS_META: Record<
+  BranchTransferDocView['status'],
+  { label: string; color: string; tone: 'green' | 'red' | 'neutral' }
+> = {
+  confirmed: { label: 'ยืนยันแล้ว', color: '#15803d', tone: 'green' },
+  cancelled: { label: 'ยกเลิกแล้ว', color: '#b91c1c', tone: 'red' },
+  draft: { label: 'ฉบับร่าง', color: MC_COLORS.textSecondary, tone: 'neutral' },
+};
+
+const REPORT_TABS: { key: ReportTab; label: string }[] = [
+  { key: 'stock', label: 'สต๊อกคงเหลือ' },
+  { key: 'in', label: 'รับเข้า' },
+  { key: 'out', label: 'จ่ายออก' },
+  { key: 'move', label: 'ความเคลื่อนไหว' },
+];
 
 const EMPTY_REPORT: StockReportData = {
   summary: {
@@ -125,6 +159,23 @@ export function BranchIssueView({
 
   const evidenceInputRef = useRef<HTMLInputElement>(null);
 
+  // On a phone the page is split into tabs, and the issue form into steps.
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const [phoneTab, setPhoneTab] = useState<'issue' | 'return' | 'report'>('issue');
+  const [step, setStep] = useState(1);
+  const [docPage, setDocPage] = useState(0);
+  const [reportPage, setReportPage] = useState(0);
+  const [evidenceUrls, setEvidenceUrls] = useState<string[]>([]);
+  const showStep = (value: number) => !isPhone || step === value;
+  // Hidden, not unmounted, so half-filled forms and signatures survive a tab change.
+  const tabSx = (tab: typeof phoneTab) => (isPhone && phoneTab !== tab ? { display: 'none' } : {});
+
+  useEffect(() => {
+    const urls = evidenceFiles.map((file) => URL.createObjectURL(file));
+    setEvidenceUrls(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [evidenceFiles]);
+
   const partMap = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);
   const branchNames = useMemo(() => data.branches.map((b) => b.name), [data.branches]);
   const itemLines = useMemo(
@@ -169,6 +220,7 @@ export function BranchIssueView({
     if (!doc) return;
     setDocSearch(doc.docNo);
     setSelectedDocNo(doc.docNo);
+    setPhoneTab('return');
   }, [focusDocId, data.docs]);
 
   const reportRange = useMemo(
@@ -185,6 +237,7 @@ export function BranchIssueView({
   useEffect(() => {
     let cancelled = false;
     setReportLoading(true);
+    setReportPage(0);
     fetchStockReport({
       ...reportRange,
       tab: reportTab,
@@ -234,6 +287,18 @@ export function BranchIssueView({
     setBarcode('');
   };
 
+  // Exact match only: a scanned code must never pick a part by part of its name.
+  const handleScan = (scanned: string) => {
+    const code = scanned.toLowerCase();
+    const found = parts.find((p) => p.barcode.toLowerCase() === code || p.code.toLowerCase() === code);
+    if (!found) {
+      setToast(`ไม่พบอะไหล่ที่มีบาร์โค้ด ${scanned}`);
+      return;
+    }
+    addPart(found.id, 1);
+    setToast(`เพิ่ม ${found.name} แล้ว`);
+  };
+
   const updateItemQty = (partId: string, qty: number) => {
     setItems((prev) =>
       prev
@@ -253,30 +318,34 @@ export function BranchIssueView({
     if (result.exceeded) setToast(`แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`);
   };
 
+  const stepError = (value: number) => {
+    if (value === 1) {
+      if (!sourceBranchName) return 'กรุณาเลือกสาขาต้นทาง';
+      if (issueMode !== 'assembly' && !destBranchName)
+        return issueMode === 'loan'
+          ? 'กรุณาเลือกสถานที่/สาขาที่นำไปทดสอบ'
+          : 'กรุณาเลือกสาขาปลายทาง';
+    }
+    if (value === 2 && items.length === 0) return 'กรุณาเพิ่มรายการอะไหล่';
+    if (value === 3) {
+      if (evidenceFiles.length === 0) return 'กรุณาแนบรูปหลักฐานการส่งออกอย่างน้อย 1 รูป';
+      if (evidenceFiles.length > MAX_PHOTOS) return `แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`;
+    }
+    return null;
+  };
+
+  const goToStep = (target: number) => {
+    const blocked = [1, 2, 3].find((value) => value < target && stepError(value));
+    if (blocked) setToast(stepError(blocked));
+    setStep(blocked ?? target);
+    window.scrollTo({ top: 0 });
+  };
+
   const handleConfirm = async () => {
     if (submitting) return;
-    if (!sourceBranchName) {
-      setToast('กรุณาเลือกสาขาต้นทาง');
-      return;
-    }
-    if (issueMode !== 'assembly' && !destBranchName) {
-      setToast(
-        issueMode === 'loan'
-          ? 'กรุณาเลือกสถานที่/สาขาที่นำไปทดสอบ'
-          : 'กรุณาเลือกสาขาปลายทาง'
-      );
-      return;
-    }
-    if (items.length === 0) {
-      setToast('กรุณาเพิ่มรายการอะไหล่');
-      return;
-    }
-    if (evidenceFiles.length === 0) {
-      setToast('กรุณาแนบรูปหลักฐานการส่งออกอย่างน้อย 1 รูป');
-      return;
-    }
-    if (evidenceFiles.length > MAX_PHOTOS) {
-      setToast(`แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`);
+    const error = stepError(1) ?? stepError(2) ?? stepError(3);
+    if (error) {
+      setToast(error);
       return;
     }
 
@@ -623,34 +692,96 @@ export function BranchIssueView({
       flex: 0.7,
       minWidth: 86,
       renderCell: ({ row }) => (
-        <Typography
-          sx={{
-            fontWeight: 600,
-            color:
-              row.status === 'confirmed'
-                ? '#15803d'
-                : row.status === 'cancelled'
-                  ? '#b91c1c'
-                  : MC_COLORS.textSecondary,
-          }}
-        >
-          {row.status === 'confirmed'
-            ? 'ยืนยันแล้ว'
-            : row.status === 'cancelled'
-              ? 'ยกเลิกแล้ว'
-              : 'ฉบับร่าง'}
+        <Typography sx={{ fontWeight: 600, color: DOC_STATUS_META[row.status].color }}>
+          {DOC_STATUS_META[row.status].label}
         </Typography>
       ),
     },
   ];
 
+  const destLabel = issueMode === 'assembly' ? 'งานประกอบภายใน' : destBranchName;
+
   return (
     <McPageShell
       title="สต๊อกเบิกจ่ายสาขา"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
+      subtitle={
+        isPhone
+          ? 'เบิก โอน ยืม และรับกลับ พร้อมหลักฐานและรายงานสต๊อก'
+          : 'ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time'
+      }
     >
+      {isPhone && (
+        <PhoneSegments
+          value={phoneTab}
+          options={[
+            { key: 'issue', label: 'เบิกจ่าย' },
+            { key: 'return', label: 'คืน · รับกลับ' },
+            { key: 'report', label: 'รายงาน' },
+          ]}
+          onChange={setPhoneTab}
+        />
+      )}
+
+      {isPhone && phoneTab === 'issue' && (
+        <Box sx={{ mb: 1.5, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          {ISSUE_STEPS.map((label, index) => {
+            const value = index + 1;
+            const active = value === step;
+            const done = value < step;
+            return (
+              <ButtonBase
+                key={label}
+                aria-current={active ? 'step' : undefined}
+                onClick={() => goToStep(value)}
+                sx={{
+                  py: 0.5,
+                  gap: 0.5,
+                  position: 'relative',
+                  flexDirection: 'column',
+                  borderRadius: '10px',
+                  fontSize: 12.5,
+                  fontWeight: active ? 800 : 600,
+                  color: active ? MC_COLORS.greenDark : MC_COLORS.textSecondary,
+                  ...(index > 0 && {
+                    '&::before': {
+                      content: '""',
+                      top: 19,
+                      height: 2,
+                      right: 'calc(50% + 20px)',
+                      width: 'calc(100% - 40px)',
+                      position: 'absolute',
+                      bgcolor: value <= step ? MC_COLORS.greenMid : MC_COLORS.cardBorder,
+                    },
+                  }),
+                }}
+              >
+                <Box
+                  component="span"
+                  sx={{
+                    width: 32,
+                    height: 32,
+                    fontSize: 14,
+                    fontWeight: 800,
+                    display: 'grid',
+                    placeItems: 'center',
+                    borderRadius: '50%',
+                    color: active ? '#ffffff' : MC_COLORS.greenText,
+                    bgcolor: active ? MC_COLORS.greenPrimary : MC_COLORS.greenTableHead,
+                    ...(active && { boxShadow: '0 0 0 4px rgba(19, 107, 63, 0.12)' }),
+                  }}
+                >
+                  {done ? <Iconify icon="mc:check" width={18} /> : value}
+                </Box>
+                {label}
+              </ButtonBase>
+            );
+          })}
+        </Box>
+      )}
+
       {/* Main Form Card matching 22.png */}
-      <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
+      <Box sx={{ ...mcCardSx, p: { xs: 1.75, sm: 3 }, mb: 2.5, ...tabSx('issue') }}>
+{!isPhone && (
         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1.5} sx={{ mb: 2.5 }}>
           <Box>
             <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText, letterSpacing: '0.08em' }}>
@@ -678,8 +809,21 @@ export function BranchIssueView({
             {totalQty} รายการ · {formatBaht(totalAmount)} บาท
           </Box>
         </Stack>
+)}
 
         {/* 3 Mode selector cards */}
+{isPhone && step > 1 && (
+          <Box sx={{ mb: 2, p: 1.5, borderRadius: '14px', bgcolor: '#f5f8f6', border: `1px solid ${MC_COLORS.cardBorder}` }}>
+            <PhonePill tone={MODE_TONE[issueMode]}>{MODE_LABEL[issueMode]}</PhonePill>
+            <Typography sx={{ mt: 0.75, fontSize: 14, color: MC_COLORS.textSecondary }}>
+              {sourceBranchName}{' '}
+              <Iconify icon="mc:arrow-right" width={16} sx={{ verticalAlign: '-3px', color: MC_COLORS.textMuted }} />{' '}
+              <Box component="b" sx={{ color: MC_COLORS.greenDark }}>{destLabel}</Box>
+            </Typography>
+          </Box>
+        )}
+
+        {showStep(1) && (
         <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
           {[
             { key: 'branch', title: 'จ่ายสาขา', sub: 'ตัดออกถาวร' },
@@ -697,17 +841,45 @@ export function BranchIssueView({
                     cursor: 'pointer',
                     bgcolor: active ? '#f0f8f3' : '#ffffff',
                     border: active ? `1.5px solid ${MC_COLORS.yellowPrimary}` : `1px solid ${MC_COLORS.cardBorder}`,
+                    ...(isPhone && {
+                      gap: 1.25,
+                      display: 'flex',
+                      ...(active && { bgcolor: '#fffdf5', boxShadow: '0 0 0 3px rgba(247, 190, 22, 0.12)' }),
+                    }),
                   }}
                 >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{m.title}</Typography>
-                  <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{m.sub}</Typography>
+                  {isPhone && (
+                    <Box
+                      component="span"
+                      sx={{
+                        width: 22,
+                        height: 22,
+                        flexShrink: 0,
+                        display: 'grid',
+                        color: '#1b1600',
+                        borderRadius: '50%',
+                        placeItems: 'center',
+                        bgcolor: active ? MC_COLORS.yellowPrimary : '#ffffff',
+                        border: `1.5px solid ${active ? MC_COLORS.yellowPrimary : '#c9d6ce'}`,
+                      }}
+                    >
+                      {active && <Iconify icon="mc:check" width={14} />}
+                    </Box>
+                  )}
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{m.title}</Typography>
+                    <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{m.sub}</Typography>
+                  </Box>
                 </Box>
               </Grid>
             );
           })}
         </Grid>
+)}
 
         <Grid container spacing={2} sx={{ mb: 2 }}>
+{showStep(1) && (
+<>
           <Grid size={{ xs: 12, md: 6 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สาขาต้นทาง</Typography>
             <Autocomplete
@@ -773,12 +945,37 @@ export function BranchIssueView({
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
             />
           </Grid>
+          {isPhone && (
+            <Grid size={{ xs: 12 }}>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{
+                  p: 1.25,
+                  fontSize: 13,
+                  borderRadius: '12px',
+                  color: MC_COLORS.greenText,
+                  bgcolor: MC_COLORS.greenSoft,
+                  border: `1px solid ${MC_COLORS.greenBorder}`,
+                }}
+              >
+                <Iconify icon={MODE_ICON[issueMode]} width={18} sx={{ mt: 0.25, flexShrink: 0 }} />
+                <span>{MODE_TIP[issueMode]}</span>
+              </Stack>
+            </Grid>
+          )}
+</>
+)}
+
+{showStep(2) && (
+<>
           <Grid size={{ xs: 12, md: 6 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ยิงบาร์โค้ด หรือค้นหาชื่อ/รหัสอะไหล่</Typography>
+            <Stack direction="row" spacing={1}>
             <TextField
               fullWidth
               size="small"
-              placeholder="สแกนบาร์โค้ด แล้วกด Enter"
+              placeholder={isPhone ? 'บาร์โค้ด รหัส หรือชื่ออะไหล่' : 'สแกนบาร์โค้ด แล้วกด Enter'}
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               onKeyDown={(e) => {
@@ -787,8 +984,19 @@ export function BranchIssueView({
                   handleBarcodeEnter();
                 }
               }}
+              slotProps={{
+                input: {
+                  endAdornment: isPhone && (
+                    <Button onClick={handleBarcodeEnter} sx={{ mr: -1, minHeight: 40, fontWeight: 700, color: MC_COLORS.greenText }}>
+                      เพิ่ม
+                    </Button>
+                  ),
+                },
+              }}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
             />
+            {isPhone && <BarcodeScanButton onScan={handleScan} />}
+            </Stack>
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>เลือกอะไหล่จากรายการ</Typography>
@@ -811,12 +1019,72 @@ export function BranchIssueView({
               ))}
             </Select>
           </Grid>
+</>
+)}
         </Grid>
 
-        {itemLines.length === 0 ? (
+        {!showStep(2) ? null : itemLines.length === 0 && isPhone ? (
+          <PhoneEmpty icon="mc:scan">ยังไม่มีรายการ สแกนหรือค้นหาอะไหล่ด้านบน</PhoneEmpty>
+        ) : itemLines.length === 0 ? (
           <Box sx={{ py: 3, mb: 2.5, textAlign: 'center', borderRadius: '12px', bgcolor: '#f8faf9', border: `1px dashed ${MC_COLORS.cardBorder}`, color: MC_COLORS.textMuted, fontSize: 13 }}>
             ยังไม่มีรายการ — สแกนหรือค้นหาอะไหล่ด้านบน
           </Box>
+        ) : isPhone ? (
+          <Stack spacing={1.25}>
+            {itemLines.map(({ partId, part, qty, unitCost, amount }) => {
+              const overStock = qty > (part?.stockQty ?? 0);
+              return (
+                <Box key={partId} sx={{ p: 1.5, borderRadius: '14px', border: `1px solid ${overStock ? '#f5cdcd' : MC_COLORS.cardBorder}` }}>
+                  <Stack direction="row" justifyContent="space-between" spacing={1}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>{part?.name ?? '-'}</Typography>
+                      <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                        {part?.code} · คงเหลือ {part?.stockQty ?? 0} {part?.unit} · ฿{formatBaht(unitCost)}/{part?.unit}
+                      </Typography>
+                    </Box>
+                    <IconButton
+                      aria-label={`ลบ ${part?.name ?? 'รายการ'}`}
+                      onClick={() => removeItem(partId)}
+                      sx={{ width: 44, height: 44, mt: -0.5, mr: -0.5, color: MC_COLORS.textMuted }}
+                    >
+                      <Iconify icon="mc:trash" />
+                    </IconButton>
+                  </Stack>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1 }}>
+                    <QtyStepper
+                      value={qty}
+                      label="จำนวนเบิก"
+                      error={overStock}
+                      onChange={(value) => Number(value) >= 1 && updateItemQty(partId, Number(value))}
+                    />
+                    <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>฿{formatBaht(amount)}</Typography>
+                  </Stack>
+                  {overStock && (
+                    <Typography sx={{ mt: 0.75, fontSize: 12.5, fontWeight: 700, color: '#b91c1c' }}>
+                      จำนวนเบิกเกินคงเหลือในคลัง
+                    </Typography>
+                  )}
+                </Box>
+              );
+            })}
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              sx={{
+                p: 1.5,
+                borderRadius: '15px',
+                color: MC_COLORS.greenDark,
+                bgcolor: MC_COLORS.greenSoft,
+                border: `1px solid ${MC_COLORS.greenBorder}`,
+              }}
+            >
+              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
+                รวม {items.length} รายการ · {totalQty} หน่วย
+              </Typography>
+              <Typography sx={{ fontSize: 18, fontWeight: 800 }}>฿{formatBaht(totalAmount)}</Typography>
+            </Stack>
+          </Stack>
         ) : (
           <Box sx={{ mb: 2.5, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
             <DataGrid
@@ -835,9 +1103,11 @@ export function BranchIssueView({
         )}
 
         {/* Evidence photo box */}
+{showStep(3) && (
         <Box sx={{ p: 2, mb: 2.5, borderRadius: '14px', bgcolor: '#f8fbf9', border: `1px solid ${MC_COLORS.greenBorder}` }}>
           <Grid container spacing={2} alignItems="center">
             <Grid size={{ xs: 12, md: 3.5 }}>
+              {isPhone && <PhoneIcon icon="mc:camera" />}
               <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText }}>หลักฐานการส่งออก</Typography>
               <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>วันที่นำสินค้าออกและรูปตรวจนับ</Typography>
               <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
@@ -871,7 +1141,7 @@ export function BranchIssueView({
                 <Button
                   fullWidth
                   variant="contained"
-                  startIcon={<Iconify icon="solar:camera-add-bold" width={18} />}
+                  startIcon={<Iconify icon={isPhone ? 'mc:camera' : 'solar:camera-add-bold'} width={18} />}
                   onClick={() => evidenceInputRef.current?.click()}
                   sx={mcDarkBtnSx}
                 >
@@ -887,6 +1157,19 @@ export function BranchIssueView({
                   ล้างรูป
                 </Button>
               </Stack>
+              {isPhone && evidenceUrls.length > 0 && (
+                <Box sx={{ mt: 1.25, gap: 1, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                  {evidenceUrls.map((url, index) => (
+                    <Box
+                      key={url}
+                      component="img"
+                      src={url}
+                      alt={`รูปหลักฐาน ${index + 1}`}
+                      sx={{ width: 1, aspectRatio: '1', objectFit: 'cover', borderRadius: '10px' }}
+                    />
+                  ))}
+                </Box>
+              )}
               <Stack direction="row" justifyContent="space-between" sx={{ mt: 1 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.greenText }}>
                   รูปที่แนบแล้ว {evidenceFiles.length} รูป
@@ -898,8 +1181,10 @@ export function BranchIssueView({
             </Grid>
           </Grid>
         </Box>
+)}
 
         {/* People & Remarks */}
+{showStep(3) && (
         <Grid container spacing={2} sx={{ mb: 2 }}>
           <Grid size={{ xs: 12, md: 4 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ชื่อผู้คีย์เบิก</Typography>
@@ -918,9 +1203,41 @@ export function BranchIssueView({
             <TextField fullWidth multiline rows={2} placeholder="เลขอ้างอิง รถขนส่ง หรือรายละเอียดเพิ่มเติม" value={note} onChange={(e) => setNote(e.target.value)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
           </Grid>
         </Grid>
+)}
 
-        {/* 3 Signature boxes */}
-        <Grid container spacing={2} sx={{ mb: 2.5 }}>
+        {isPhone && step === 4 && (
+          <Box sx={{ mb: 2.5 }}>
+            <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 800 }}>ตรวจสอบก่อนยืนยัน</Typography>
+            {[
+              ...itemLines.map((line) => ({
+                key: line.partId,
+                label: `${line.part?.name ?? '-'} ×${line.qty}`,
+                value: `฿${formatBaht(line.amount)}`,
+              })),
+              { key: 'total', label: `มูลค่ารวม (${totalQty} หน่วย)`, value: `฿${formatBaht(totalAmount)}` },
+              { key: 'time', label: 'วันที่นำสินค้าออก', value: transferAt.replace('T', ' ') },
+              { key: 'photos', label: 'หลักฐานรูปภาพ', value: `${evidenceFiles.length} รูป` },
+              { key: 'sender', label: 'ผู้จัดส่ง', value: senderName || '-' },
+              { key: 'receiver', label: 'ผู้รับปลายทาง', value: receiverName || '-' },
+            ].map((row) => (
+              <Stack
+                key={row.key}
+                direction="row"
+                spacing={1.5}
+                justifyContent="space-between"
+                sx={{ py: 1, fontSize: 14, borderBottom: `1px solid ${MC_COLORS.cardBorder}` }}
+              >
+                <Box sx={{ minWidth: 0, color: MC_COLORS.textSecondary, overflowWrap: 'anywhere' }}>{row.label}</Box>
+                <Box sx={{ flexShrink: 0, maxWidth: '60%', fontWeight: 800, textAlign: 'right', overflowWrap: 'anywhere' }}>
+                  {row.value}
+                </Box>
+              </Stack>
+            ))}
+          </Box>
+        )}
+
+        {/* 3 Signature boxes (kept mounted: the canvas loses its drawing when removed) */}
+        <Grid container spacing={2} sx={{ mb: 2.5, ...(!showStep(4) && { display: 'none' }) }}>
           {[
             { label: 'ลายเซ็นผู้คีย์โอนออก (ไม่บังคับ)', value: sigKeyer, onChange: setSigKeyer },
             { label: 'ลายเซ็นผู้จัดส่งออก (ไม่บังคับ)', value: sigSender, onChange: setSigSender },
@@ -944,17 +1261,60 @@ export function BranchIssueView({
           ))}
         </Grid>
 
+{!isPhone && (
         <Stack direction="row" justifyContent="flex-end">
           <Button variant="contained" disabled={submitting} onClick={handleConfirm} sx={mcPrimaryBtnSx}>
             {submitting ? 'กำลังบันทึก...' : 'ยืนยันเบิกจ่ายและตัดสต๊อก'}
           </Button>
         </Stack>
+)}
+
       </Box>
 
-      <BranchReturnPanel docs={data.docs} />
+      {isPhone && phoneTab === 'issue' && (
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            mx: -2,
+            mb: -2,
+            p: 1.5,
+            bottom: 0,
+            zIndex: 9,
+            position: 'sticky',
+            bgcolor: '#ffffff',
+            pb: 'calc(12px + env(safe-area-inset-bottom))',
+            borderTop: `1px solid ${MC_COLORS.cardBorder}`,
+          }}
+        >
+          {step > 1 && (
+            <Button disabled={submitting} onClick={() => goToStep(step - 1)} sx={{ ...mcOutlinedBtnSx, minHeight: 46, flex: 1 }}>
+              ย้อนกลับ
+            </Button>
+          )}
+          <Button
+            variant="contained"
+            disabled={submitting}
+            startIcon={step === 4 && <Iconify icon="mc:check" />}
+            endIcon={step < 4 && <Iconify icon="mc:arrow-right" />}
+            onClick={() => (step < 4 ? goToStep(step + 1) : handleConfirm())}
+            sx={{ ...mcPrimaryBtnSx, minHeight: 46, flex: 2, px: 1 }}
+          >
+            {step < 4
+              ? `ถัดไป: ${ISSUE_STEPS[step]}`
+              : submitting
+                ? 'กำลังบันทึก...'
+                : 'ยืนยันและตัดสต๊อก'}
+          </Button>
+        </Stack>
+      )}
+
+      <Box sx={tabSx('return')}>
+        <BranchReturnPanel docs={data.docs} />
+      </Box>
 
       {/* Historical document search */}
-      <Box sx={{ ...mcCardSx, p: 2.5 }}>
+      <Box sx={{ ...mcCardSx, p: { xs: 1.75, sm: 2.5 }, ...tabSx('return') }}>
         <Grid container spacing={2} alignItems="center">
           <Grid size={{ xs: 12, md: 7 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>ค้นหาเอกสารโอนออกย้อนหลัง</Typography>
@@ -964,20 +1324,66 @@ export function BranchIssueView({
           </Grid>
           <Grid size={{ xs: 12, md: 5 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ค้นหาเอกสาร</Typography>
+            {isPhone ? (
+              <PhoneSearch
+                placeholder="เลขเอกสาร สาขา หรือรหัสสินค้า"
+                value={docSearch}
+                onChange={(value) => {
+                  setDocSearch(value);
+                  setDocPage(0);
+                }}
+              />
+            ) : (
             <TextField
               fullWidth
               size="small"
               placeholder="เช่น BI-..., ชื่อสาขา หรือรหัสสินค้า"
               value={docSearch}
-              onChange={(e) => setDocSearch(e.target.value)}
+              onChange={(e) => {
+                setDocSearch(e.target.value);
+                setDocPage(0);
+              }}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
             />
+            )}
           </Grid>
         </Grid>
 
         {filteredDocs.length === 0 ? (
           <Box sx={{ py: 3, mt: 2, textAlign: 'center', color: MC_COLORS.textMuted, bgcolor: '#f8faf9', borderRadius: '12px' }}>
             ยังไม่มีประวัติการเบิกอะไหล่
+          </Box>
+        ) : isPhone ? (
+          <Box sx={{ mt: 1 }}>
+            {filteredDocs.slice(docPage * DOCS_PER_PAGE, (docPage + 1) * DOCS_PER_PAGE).map((doc) => (
+              <ButtonBase
+                key={doc.id}
+                onClick={() => setSelectedDocNo(doc.docNo)}
+                sx={{
+                  py: 1.5,
+                  gap: 1.25,
+                  width: 1,
+                  textAlign: 'left',
+                  borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+                }}
+              >
+                <PhoneIcon icon={MODE_ICON[doc.mode]} tone={MODE_TONE[doc.mode]} />
+                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 800, color: MC_COLORS.greenDark }}>{doc.docNo}</Typography>
+                  <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                    {MODE_LABEL[doc.mode]} · {doc.sourceBranchName} → {doc.destBranchName}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>{doc.transferAt}</Typography>
+                </Box>
+                <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
+                  <Typography sx={{ mb: 0.5, fontSize: 14, fontWeight: 800, color: MC_COLORS.greenDark }}>
+                    ฿{formatBaht(doc.totalAmount)}
+                  </Typography>
+                  <PhonePill tone={DOC_STATUS_META[doc.status].tone}>{DOC_STATUS_META[doc.status].label}</PhonePill>
+                </Box>
+              </ButtonBase>
+            ))}
+            <PhonePager count={filteredDocs.length} page={docPage} perPage={DOCS_PER_PAGE} onChange={setDocPage} />
           </Box>
         ) : (
           <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden', '& .MuiDataGrid-row': { cursor: 'pointer' } }}>
@@ -1001,31 +1407,27 @@ export function BranchIssueView({
       </Box>
 
       {/* Inventory Report Card matching 22.png */}
-      <Box sx={{ ...mcCardSx, overflow: 'hidden', mb: 2.5 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 2.5 }}>
+      <Box sx={{ ...mcCardSx, overflow: 'hidden', mb: 2.5, ...tabSx('report') }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={{ xs: 1.5, sm: 0 }} sx={{ p: { xs: 1.75, sm: 2.5 } }}>
           <Box>
             <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText }}>INVENTORY REPORT</Typography>
             <Typography variant="h6" sx={{ fontWeight: 800 }}>รายงานสต๊อกสินค้า</Typography>
             <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>ตรวจสอบยอดคงเหลือ รับเข้า จ่ายออก และความเคลื่อนไหวตามช่วงเวลา</Typography>
           </Box>
-          <Stack direction="row" spacing={1}>
-            <Button size="small" variant="outlined" onClick={handleExportCsv} sx={mcOutlinedBtnSx}>ส่งออก CSV</Button>
-            <Button size="small" variant="contained" onClick={() => window.print()} sx={mcPrimaryBtnSx}>พิมพ์ / PDF</Button>
+          <Stack direction="row" spacing={1} sx={{ '& .MuiButton-root': { flexGrow: { xs: 1, sm: 0 }, minHeight: { xs: 44, sm: 'auto' } } }}>
+            <Button size="small" variant="outlined" startIcon={isPhone && <Iconify icon="mc:download" />} onClick={handleExportCsv} sx={mcOutlinedBtnSx}>ส่งออก CSV</Button>
+            <Button size="small" variant="contained" startIcon={isPhone && <Iconify icon="mc:printer" />} onClick={() => window.print()} sx={mcPrimaryBtnSx}>พิมพ์ / PDF</Button>
           </Stack>
         </Stack>
 
+{!isPhone && (
         <Stack direction="row" sx={{ bgcolor: '#f3f6f4' }}>
-          {[
-            { key: 'stock', label: 'สต๊อกคงเหลือ' },
-            { key: 'in', label: 'รับเข้า' },
-            { key: 'out', label: 'จ่ายออก' },
-            { key: 'move', label: 'ความเคลื่อนไหว' },
-          ].map((tab) => {
+          {REPORT_TABS.map((tab) => {
             const active = reportTab === tab.key;
             return (
               <Box
                 key={tab.key}
-                onClick={() => setReportTab(tab.key as ReportTab)}
+                onClick={() => setReportTab(tab.key)}
                 sx={{
                   flex: 1,
                   textAlign: 'center',
@@ -1042,9 +1444,26 @@ export function BranchIssueView({
             );
           })}
         </Stack>
+)}
 
-        <Box sx={{ p: 2.5 }}>
+        <Box sx={{ p: { xs: 1.75, sm: 2.5 }, pt: { xs: 0, sm: 2.5 } }}>
+          {isPhone && (
+            <>
+              <PhoneSegments value={reportTab} options={REPORT_TABS} onChange={setReportTab} />
+              <PhoneSegments
+                value={reportPeriod}
+                options={[
+                  { key: 'day', label: 'รายวัน' },
+                  { key: 'monthly', label: 'รายเดือน' },
+                  { key: 'years', label: 'รายปี' },
+                  { key: 'custom', label: 'กำหนดเอง' },
+                ]}
+                onChange={setReportPeriod}
+              />
+            </>
+          )}
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} sx={{ mb: 2 }} flexWrap="wrap" useFlexGap>
+{!isPhone && (
             <Select
               size="small"
               value={reportPeriod}
@@ -1056,6 +1475,7 @@ export function BranchIssueView({
               <MenuItem value="years">รายปี</MenuItem>
               <MenuItem value="custom">กำหนดช่วงวันที่</MenuItem>
             </Select>
+)}
 
             {reportPeriod === 'day' && (
               <TextField
@@ -1096,13 +1516,21 @@ export function BranchIssueView({
                 />
               </Stack>
             )}
-            <TextField
-              size="small"
-              placeholder="ค้นหารหัส บาร์โค้ด หรือชื่อสินค้า"
-              value={reportSearch}
-              onChange={(e) => setReportSearch(e.target.value)}
-              sx={{ flexGrow: 1, minWidth: 200, '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-            />
+            {isPhone ? (
+              <PhoneSearch
+                placeholder="ค้นหารหัส บาร์โค้ด หรือชื่อสินค้า"
+                value={reportSearch}
+                onChange={setReportSearch}
+              />
+            ) : (
+              <TextField
+                size="small"
+                placeholder="ค้นหารหัส บาร์โค้ด หรือชื่อสินค้า"
+                value={reportSearch}
+                onChange={(e) => setReportSearch(e.target.value)}
+                sx={{ flexGrow: 1, minWidth: 200, '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+              />
+            )}
             {reportLoading && (
               <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
                 กำลังโหลด...
@@ -1117,9 +1545,9 @@ export function BranchIssueView({
               { label: 'รับเข้าในช่วง', value: report.summary.receivedQty.toLocaleString(), unit: 'หน่วย' },
               { label: 'จ่ายออกในช่วง', value: report.summary.issuedQty.toLocaleString(), unit: 'หน่วย' },
               { label: 'มูลค่าสต๊อกปัจจุบัน', value: formatBaht(report.summary.totalStockValue), unit: 'บาท' },
-            ].map((k) => (
-              <Grid key={k.label} size={{ xs: 6, md: 2.4 }}>
-                <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fcfdfc', height: '100%' }}>
+            ].map((k, index) => (
+              <Grid key={k.label} size={{ xs: index === 4 ? 12 : 6, md: 2.4 }}>
+                <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fcfdfc', height: '100%', ...(isPhone && index === 4 && { background: 'linear-gradient(150deg, #f3f8f4, #fbfdfc)', borderColor: MC_COLORS.greenBorder }) }}>
                   <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{k.label}</Typography>
                   <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{k.value}</Typography>
                   <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{k.unit}</Typography>
@@ -1128,6 +1556,79 @@ export function BranchIssueView({
             ))}
           </Grid>
 
+          {isPhone ? (
+            <Box>
+              <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                  {REPORT_TABS.find((tab) => tab.key === reportTab)?.label}
+                </Typography>
+                <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>{report.rows.length} รายการ</Typography>
+              </Stack>
+              {report.rows.length === 0 && (
+                <Typography sx={{ py: 3, textAlign: 'center', color: MC_COLORS.textSecondary }}>
+                  ไม่พบข้อมูลในช่วงเวลาที่เลือก
+                </Typography>
+              )}
+              {report.rows
+                .slice(reportPage * REPORT_ROWS_PER_PAGE, (reportPage + 1) * REPORT_ROWS_PER_PAGE)
+                .map((row) => {
+                  const level = stockLevel(row);
+                  return (
+                    <ButtonBase
+                      key={row.key}
+                      onClick={() => setSelectedPartCode(row.code)}
+                      sx={{
+                        py: 1.5,
+                        gap: 1.25,
+                        width: 1,
+                        textAlign: 'left',
+                        borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+                      }}
+                    >
+                      {reportTab === 'stock' ? (
+                        <PhoneIcon icon="mc:box" />
+                      ) : (
+                        <PhoneIcon
+                          tone={row.change > 0 ? 'green' : 'orange'}
+                          icon={row.change > 0 ? 'mc:download' : 'mc:upload'}
+                        />
+                      )}
+                      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                        <Typography sx={{ fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>{row.name}</Typography>
+                        <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, overflowWrap: 'anywhere' }}>
+                          {reportTab === 'stock'
+                            ? `${row.code} · ฿${formatBaht(row.costPerUnit)}/${row.unit}`
+                            : [row.movementType, row.refDoc, row.actor, row.date].filter((v) => v && v !== '-').join(' · ')}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
+                        {reportTab === 'stock' ? (
+                          <>
+                            <Typography sx={{ mb: 0.5, fontSize: 15, fontWeight: 800, color: MC_COLORS.greenDark }}>
+                              {row.stockQty} {row.unit}
+                            </Typography>
+                            <PhonePill tone={level.tone}>{level.label}</PhonePill>
+                          </>
+                        ) : (
+                          <>
+                            <Typography sx={{ fontSize: 16, fontWeight: 800, color: row.change > 0 ? '#15803d' : '#c2410c' }}>
+                              {row.change > 0 ? `+${row.change}` : row.change}
+                            </Typography>
+                            <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>คงเหลือ {row.balance}</Typography>
+                          </>
+                        )}
+                      </Box>
+                    </ButtonBase>
+                  );
+                })}
+              <PhonePager
+                count={report.rows.length}
+                page={reportPage}
+                perPage={REPORT_ROWS_PER_PAGE}
+                onChange={setReportPage}
+              />
+            </Box>
+          ) : (
           <Box sx={{ borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
             <DataGrid
               rows={report.rows}
@@ -1149,6 +1650,7 @@ export function BranchIssueView({
               localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบข้อมูลในช่วงเวลาที่เลือก' }}
             />
           </Box>
+          )}
         </Box>
       </Box>
 
@@ -1162,7 +1664,13 @@ export function BranchIssueView({
       )}
       <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />
 
-      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
+      <Snackbar
+        open={Boolean(toast)}
+        autoHideDuration={2500}
+        onClose={() => setToast(null)}
+        message={toast}
+        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
+      />
     </McPageShell>
   );
 }

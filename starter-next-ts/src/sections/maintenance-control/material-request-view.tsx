@@ -16,10 +16,14 @@ import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+
+import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { canApproveMaterialRequests } from './permissions';
 import { useMcCurrentUser } from './context/current-user-context';
+import { PhoneChips, PhoneEmpty, PhonePager, PhoneSheet, QtyStepper } from './components/phone-parts';
 import {
   issueMaterialRequest,
   createMaterialRequest,
@@ -31,11 +35,20 @@ import {
   MC_COLORS,
   mcDataGridSx,
   mcPrimaryBtnSx,
+  mcOutlinedBtnSx,
   TICKET_STATUS_META,
   mcDataGridLocaleText,
 } from './theme';
 
 // ----------------------------------------------------------------------
+
+const CARDS_PER_PAGE = 10;
+const STATUSES: MaterialRequestItem['status'][] = [
+  'รออนุมัติ',
+  'อนุมัติแล้ว',
+  'เบิก ERP แล้ว',
+  'ปฏิเสธ',
+];
 
 export function MaterialRequestView({
   initialRequests,
@@ -59,6 +72,10 @@ export function MaterialRequestView({
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const [sheetOpen, setSheetOpen] = useState(Boolean(preselectedTicket));
+  const [statusFilter, setStatusFilter] = useState<MaterialRequestItem['status'] | null>(null);
+  const [cardPage, setCardPage] = useState(0);
 
   const ticketOptions = [...mtTickets].sort((a, b) => {
     const aClosed = a.status === 'closed' || a.status === 'cancelled';
@@ -101,6 +118,9 @@ export function MaterialRequestView({
     setRequests((prev) => [res.item, ...prev]);
     setNote('');
     setQty(1);
+    setSheetOpen(false);
+    setStatusFilter(null);
+    setCardPage(0);
     setToast(`สร้างรายการขอเบิก ${res.item.id} เรียบร้อยแล้ว`);
     router.refresh();
   };
@@ -184,6 +204,49 @@ export function MaterialRequestView({
             : '#92400e',
   });
 
+  const renderActions = (row: MaterialRequestItem) => (
+    <Stack direction="row" spacing={1} alignItems="center">
+      {row.status === 'รออนุมัติ' && (
+        <>
+          <Button
+            size="small"
+            startIcon={isPhone && <Iconify icon="mc:check" />}
+            onClick={() => handleApprove(row.id)}
+            sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+          >
+            อนุมัติ + เบิก ERP
+          </Button>
+          <Button
+            size="small"
+            onClick={() => handleReject(row.id)}
+            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+          >
+            ปฏิเสธ
+          </Button>
+        </>
+      )}
+      {row.status === 'อนุมัติแล้ว' && (
+        <>
+          <Button
+            size="small"
+            startIcon={isPhone && <Iconify icon="mc:box" />}
+            onClick={() => handleIssue(row.id)}
+            sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+          >
+            เบิก ERP / ตัดสต๊อก
+          </Button>
+          <Button
+            size="small"
+            onClick={() => handleReject(row.id)}
+            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+          >
+            ปฏิเสธ
+          </Button>
+        </>
+      )}
+    </Stack>
+  );
+
   const columns: GridColDef<MaterialRequestItem>[] = [
     {
       field: 'id',
@@ -253,52 +316,287 @@ export function MaterialRequestView({
       sortable: false,
       filterable: false,
       disableColumnMenu: true,
-      renderCell: ({ row }) => (
-        <Stack direction="row" spacing={1} alignItems="center">
-          {row.status === 'รออนุมัติ' && (
-            <>
-              <Button
-                size="small"
-                onClick={() => handleApprove(row.id)}
-                sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
-              >
-                อนุมัติ + เบิก ERP
-              </Button>
-              <Button
-                size="small"
-                onClick={() => handleReject(row.id)}
-                sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
-              >
-                ปฏิเสธ
-              </Button>
-            </>
-          )}
-          {row.status === 'อนุมัติแล้ว' && (
-            <>
-              <Button
-                size="small"
-                onClick={() => handleIssue(row.id)}
-                sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
-              >
-                เบิก ERP / ตัดสต๊อก
-              </Button>
-              <Button
-                size="small"
-                onClick={() => handleReject(row.id)}
-                sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
-              >
-                ปฏิเสธ
-              </Button>
-            </>
-          )}
-        </Stack>
-      ),
+      renderCell: ({ row }) => renderActions(row),
     },
   ];
 
   const visibleColumns = canApprove
     ? columns
     : columns.filter((column) => column.field !== 'actions');
+
+  if (isPhone) {
+    const countOf = (status: MaterialRequestItem['status']) =>
+      requests.filter((r) => r.status === status).length;
+    const cards = requests
+      .filter((r) => !statusFilter || r.status === statusFilter)
+      .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
+    // Approving the last card of a filtered page can leave that page empty.
+    const page = Math.min(cardPage, Math.max(0, Math.ceil(cards.length / CARDS_PER_PAGE) - 1));
+    const selectedPart = parts.find((p) => p.id === partId);
+    const labelSx = { display: 'block', mb: 0.75, fontSize: 13, fontWeight: 700 };
+    const inputSx = { borderRadius: '11px', '& .MuiOutlinedInput-root': { borderRadius: '11px' } };
+
+    return (
+      <McPageShell
+        title={canApprove ? 'Material Request / ERP Approval' : 'Material Request'}
+        subtitle="ขอเบิกอะไหล่ผ่าน ERP และติดตามการตัดสต๊อก"
+      >
+        <Box sx={{ ...mcCardSx, p: 1.75, mb: 1.5, background: 'linear-gradient(160deg, #f3f8f4, #fcfdfc)' }}>
+          <Stack direction="row" justifyContent="space-between" spacing={1.5}>
+            <Box>
+              <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText, letterSpacing: '0.06em' }}>
+                MATERIAL REQUEST
+              </Typography>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                ขอเบิกอะไหล่ผ่าน ERP
+              </Typography>
+              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+                ผูกเลข Job กับรหัสวัสดุและเอกสารเบิก เพื่อ Audit ย้อนหลัง
+              </Typography>
+            </Box>
+            <Box
+              sx={{
+                width: 42,
+                height: 42,
+                flexShrink: 0,
+                display: 'grid',
+                placeItems: 'center',
+                borderRadius: '13px',
+                color: '#a87500',
+                bgcolor: MC_COLORS.yellowSoft,
+                border: `1px solid ${MC_COLORS.yellowBorder}`,
+              }}
+            >
+              <Iconify icon="mc:box" width={22} />
+            </Box>
+          </Stack>
+
+          <Box sx={{ my: 1.5, display: 'grid', gap: 1, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+            {STATUSES.slice(0, 3).map((status) => {
+              const pending = status === 'รออนุมัติ';
+              return (
+                <Box
+                  key={status}
+                  sx={{
+                    p: 1,
+                    borderRadius: '12px',
+                    bgcolor: pending ? MC_COLORS.yellowSoft : MC_COLORS.cardBg,
+                    border: `1px solid ${pending ? MC_COLORS.yellowBorder : MC_COLORS.cardBorder}`,
+                  }}
+                >
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: MC_COLORS.textSecondary }}>
+                    {status}
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: 20,
+                      fontWeight: 800,
+                      lineHeight: 1.25,
+                      color: pending ? '#9a6a00' : MC_COLORS.greenDark,
+                    }}
+                  >
+                    {countOf(status)}
+                  </Typography>
+                </Box>
+              );
+            })}
+          </Box>
+
+          <Button
+            fullWidth
+            variant="contained"
+            startIcon={<Iconify icon="mingcute:add-line" />}
+            onClick={() => setSheetOpen(true)}
+            sx={{ ...mcPrimaryBtnSx, minHeight: 44 }}
+          >
+            ขอเบิกอะไหล่
+          </Button>
+        </Box>
+
+        <PhoneChips
+          value={statusFilter}
+          options={[
+            { key: null, label: `ทั้งหมด ${requests.length}` },
+            ...STATUSES.map((status) => ({ key: status, label: `${status} ${countOf(status)}` })),
+          ]}
+          onChange={(status) => {
+            setStatusFilter(status);
+            setCardPage(0);
+          }}
+        />
+
+        {cards.length === 0 && (
+          <PhoneEmpty icon="mc:box">
+            {statusFilter ? 'ไม่มีรายการในสถานะนี้' : 'ยังไม่มีรายการขอเบิก'}
+          </PhoneEmpty>
+        )}
+        <Stack spacing={1.25}>
+          {cards.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE).map((row) => (
+            <Box key={row.id} sx={{ ...mcCardSx, p: 1.75 }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                <Typography sx={{ fontSize: 13, fontWeight: 800, color: MC_COLORS.greenText }}>{row.id}</Typography>
+                <Box component="span" sx={statusBadgeSx(row.status)}>
+                  {row.status}
+                </Box>
+              </Stack>
+              <Typography sx={{ mt: 0.75, fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>
+                {row.partName}
+              </Typography>
+              <Typography sx={{ fontSize: 13, color: MC_COLORS.textSecondary }}>
+                {row.partCode} ·{' '}
+                <Box component="b" sx={{ color: MC_COLORS.textPrimary }}>
+                  {row.qty} {row.unit}
+                </Box>
+              </Typography>
+              <Stack direction="row" flexWrap="wrap" alignItems="center" sx={{ mt: 1, gap: 1 }}>
+                <Box
+                  component="span"
+                  sx={{
+                    px: 1,
+                    py: 0.4,
+                    gap: 0.5,
+                    alignItems: 'center',
+                    display: 'inline-flex',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    borderRadius: '8px',
+                    color: MC_COLORS.greenText,
+                    bgcolor: MC_COLORS.greenSoft,
+                    border: `1px solid ${MC_COLORS.greenBorder}`,
+                  }}
+                >
+                  <Iconify icon="mc:file" width={14} />
+                  {row.jobId}
+                </Box>
+                <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                  ผู้ขอ {row.requester}
+                </Typography>
+              </Stack>
+              {row.erpDocNo && row.erpDocNo !== '-' && (
+                <Typography
+                  sx={{
+                    mt: 1,
+                    px: 1.25,
+                    py: 0.75,
+                    fontSize: 12.5,
+                    borderRadius: '9px',
+                    bgcolor: MC_COLORS.pageBg,
+                    border: `1px solid ${MC_COLORS.cardBorder}`,
+                  }}
+                >
+                  <Iconify icon="mc:file" width={14} sx={{ mr: 0.5, verticalAlign: '-2px', color: MC_COLORS.textMuted }} />
+                  เอกสาร ERP: <b>{row.erpDocNo}</b>
+                </Typography>
+              )}
+              {row.note && row.note !== '-' && (
+                <Typography sx={{ mt: 1, fontSize: 12.5, color: MC_COLORS.textSecondary, overflowWrap: 'anywhere' }}>
+                  {row.note}
+                </Typography>
+              )}
+              {canApprove && (row.status === 'รออนุมัติ' || row.status === 'อนุมัติแล้ว') && (
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    pt: 1.5,
+                    borderTop: `1px solid ${MC_COLORS.cardBorder}`,
+                    '& .MuiButton-root': { minHeight: 44, px: 2 },
+                    '& .MuiButton-root:first-of-type': { flexGrow: 1 },
+                  }}
+                >
+                  {renderActions(row)}
+                </Box>
+              )}
+            </Box>
+          ))}
+        </Stack>
+        <PhonePager count={cards.length} page={page} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
+
+        <PhoneSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title="ขอเบิกอะไหล่"
+          subtitle="เลือก Job และอะไหล่ ระบบจะผูกเอกสารเพื่อ Audit ย้อนหลัง"
+          footer={
+            <>
+            <Button onClick={() => setSheetOpen(false)} sx={{ ...mcOutlinedBtnSx, minHeight: 46, flex: 1 }}>
+              ยกเลิก
+            </Button>
+            <Button variant="contained" startIcon={<Iconify icon="mc:check" />} onClick={handleCreate} sx={{ ...mcPrimaryBtnSx, minHeight: 46, flex: 2 }}>
+              สร้างรายการขอเบิก
+            </Button>
+            </>
+          }
+        >
+            <Box>
+              <Typography id="mr-job-label" sx={labelSx}>Job ที่เกี่ยวข้อง</Typography>
+              <Select
+                fullWidth
+                displayEmpty
+                labelId="mr-job-label"
+                value={jobId}
+                onChange={(e) => setJobId(e.target.value)}
+                sx={inputSx}
+              >
+                <MenuItem value="">เลือก Job</MenuItem>
+                {ticketOptions.map((t) => (
+                  <MenuItem key={t.id} value={t.id}>
+                    {t.id} · {TICKET_STATUS_META[t.status].label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </Box>
+            <Box>
+              <Typography id="mr-part-label" sx={labelSx}>อะไหล่</Typography>
+              <Select
+                fullWidth
+                displayEmpty
+                labelId="mr-part-label"
+                value={partId}
+                onChange={(e) => setPartId(e.target.value)}
+                sx={inputSx}
+              >
+                <MenuItem value="">เลือกอะไหล่</MenuItem>
+                {parts.map((p) => (
+                  <MenuItem key={p.id} value={p.id} sx={{ whiteSpace: 'normal' }}>{p.name}</MenuItem>
+                ))}
+              </Select>
+              {selectedPart && (
+                <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: MC_COLORS.textSecondary }}>
+                  คงเหลือ {selectedPart.stockQty} {selectedPart.unit} · เกณฑ์ขั้นต่ำ {selectedPart.reorderPoint}{' '}
+                  {selectedPart.unit}
+                </Typography>
+              )}
+            </Box>
+            <Box>
+              <Typography component="label" htmlFor="mr-qty" sx={labelSx}>จำนวน</Typography>
+              <QtyStepper id="mr-qty" value={qty} onChange={(value) => setQty(Number(value) || 1)} />
+            </Box>
+            <Box>
+              <Typography component="label" htmlFor="mr-note" sx={labelSx}>หมายเหตุ (ถ้ามี)</Typography>
+              <TextField
+                id="mr-note"
+                fullWidth
+                multiline
+                rows={2}
+                placeholder="เหตุผลหรือรายละเอียดการใช้งาน"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                sx={inputSx}
+              />
+            </Box>
+        </PhoneSheet>
+
+        {/* At the top so it never covers the sheet's buttons. */}
+        <Snackbar
+          open={Boolean(toast)}
+          autoHideDuration={2500}
+          onClose={() => setToast(null)}
+          message={toast}
+          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        />
+      </McPageShell>
+    );
+  }
 
   return (
     <McPageShell

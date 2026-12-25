@@ -17,24 +17,27 @@ import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
+import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
 import { SparePartPrintPanel } from './spare-part-print-panel';
+import { BarcodeScanButton } from './components/barcode-scan-button';
 import { StockPartDetailDialog } from './components/stock-part-detail-dialog';
 import { BranchTransferDetailDialog } from './components/branch-transfer-detail-dialog';
-import {
-  calculatePartCost,
-  type SparePartPriceMode,
-  DEFAULT_STORAGE_LOCATION,
-} from './spare-part-pricing';
 import {
   createSparePart,
   updateSparePart,
   receiveStockBatch,
 } from './api-client';
+import {
+  calculatePartCost,
+  type SparePartPriceMode,
+  DEFAULT_STORAGE_LOCATION,
+} from './spare-part-pricing';
 import {
   mcCardSx,
   MC_COLORS,
@@ -43,6 +46,7 @@ import {
   mcOutlinedBtnSx,
   mcDataGridLocaleText,
 } from './theme';
+import { PhoneIcon, PhonePill, PhoneEmpty, PhonePager, QtyStepper, isLowStock, stockLevel, PhoneSearch, PhoneSegments } from './components/phone-parts';
 
 // ----------------------------------------------------------------------
 
@@ -79,6 +83,11 @@ const EMPTY_PART_FORM: SparePartForm = {
 };
 
 const INPUT_SX = { '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f8faf9' } };
+
+const CARDS_PER_PAGE = 10;
+const MOVES_PER_PAGE = 5;
+
+const phoneLabelSx = { display: 'block', mb: 0.75, fontSize: 13, fontWeight: 700 };
 
 const SPARE_PART_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -140,6 +149,12 @@ export function SparePartsView({
   const [batchBarcode, setBatchBarcode] = useState('');
   const [batchQty, setBatchQty] = useState('1');
   const [batchRefDoc, setBatchRefDoc] = useState('');
+
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const [onlyLow, setOnlyLow] = useState(false);
+  const [cardPage, setCardPage] = useState(0);
+  const [movePage, setMovePage] = useState(0);
+  const receiveRef = useRef<HTMLDivElement>(null);
 
   const [addError, setAddError] = useState<string | null>(null);
   const [partForm, setPartForm] = useState<SparePartForm>({ ...EMPTY_PART_FORM });
@@ -366,6 +381,17 @@ export function SparePartsView({
     }
   };
 
+  const lowCount = parts.filter(isLowStock).length;
+  const stockValue = parts.reduce((sum, p) => sum + p.stockQty * p.costPerUnit, 0);
+  const cards = onlyLow ? filteredParts.filter(isLowStock) : filteredParts;
+  // Restocking the last low item can leave the current page empty.
+  const page = Math.min(cardPage, Math.max(0, Math.ceil(cards.length / CARDS_PER_PAGE) - 1));
+  const receiveCode = batchBarcode.trim();
+  const receivePart = receiveCode
+    ? parts.find((p) => p.barcode === receiveCode || p.code === receiveCode)
+    : undefined;
+  const receiveQty = Math.max(0, Math.floor(Number(batchQty)) || 0);
+
   const stockRows = filteredParts.map((p, idx) => ({ ...p, seq: idx + 1 }));
 
   const openStockRow = ({ field, row }: { field: string; row: SparePartItem }) => {
@@ -516,9 +542,63 @@ export function SparePartsView({
   return (
     <McPageShell
       title="คลังอะไหล่"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
+      subtitle={
+        isPhone
+          ? 'สต๊อกพื้นห้องเทคนิค · รับเข้า เพิ่มสินค้า และพิมพ์ป้าย'
+          : 'ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time'
+      }
     >
-      {/* 3 Mode cards matching 23.png */}
+      {isPhone ? (
+        <>
+          <Box
+            sx={{ mb: 1.5, display: 'grid', gap: 1, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr)' }}
+          >
+            {[
+              { label: 'อะไหล่ในคลัง', value: parts.length.toLocaleString(), unit: 'รายการ', warn: false },
+              { label: 'ต่ำ/หมด', value: lowCount.toLocaleString(), unit: 'รายการ', warn: lowCount > 0 },
+              { label: 'มูลค่าสต๊อก', value: `฿${Math.round(stockValue).toLocaleString()}`, unit: 'บาท', warn: false },
+            ].map((item) => (
+              <Box
+                key={item.label}
+                sx={{
+                  ...mcCardSx,
+                  p: 1.25,
+                  ...(item.warn && {
+                    bgcolor: MC_COLORS.yellowSoft,
+                    border: `1px solid ${MC_COLORS.yellowBorder}`,
+                  }),
+                }}
+              >
+                <Typography noWrap sx={{ fontSize: 12, fontWeight: 600, color: MC_COLORS.textSecondary }}>
+                  {item.label}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: 18,
+                    fontWeight: 800,
+                    lineHeight: 1.4,
+                    overflowWrap: 'anywhere',
+                    color: item.warn ? '#b45309' : MC_COLORS.greenDark,
+                  }}
+                >
+                  {item.value}
+                </Typography>
+                <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary }}>{item.unit}</Typography>
+              </Box>
+            ))}
+          </Box>
+
+          <PhoneSegments
+            value={mode === 'edit' ? null : mode}
+            options={[
+              { key: 'in', label: 'รับเข้า' },
+              { key: 'add', label: 'เพิ่มสินค้า' },
+              { key: 'qr', label: 'บาร์โค้ด / QR' },
+            ]}
+            onChange={(key) => (key === 'add' ? openAddForm() : setMode(key))}
+          />
+        </>
+      ) : (
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
           { key: 'in', title: 'สต๊อกรับเข้า', sub: 'ยิงบาร์โค้ดและเพิ่มยอดสินค้าเดิม', icon: 'solar:box-minimalistic-bold' as const },
@@ -570,6 +650,7 @@ export function SparePartsView({
           );
         })}
       </Grid>
+      )}
 
       {mode === 'add' || mode === 'edit' ? (
         <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
@@ -700,14 +781,19 @@ export function SparePartsView({
                 >
                   บาร์โค้ด
                 </Typography>
-                <TextField
-                  fullWidth
-                  size="small"
-                  placeholder="ยิงหรือกรอกบาร์โค้ดสินค้า"
-                  value={partForm.barcode}
-                  onChange={(e) => setPartForm((p) => ({ ...p, barcode: e.target.value }))}
-                  sx={INPUT_SX}
-                />
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    fullWidth
+                    size="small"
+                    placeholder="ยิงหรือกรอกบาร์โค้ดสินค้า"
+                    value={partForm.barcode}
+                    onChange={(e) => setPartForm((p) => ({ ...p, barcode: e.target.value }))}
+                    sx={INPUT_SX}
+                  />
+                  {isPhone && (
+                    <BarcodeScanButton onScan={(barcode) => setPartForm((p) => ({ ...p, barcode }))} />
+                  )}
+                </Stack>
               </Grid>
 
               <Grid size={{ xs: 12, md: 6 }}>
@@ -1053,6 +1139,11 @@ export function SparePartsView({
                     </Stack>
                   ) : (
                     <>
+                      {isPhone && (
+                        <Box sx={{ mb: 0.5, display: 'grid', justifyItems: 'center' }}>
+                          <PhoneIcon icon="mc:camera" size={40} />
+                        </Box>
+                      )}
                       <Typography
                         sx={{ fontWeight: 800, color: MC_COLORS.greenDark, fontSize: 13.5 }}
                       >
@@ -1094,6 +1185,7 @@ export function SparePartsView({
             </Button>
             <Button
               variant="contained"
+              startIcon={isPhone && <Iconify icon="mc:check" />}
               onClick={handleSavePart}
               disabled={busy}
               sx={mcPrimaryBtnSx}
@@ -1108,6 +1200,273 @@ export function SparePartsView({
         </Box>
       ) : mode === 'qr' ? (
         <SparePartPrintPanel parts={parts} onToast={setToast} />
+      ) : isPhone ? (
+        <>
+          {(lowCount > 0 || onlyLow) && (
+            <ButtonBase
+              aria-pressed={onlyLow}
+              onClick={() => {
+                setOnlyLow(!onlyLow);
+                setCardPage(0);
+              }}
+              sx={{
+                p: 1.5,
+                mb: 1.5,
+                gap: 1.25,
+                width: 1,
+                textAlign: 'left',
+                borderRadius: '14px',
+                color: onlyLow ? '#1b1600' : MC_COLORS.yellowText,
+                bgcolor: onlyLow ? MC_COLORS.yellowPrimary : '#fff8ec',
+                border: `1px solid ${onlyLow ? MC_COLORS.yellowPrimary : MC_COLORS.yellowBorder}`,
+              }}
+            >
+              <Box
+                component="span"
+                sx={{
+                  width: 34,
+                  height: 34,
+                  flexShrink: 0,
+                  display: 'grid',
+                  color: '#b45309',
+                  bgcolor: '#ffffff',
+                  placeItems: 'center',
+                  borderRadius: '10px',
+                }}
+              >
+                <Iconify icon="mc:alert" />
+              </Box>
+              <Box sx={{ flexGrow: 1 }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 800 }}>
+                  {onlyLow ? 'กำลังแสดงเฉพาะรายการต่ำ/หมด' : `สต๊อกต่ำ/หมด ${lowCount} รายการ`}
+                </Typography>
+                <Typography sx={{ fontSize: 12.5 }}>
+                  {onlyLow ? 'แตะเพื่อแสดงอะไหล่ทั้งหมด' : 'แตะเพื่อดูเฉพาะรายการที่ต้องเติม'}
+                </Typography>
+              </Box>
+              <Iconify icon="mc:chevron-right" />
+            </ButtonBase>
+          )}
+
+          <Box ref={receiveRef} sx={{ ...mcCardSx, p: 1.75, mb: 2.5, scrollMarginTop: 80 }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center">
+              <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText, letterSpacing: '0.06em' }}>
+                รับเข้าสต๊อก
+              </Typography>
+              <PhonePill tone="green" icon="mc:download">รับเข้า</PhonePill>
+            </Stack>
+            <Typography variant="subtitle1" sx={{ mb: 1.5, fontWeight: 800 }}>
+              ยิงบาร์โค้ด 1 ครั้ง แล้วกรอกจำนวน
+            </Typography>
+
+            <Typography component="label" htmlFor="sp-barcode" sx={phoneLabelSx}>บาร์โค้ดสินค้า</Typography>
+            <Stack direction="row" spacing={1}>
+              <TextField
+                id="sp-barcode"
+                fullWidth
+                placeholder="สแกนหรือกรอกบาร์โค้ด"
+                value={batchBarcode}
+                onChange={(e) => setBatchBarcode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleReceiveBatch();
+                  }
+                }}
+                sx={INPUT_SX}
+              />
+              <BarcodeScanButton onScan={setBatchBarcode} />
+            </Stack>
+
+            {receivePart ? (
+              <Box
+                sx={{
+                  mt: 1.25,
+                  p: 1.25,
+                  gap: 1.25,
+                  display: 'flex',
+                  alignItems: 'center',
+                  borderRadius: '13px',
+                  bgcolor: '#f7faf8',
+                  border: `1px solid ${MC_COLORS.greenBorder}`,
+                }}
+              >
+                <PhoneIcon icon="mc:box" size={44} />
+                <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 800, overflowWrap: 'anywhere' }}>
+                  {receivePart.name}
+                </Typography>
+                <Typography sx={{ fontSize: 13, color: MC_COLORS.textSecondary }}>
+                  {receivePart.code} · คงเหลือ {receivePart.stockQty}{' '}
+                  <Iconify icon="mc:arrow-right" width={14} sx={{ verticalAlign: '-2px' }} />{' '}
+                  <Box component="b" sx={{ fontSize: 16, color: MC_COLORS.greenDark }}>
+                    {receivePart.stockQty + receiveQty}
+                  </Box>{' '}
+                  {receivePart.unit} หลังรับเข้า
+                </Typography>
+                </Box>
+              </Box>
+            ) : (
+              batchBarcode.trim() && (
+                <Typography sx={{ mt: 0.75, fontSize: 12.5, color: '#b45309' }}>
+                  ยังไม่พบอะไหล่จากบาร์โค้ดหรือรหัสนี้
+                </Typography>
+              )
+            )}
+
+            <Box sx={{ my: 1.5 }}>
+              <Typography component="label" htmlFor="sp-qty" sx={phoneLabelSx}>จำนวนรับเข้า</Typography>
+              <QtyStepper id="sp-qty" label="จำนวนรับเข้า" value={batchQty} onChange={setBatchQty} />
+            </Box>
+
+            <Typography component="label" htmlFor="sp-ref" sx={phoneLabelSx}>เลขที่เอกสาร</Typography>
+            <TextField
+              id="sp-ref"
+              fullWidth
+              placeholder="PO / GR"
+              value={batchRefDoc}
+              onChange={(e) => setBatchRefDoc(e.target.value)}
+              sx={INPUT_SX}
+            />
+            <Button
+              fullWidth
+              variant="contained"
+              disabled={busy}
+              startIcon={<Iconify icon="mc:check" />}
+              onClick={handleReceiveBatch}
+              sx={{ ...mcPrimaryBtnSx, mt: 1.75, minHeight: 46 }}
+            >
+              {busy ? 'กำลังบันทึก...' : `บันทึกรับเข้า${receivePart ? ` ${receiveQty} ${receivePart.unit}` : ''}`}
+            </Button>
+          </Box>
+
+          <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 1 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>สต๊อกคงเหลือในคลัง</Typography>
+            <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>{cards.length} รายการ</Typography>
+          </Stack>
+          <PhoneSearch
+            label="ค้นหาอะไหล่"
+            placeholder="ค้นหาชื่อ รหัส หรือบาร์โค้ด"
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setCardPage(0);
+            }}
+          />
+
+          {cards.length === 0 && (
+            <PhoneEmpty>ไม่พบอะไหล่ที่ค้นหา</PhoneEmpty>
+          )}
+          <Stack spacing={1.25}>
+            {cards.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE).map((part) => {
+              const level = stockLevel(part);
+              return (
+                <Box key={part.id} sx={{ ...mcCardSx, p: 1.75, borderColor: level.border, bgcolor: level.cardBg }}>
+                  <ButtonBase
+                    onClick={() => setSelectedPart(part)}
+                    sx={{ width: 1, display: 'block', textAlign: 'left', borderRadius: '8px' }}
+                  >
+                    <Stack direction="row" spacing={1.25}>
+                      <PhoneIcon icon="mc:box" />
+                      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                        <Typography sx={{ fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>
+                          {part.name}
+                        </Typography>
+                        <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, overflowWrap: 'anywhere' }}>
+                          {[part.code, part.barcode].filter(Boolean).join(' · ')}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
+                        <Typography sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1.1, color: level.color }}>
+                          {part.stockQty}
+                        </Typography>
+                        <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary }}>{part.unit}</Typography>
+                      </Box>
+                    </Stack>
+                    <Stack direction="row" flexWrap="wrap" alignItems="center" sx={{ mt: 1, gap: 1 }}>
+                      <PhonePill tone={level.tone}>{level.label}</PhonePill>
+                      <Typography component="span" sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                        ต้นทุน <b>฿{part.costPerUnit.toLocaleString()}</b>/{part.unit} · ขั้นต่ำ{' '}
+                        <b>{part.reorderPoint}</b>
+                      </Typography>
+                      <Iconify icon="mc:chevron-right" width={16} sx={{ ml: 'auto', color: MC_COLORS.textMuted }} />
+                    </Stack>
+                  </ButtonBase>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ mt: 1.5, pt: 1.5, borderTop: `1px solid ${MC_COLORS.cardBorder}` }}
+                  >
+                    <Button
+                      startIcon={<Iconify icon="mc:download" />}
+                      onClick={() => {
+                        setBatchBarcode(part.barcode || part.code);
+                        receiveRef.current?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      sx={{ flex: 2, minHeight: 44, fontWeight: 700, color: MC_COLORS.greenText, bgcolor: MC_COLORS.greenSoft }}
+                    >
+                      รับเข้าสินค้านี้
+                    </Button>
+                    <Button startIcon={<Iconify icon="mc:edit" />} onClick={() => openEditForm(part)} sx={{ ...mcOutlinedBtnSx, flex: 1, minHeight: 44 }}>
+                      แก้ไข
+                    </Button>
+                  </Stack>
+                </Box>
+              );
+            })}
+          </Stack>
+          <PhonePager count={cards.length} page={page} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
+
+          <Typography variant="subtitle1" sx={{ mt: 2.5, mb: 1, fontWeight: 800 }}>
+            ประวัติการเคลื่อนไหวล่าสุด
+          </Typography>
+          <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
+            {movements.length === 0 && (
+              <Typography sx={{ p: 3, textAlign: 'center', color: MC_COLORS.textSecondary }}>
+                ยังไม่มีการเคลื่อนไหวสต๊อก
+              </Typography>
+            )}
+            {movements.slice(movePage * MOVES_PER_PAGE, (movePage + 1) * MOVES_PER_PAGE).map((row) => (
+              <ButtonBase
+                key={row.id}
+                onClick={() => openMovementRow({ row })}
+                sx={{
+                  p: 1.75,
+                  gap: 1.25,
+                  width: 1,
+                  textAlign: 'left',
+                  borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+                }}
+              >
+                <PhoneIcon
+                  size={34}
+                  tone={row.change > 0 ? 'green' : 'orange'}
+                  icon={row.change > 0 ? 'mc:download' : 'mc:upload'}
+                />
+                <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>
+                    {row.partName}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, overflowWrap: 'anywhere' }}>
+                    {[row.type, row.refDoc, row.actor, row.timestamp].filter((v) => v && v !== '-').join(' · ')}
+                  </Typography>
+                </Box>
+                <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
+                  <Typography sx={{ fontSize: 16, fontWeight: 800, color: row.change > 0 ? '#15803d' : '#c2410c' }}>
+                    {row.change > 0 ? `+${row.change}` : row.change}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary }}>คงเหลือ {row.balance}</Typography>
+                </Box>
+              </ButtonBase>
+            ))}
+            <PhonePager
+              count={movements.length}
+              page={movePage}
+              perPage={MOVES_PER_PAGE}
+              onChange={setMovePage}
+            />
+          </Box>
+        </>
       ) : (
         <>
       {/* Unified Receive card */}
@@ -1273,7 +1632,13 @@ export function SparePartsView({
       )}
       <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />
 
-      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
+      <Snackbar
+        open={Boolean(toast)}
+        autoHideDuration={2500}
+        onClose={() => setToast(null)}
+        message={toast}
+        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
+      />
     </McPageShell>
   );
 }
