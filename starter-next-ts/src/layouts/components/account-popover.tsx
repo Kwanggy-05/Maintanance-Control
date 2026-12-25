@@ -19,6 +19,7 @@ import { CustomPopover } from 'src/components/custom-popover';
 import { useMockedUser } from 'src/auth/hooks';
 
 import { AccountButton } from './account-button';
+import { SignOutButton } from './sign-out-button';
 
 // ----------------------------------------------------------------------
 
@@ -98,6 +99,17 @@ export function AccountPopover({ data = [], sx, ...other }: AccountPopoverProps)
           );
         })}
       </MenuList>
+
+      <Divider sx={{ borderStyle: 'dashed' }} />
+
+      <Box sx={{ p: 1 }}>
+        <SignOutButton
+          size="medium"
+          variant="text"
+          onClose={onClose}
+          sx={{ display: 'block', textAlign: 'left' }}
+        />
+      </Box>
     </CustomPopover>
   );
 
