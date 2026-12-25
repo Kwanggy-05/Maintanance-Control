@@ -10,13 +10,12 @@ import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
-import Select from '@mui/material/Select';
 import { DataGrid } from '@mui/x-data-grid';
-import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 
 import { Iconify } from 'src/components/iconify';
 
@@ -43,6 +42,9 @@ import {
 // ----------------------------------------------------------------------
 
 const CARDS_PER_PAGE = 10;
+const filterParts = createFilterOptions<SparePartItem>({
+  stringify: (part) => [part.name, part.code, part.barcode].filter(Boolean).join(' '),
+});
 const STATUSES: MaterialRequestItem['status'][] = [
   'รออนุมัติ',
   'อนุมัติแล้ว',
@@ -177,6 +179,49 @@ export function MaterialRequestView({
     setToast(`ปฏิเสธรายการ ${requestNo} เรียบร้อยแล้ว`);
     router.refresh();
   };
+
+  const pickerSx = {
+    '& .MuiOutlinedInput-root': { borderRadius: isPhone ? '11px' : '10px' },
+  };
+  const jobPicker = (
+    <Autocomplete
+      fullWidth
+      id="mr-job"
+      size={isPhone ? 'medium' : 'small'}
+      options={ticketOptions}
+      value={ticketOptions.find((t) => t.id === jobId) ?? null}
+      onChange={(_, ticket) => setJobId(ticket?.id ?? '')}
+      getOptionLabel={(t) => `${t.id} · ${TICKET_STATUS_META[t.status].label}`}
+      isOptionEqualToValue={(option, value) => option.id === value.id}
+      noOptionsText="ไม่พบ Job"
+      renderInput={(params) => <TextField {...params} placeholder="พิมพ์ค้นหา หรือเลือก Job" sx={pickerSx} />}
+    />
+  );
+  const partPicker = (
+    <Autocomplete
+      fullWidth
+      id="mr-part"
+      size={isPhone ? 'medium' : 'small'}
+      options={parts}
+      value={parts.find((p) => p.id === partId) ?? null}
+      onChange={(_, part) => setPartId(part?.id ?? '')}
+      filterOptions={filterParts}
+      getOptionLabel={(p) => p.name}
+      isOptionEqualToValue={(option, value) => option.id === value.id}
+      noOptionsText="ไม่พบอะไหล่"
+      renderOption={({ key: _key, ...props }, p) => (
+        <li {...props} key={p.id}>
+          <div>
+            {p.name}
+            <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textSecondary }}>
+              {p.code} · คงเหลือ {p.stockQty} {p.unit}
+            </Typography>
+          </div>
+        </li>
+      )}
+      renderInput={(params) => <TextField {...params} placeholder="ชื่อ รหัส หรือบาร์โค้ด" sx={pickerSx} />}
+    />
+  );
 
   const statusBadgeSx = (status: MaterialRequestItem['status']) => ({
     display: 'inline-block',
@@ -528,38 +573,12 @@ export function MaterialRequestView({
           }
         >
             <Box>
-              <Typography id="mr-job-label" sx={labelSx}>Job ที่เกี่ยวข้อง</Typography>
-              <Select
-                fullWidth
-                displayEmpty
-                labelId="mr-job-label"
-                value={jobId}
-                onChange={(e) => setJobId(e.target.value)}
-                sx={inputSx}
-              >
-                <MenuItem value="">เลือก Job</MenuItem>
-                {ticketOptions.map((t) => (
-                  <MenuItem key={t.id} value={t.id}>
-                    {t.id} · {TICKET_STATUS_META[t.status].label}
-                  </MenuItem>
-                ))}
-              </Select>
+              <Typography component="label" htmlFor="mr-job" sx={labelSx}>Job ที่เกี่ยวข้อง</Typography>
+              {jobPicker}
             </Box>
             <Box>
-              <Typography id="mr-part-label" sx={labelSx}>อะไหล่</Typography>
-              <Select
-                fullWidth
-                displayEmpty
-                labelId="mr-part-label"
-                value={partId}
-                onChange={(e) => setPartId(e.target.value)}
-                sx={inputSx}
-              >
-                <MenuItem value="">เลือกอะไหล่</MenuItem>
-                {parts.map((p) => (
-                  <MenuItem key={p.id} value={p.id} sx={{ whiteSpace: 'normal' }}>{p.name}</MenuItem>
-                ))}
-              </Select>
+              <Typography component="label" htmlFor="mr-part" sx={labelSx}>อะไหล่</Typography>
+              {partPicker}
               {selectedPart && (
                 <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: MC_COLORS.textSecondary }}>
                   คงเหลือ {selectedPart.stockQty} {selectedPart.unit} · เกณฑ์ขั้นต่ำ {selectedPart.reorderPoint}{' '}
@@ -619,39 +638,13 @@ export function MaterialRequestView({
           </Grid>
 
           <Grid size={{ xs: 12, sm: 6, lg: 2.2 }}>
-            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>Job</Typography>
-            <Select
-              fullWidth
-              size="small"
-              displayEmpty
-              value={jobId}
-              onChange={(e) => setJobId(e.target.value)}
-              sx={{ borderRadius: '10px' }}
-            >
-              <MenuItem value="">เลือก Job</MenuItem>
-              {ticketOptions.map((t) => (
-                <MenuItem key={t.id} value={t.id}>
-                  {t.id} · {TICKET_STATUS_META[t.status].label}
-                </MenuItem>
-              ))}
-            </Select>
+            <Typography component="label" htmlFor="mr-job" variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>Job</Typography>
+            {jobPicker}
           </Grid>
 
           <Grid size={{ xs: 12, sm: 6, lg: 2.2 }}>
-            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>อะไหล่</Typography>
-            <Select
-              fullWidth
-              size="small"
-              displayEmpty
-              value={partId}
-              onChange={(e) => setPartId(e.target.value)}
-              sx={{ borderRadius: '10px' }}
-            >
-              <MenuItem value="">เลือกอะไหล่</MenuItem>
-              {parts.map((p) => (
-                <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>
-              ))}
-            </Select>
+            <Typography component="label" htmlFor="mr-part" variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>อะไหล่</Typography>
+            {partPicker}
           </Grid>
 
           <Grid size={{ xs: 6, lg: 1.1 }}>

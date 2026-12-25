@@ -325,8 +325,14 @@ export function BranchIssueView({
         return issueMode === 'loan'
           ? 'กรุณาเลือกสถานที่/สาขาที่นำไปทดสอบ'
           : 'กรุณาเลือกสาขาปลายทาง';
+      if (issueMode !== 'assembly' && sourceBranchName === destBranchName)
+        return 'สาขาต้นทางและปลายทางต้องไม่ซ้ำกัน';
     }
-    if (value === 2 && items.length === 0) return 'กรุณาเพิ่มรายการอะไหล่';
+    if (value === 2) {
+      if (items.length === 0) return 'กรุณาเพิ่มรายการอะไหล่';
+      const over = itemLines.find((line) => line.part && line.qty > line.part.stockQty);
+      if (over?.part) return `${over.part.name} มีไม่พอ (คงเหลือ ${over.part.stockQty} ${over.part.unit})`;
+    }
     if (value === 3) {
       if (evidenceFiles.length === 0) return 'กรุณาแนบรูปหลักฐานการส่งออกอย่างน้อย 1 รูป';
       if (evidenceFiles.length > MAX_PHOTOS) return `แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`;
