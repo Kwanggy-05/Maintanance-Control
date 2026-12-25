@@ -9,6 +9,7 @@ export type McRole = keyof McUser['roles'];
 const MC_ROOT = '/dashboard/maintenance-control';
 const TRACKING_PATH = `${MC_ROOT}/tracking`;
 const OVERVIEW_PATH = `${MC_ROOT}/tracking/overview`;
+export const CANCEL_REQUESTS_PATH = `${MC_ROOT}/tracking/cancel-requests`;
 const MATERIAL_REQUEST_PATH = `${MC_ROOT}/material-request`;
 
 export const MC_ROLE_LABELS: Record<McRole, string> = {
@@ -53,6 +54,28 @@ export function hasFullAccess(user: RoleUser | null | undefined): boolean {
 /** Only supervisor/admin may approve, reject or issue material requests. */
 export function canApproveMaterialRequests(user: RoleUser | null | undefined): boolean {
   return hasFullAccess(user);
+}
+
+/** Supervisor cancels a ticket at once, without a request. */
+export function canCancelTicketDirectly(user: RoleUser | null | undefined): boolean {
+  return Boolean(user?.roles.supervisor);
+}
+
+/** Technician or admin (not supervisor) must ask a supervisor to cancel a ticket. */
+export function canRequestTicketCancel(user: RoleUser | null | undefined): boolean {
+  return Boolean(
+    user && !user.roles.supervisor && (user.roles.technician || user.roles.admin)
+  );
+}
+
+/** Supervisor and admin see the cancel requests page. */
+export function canViewCancelRequests(user: RoleUser | null | undefined): boolean {
+  return hasFullAccess(user);
+}
+
+/** Only a supervisor approves or rejects a cancel request; admin only looks. */
+export function canApproveCancelRequests(user: RoleUser | null | undefined): boolean {
+  return Boolean(user?.roles.supervisor);
 }
 
 /** Technician, supervisor or admin may accept and update tickets. */

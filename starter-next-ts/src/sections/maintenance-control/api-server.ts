@@ -5,6 +5,7 @@ import type {
   SparePartItem,
   StockMovement,
   MasterDataItem,
+  CancelRequestItem,
   MaterialRequestItem,
 } from './mock-data';
 import type {
@@ -67,6 +68,10 @@ export function getSpareParts(): Promise<SparePartItem[]> {
 
 export function getStockMovements(): Promise<StockMovement[]> {
   return apiServerFetch<StockMovement[]>('/api/stock-movements');
+}
+
+export function getCancelRequests(): Promise<CancelRequestItem[]> {
+  return apiServerFetch<CancelRequestItem[]>('/api/cancel-requests');
 }
 
 export function getMaterialRequests(): Promise<MaterialRequestItem[]> {

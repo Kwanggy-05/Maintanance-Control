@@ -35,6 +35,7 @@ const STATUS_PILL_CONFIG: { status?: RepairTicket['status']; label: string; colo
   { status: 'done', label: 'ซ่อมเสร็จ', color: '#34d399' },
   { status: 'need_replace', label: 'ต้องเปลี่ยนใหม่', color: '#fb7185' },
   { status: 'waiting_inspect', label: 'รอตรวจรับ', color: '#2dd4bf' },
+  { status: 'pending_cancel', label: 'รออนุมัติยกเลิก', color: '#f87171' },
   { status: 'closed', label: 'ปิดงาน', color: '#4ade80' },
   { status: 'cancelled', label: 'ยกเลิกงาน', color: '#94a3b8' },
 ];

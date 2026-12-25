@@ -501,6 +501,11 @@
   cursor: pointer;
 }
 
+/* Many options: let labels wrap instead of overflowing a phone screen. */
+.segWrap .segBtn {
+  white-space: normal;
+}
+
 .segActive {
   background: #fff;
   color: var(--green-dark);

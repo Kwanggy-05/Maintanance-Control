@@ -21,7 +21,6 @@ import { McTicketTable } from '../../../components/ticket-table';
 import { TicketToolbar } from '../../shared/components/ticket-toolbar';
 import { useMcCurrentUser } from '../../../context/current-user-context';
 import { mcPageRoleLabel, canHandleTickets } from '../../../permissions';
-import { isOpen, inGroup, EMPTY_FILTERS, STATUS_GROUPS, filterTickets } from '../../shared/utils';
 import {
   s,
   MobileFlag,
@@ -29,10 +28,18 @@ import {
   MobilePageHead,
   MobileStatusPill,
 } from '../../../mobile/mobile-ui';
+import {
+  isOpen,
+  inGroup,
+  EMPTY_FILTERS,
+  STATUS_GROUPS,
+  filterTickets,
+  hasCancelRequestBy,
+} from '../../shared/utils';
 
 // ----------------------------------------------------------------------
 
-type Scope = 'all' | 'repairing' | 'reported';
+type Scope = 'all' | 'repairing' | 'reported' | 'cancelRequests';
 
 // Jobs a technician has accepted and not finished; the other statuses can never match.
 const REPAIRING_GROUPS = STATUS_GROUPS.filter(
@@ -65,6 +72,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
       return userId && t.technicianId === userId && groups.some((g) => inGroup(t, g.key));
     }
     if (scope === 'reported') return userId && t.reporterId === userId;
+    if (scope === 'cancelRequests') return hasCancelRequestBy(t, userId);
     return true;
   });
   const searched = filterTickets(scoped, filters);
@@ -147,12 +155,13 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
           ))}
         </div>
 
-        <div className={`${s.seg} ${s.mb12}`} role="group" aria-label="เลือกขอบเขตใบงาน">
+        <div className={`${s.seg} ${s.segWrap} ${s.mb12}`} role="group" aria-label="เลือกขอบเขตใบงาน">
           {(
             [
               { key: 'all' as const, label: 'ใบงานทั้งหมด' },
               { key: 'repairing' as const, label: 'งานซ่อมของฉัน' },
               { key: 'reported' as const, label: 'ใบแจ้งของฉัน' },
+              { key: 'cancelRequests' as const, label: 'คำขอยกเลิกใบงานของฉัน' },
             ] as const
           ).map((item) => (
             <button
@@ -406,6 +415,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
             <ToggleButton value="all">ใบงานทั้งหมด</ToggleButton>
             <ToggleButton value="repairing">งานซ่อมของฉัน</ToggleButton>
             <ToggleButton value="reported">ใบแจ้งของฉัน</ToggleButton>
+            <ToggleButton value="cancelRequests">คำขอยกเลิกใบงานของฉัน</ToggleButton>
           </ToggleButtonGroup>
           <StatusFilter
             tickets={searched}

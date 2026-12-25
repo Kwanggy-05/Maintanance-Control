@@ -7,7 +7,11 @@ import {
   canHandleTickets,
   canAccessMcPath,
   mcPageRoleLabel,
+  canViewCancelRequests,
+  canRequestTicketCancel,
+  canCancelTicketDirectly,
   canApproveMaterialRequests,
+  canApproveCancelRequests,
 } from '../src/sections/maintenance-control/permissions.ts';
 
 const reporter = { roles: { reporter: true, technician: false, supervisor: false, admin: false } };
@@ -32,6 +36,7 @@ const PAGE_PATHS = [
   '/dashboard/maintenance-control/members',
   '/dashboard/maintenance-control/settings',
   '/dashboard/maintenance-control/backup',
+  '/dashboard/maintenance-control/tracking/cancel-requests',
 ];
 
 const TRACKING_PATHS = [
@@ -126,6 +131,40 @@ test('page permission label lists roles allowed on each page', () => {
     mcPageRoleLabel('/dashboard/maintenance-control/settings'),
     'สิทธิ์: Supervisor + Admin'
   );
+});
+
+test('supervisor cancels at once, technician and admin must ask, reporter cannot', () => {
+  assert.equal(canCancelTicketDirectly(supervisor as any), true);
+  assert.equal(canRequestTicketCancel(supervisor as any), false);
+  for (const user of [technician, admin, reporterTechnician]) {
+    assert.equal(canCancelTicketDirectly(user as any), false);
+    assert.equal(canRequestTicketCancel(user as any), true);
+  }
+  assert.equal(canCancelTicketDirectly(reporter as any), false);
+  assert.equal(canRequestTicketCancel(reporter as any), false);
+  // A supervisor who is also a technician still cancels at once.
+  const supervisorTechnician = {
+    roles: { reporter: false, technician: true, supervisor: true, admin: false },
+  };
+  assert.equal(canCancelTicketDirectly(supervisorTechnician as any), true);
+  assert.equal(canRequestTicketCancel(supervisorTechnician as any), false);
+});
+
+test('cancel requests page: supervisor and admin see it, only supervisor decides', () => {
+  const path = '/dashboard/maintenance-control/tracking/cancel-requests';
+  for (const user of [supervisor, admin]) {
+    assert.equal(canViewCancelRequests(user as any), true);
+    assert.equal(canAccessMcPath(user as any, path), true);
+  }
+  for (const user of [reporter, technician, reporterTechnician]) {
+    assert.equal(canViewCancelRequests(user as any), false);
+    assert.equal(canAccessMcPath(user as any, path), false);
+  }
+  assert.deepEqual(mcPageRoles(path), ['supervisor', 'admin']);
+  assert.equal(canApproveCancelRequests(supervisor as any), true);
+  for (const user of [admin, technician, reporter]) {
+    assert.equal(canApproveCancelRequests(user as any), false);
+  }
 });
 
 test('missing user has no access', () => {

@@ -8,6 +8,7 @@ export type StatusGroup =
   | 'repairing'
   | 'waiting_parts'
   | 'waiting_inspect'
+  | 'pending_cancel'
   | 'closed'
   | 'cancelled';
 
@@ -16,6 +17,7 @@ export const STATUS_GROUPS: { key: StatusGroup; label: string }[] = [
   { key: 'repairing', label: 'กำลังซ่อม' },
   { key: 'waiting_parts', label: 'รออะไหล่' },
   { key: 'waiting_inspect', label: 'รอตรวจรับ' },
+  { key: 'pending_cancel', label: 'รออนุมัติยกเลิก' },
   { key: 'closed', label: 'ปิดงาน' },
   { key: 'cancelled', label: 'ยกเลิก' },
 ];
@@ -29,6 +31,7 @@ const GROUP_BY_STATUS: Record<TicketStatus, StatusGroup> = {
   done: 'waiting_inspect',
   need_replace: 'waiting_inspect',
   waiting_inspect: 'waiting_inspect',
+  pending_cancel: 'pending_cancel',
   closed: 'closed',
   cancelled: 'cancelled',
 };
@@ -49,6 +52,7 @@ export function countByGroup(tickets: RepairTicket[]): Record<StatusGroup, numbe
     repairing: 0,
     waiting_parts: 0,
     waiting_inspect: 0,
+    pending_cancel: 0,
     closed: 0,
     cancelled: 0,
   };
@@ -57,6 +61,13 @@ export function countByGroup(tickets: RepairTicket[]): Record<StatusGroup, numbe
   });
   return counts;
 }
+
+/** The latest cancel request on a ticket, if any. */
+export const latestCancelRequest = (ticket: RepairTicket) => ticket.cancelRequests?.at(-1);
+
+/** Tickets the user asked to cancel, whatever the supervisor decided. */
+export const hasCancelRequestBy = (ticket: RepairTicket, userId: string | null | undefined) =>
+  Boolean(userId && ticket.cancelRequests?.some((r) => r.requestedById === userId));
 
 export const isOpen = (ticket: RepairTicket) =>
   ticket.status !== 'closed' && ticket.status !== 'cancelled';

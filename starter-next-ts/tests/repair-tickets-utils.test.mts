@@ -10,6 +10,8 @@ import {
   EMPTY_FILTERS,
   filterTickets,
   parseStatusGroup,
+  hasCancelRequestBy,
+  latestCancelRequest,
 } from '../src/sections/maintenance-control/repair-tickets/shared/utils.ts';
 
 const STATUSES = [
@@ -29,9 +31,31 @@ const tickets = STATUSES.map((status, i) => ({
 
 test('every status is counted in exactly one group', () => {
   assert.deepEqual(countByGroup(tickets), {
-    waiting: 1, repairing: 3, waiting_parts: 1, waiting_inspect: 3, closed: 1, cancelled: 1,
+    waiting: 1, repairing: 3, waiting_parts: 1, waiting_inspect: 3, pending_cancel: 0, closed: 1, cancelled: 1,
   });
   assert.equal(tickets.filter((t) => inGroup(t, 'repairing')).length, 3);
+});
+
+test('a ticket waiting for cancel approval has its own group and stays open', () => {
+  const held = { ...tickets[2], status: 'pending_cancel' };
+  assert.equal(countByGroup([held]).pending_cancel, 1);
+  assert.equal(parseStatusGroup('pending_cancel'), 'pending_cancel');
+  assert.equal(inGroup(held, 'pending_cancel'), true);
+  assert.equal(isOpen(held), true);
+});
+
+test('cancel requests are matched to the user who sent them', () => {
+  const ticket = {
+    cancelRequests: [
+      { id: '1', status: 'rejected', requestedById: '7' },
+      { id: '2', status: 'pending', requestedById: '8' },
+    ],
+  } as any;
+  assert.equal(hasCancelRequestBy(ticket, '7'), true);
+  assert.equal(hasCancelRequestBy(ticket, '9'), false);
+  assert.equal(hasCancelRequestBy(ticket, null), false);
+  assert.equal(hasCancelRequestBy({} as any, '7'), false);
+  assert.equal(latestCancelRequest(ticket)?.id, '2');
 });
 
 test('?status= accepts old status links and ignores junk', () => {

@@ -20,6 +20,7 @@ const LEGEND_ORDER: TicketStatus[] = [
   'waiting_parts',
   'waiting_vendor',
   'done',
+  'pending_cancel',
   'closed',
   'cancelled',
 ];

@@ -109,6 +109,10 @@ export const navData: NavSectionProps['data'] = [
             children: [
               { title: 'ติดตามใบแจ้งซ่อม', path: paths.dashboard.maintenanceControl.tracking },
               { title: 'ภาพรวมงานซ่อม', path: paths.dashboard.maintenanceControl.overview },
+              {
+                title: 'คำขอยกเลิกใบงาน',
+                path: paths.dashboard.maintenanceControl.cancelRequests,
+              },
             ],
           },
           {

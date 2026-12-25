@@ -51,6 +51,7 @@ export type TicketStatus =
   | 'done'
   | 'need_replace'
   | 'waiting_inspect'
+  | 'pending_cancel'
   | 'closed'
   | 'cancelled';
 
@@ -119,6 +120,13 @@ export const TICKET_STATUS_META: Record<
     bgColor: '#ccfbf1',
     textColor: '#0f766e',
     borderColor: '#99f6e4',
+  },
+  pending_cancel: {
+    label: 'รออนุมัติยกเลิก',
+    dotColor: '#dc2626',
+    bgColor: '#fee2e2',
+    textColor: '#b42318',
+    borderColor: '#fecaca',
   },
   closed: {
     label: 'ปิดงาน',

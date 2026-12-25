@@ -40,6 +40,7 @@ export const STATUS_LABELS: Record<RepairTicket['status'], string> = {
   done: 'ดำเนินการซ่อมเรียบร้อย',
   need_replace: 'ต้องเปลี่ยนใหม่',
   waiting_inspect: 'รอตรวจรับ',
+  pending_cancel: 'รออนุมัติยกเลิก',
   closed: 'ปิดงาน',
   cancelled: 'ยกเลิกงาน',
 };

@@ -33,6 +33,11 @@ import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import {
+  canRequestTicketCancel,
+  canCancelTicketDirectly,
+  canApproveCancelRequests,
+} from '../permissions';
+import {
   MC_COLORS,
   mcDarkBtnSx,
   mcPrimaryBtnSx,
@@ -49,7 +54,10 @@ import {
   addRepairDetailLog,
   saveTicketExpenses,
   updateTicketStatus,
+  requestTicketCancel,
+  rejectCancelRequest,
   updateTicketDetails,
+  approveCancelRequest,
   getTicketFormOptions,
   submitRepairToReporter,
   saveReplacementDetails,
@@ -64,7 +72,7 @@ type Props = {
   onUpdated?: (ticket: RepairTicket) => void;
 };
 
-type ActionBusy = 'accept' | 'assign' | 'cancel' | 'status' | null;
+type ActionBusy = 'accept' | 'assign' | 'cancel' | 'review' | 'status' | null;
 
 type RepairWizardStep = 1 | 2 | 3 | 4;
 
@@ -98,6 +106,7 @@ const STATUS_FLOW: Record<TicketStatus, TicketStatus[]> = {
   done: ['repairing', 'need_replace'],
   need_replace: ['repairing', 'done'],
   waiting_inspect: ['repairing'],
+  pending_cancel: [],
   closed: [],
   cancelled: [],
 };
@@ -157,6 +166,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     currentUser && (currentUser.roles.supervisor || currentUser.roles.admin)
   );
   const canWorkRepair = canAccept;
+  // Supervisor cancels at once; technician/admin send a request for a supervisor to approve.
+  const canCancelDirect = canCancelTicketDirectly(currentUser);
+  const canRequestCancel = canRequestTicketCancel(currentUser);
+  const canReviewCancel = canApproveCancelRequests(currentUser);
 
   const prevTicketIdRef = useRef<string | null>(null);
   const closingGalleryRef = useRef<HTMLInputElement>(null);
@@ -310,7 +323,14 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     ticket.closerName || (ticket.technicianName !== '-' ? ticket.technicianName : '') || '-';
   const lastUpdatedAt = ticket.closedAt || ticket.acceptedAt || ticket.createdAt;
   const canAssignNow = canAssign && Boolean(technicianId) && actionBusy !== 'assign';
-  const canCancelNow = canAccept && Boolean(cancelReason.trim()) && actionBusy !== 'cancel';
+  const isOnHold = ticket.status === 'pending_cancel';
+  const pendingCancelRequest = ticket.cancelRequests?.find((r) => r.status === 'pending');
+  const lastCancelRequest = ticket.cancelRequests?.at(-1);
+  const canEditNow = canEdit && !isOnHold;
+  const canCancelNow =
+    (canCancelDirect || canRequestCancel) &&
+    Boolean(cancelReason.trim()) &&
+    actionBusy !== 'cancel';
 
   const addExpenseRow = () => {
     setExpenses((prev) => [
@@ -721,7 +741,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
 
   const handleCancel = async () => {
     if (actionBusy) return;
-    if (!canAccept) {
+    if (!canCancelDirect && !canRequestCancel) {
       setError('ไม่มีสิทธิ์ยกเลิกใบงาน');
       return;
     }
@@ -733,15 +753,70 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     setError(null);
     setSavedNotice(false);
     try {
-      const res = await cancelTicket(ticket.id, cancelReason);
+      if (canCancelDirect) {
+        const res = await cancelTicket(ticket.id, cancelReason);
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        router.refresh();
+        onUpdated?.({ ...ticket, status: 'cancelled', queueNo: null });
+        return;
+      }
+      const res = await requestTicketCancel(ticket.id, cancelReason);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setCancelReason('');
+      router.refresh();
+      onUpdated?.({
+        ...ticket,
+        status: 'pending_cancel',
+        cancelRequests: [...(ticket.cancelRequests ?? []), res.request],
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : canCancelDirect
+            ? 'ยกเลิกใบงานไม่สำเร็จ'
+            : 'ส่งคำขอยกเลิกใบงานไม่สำเร็จ'
+      );
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleReviewCancel = async (decision: 'approve' | 'reject') => {
+    if (actionBusy || !pendingCancelRequest) return;
+    if (!canReviewCancel) {
+      setError('เฉพาะ Supervisor เท่านั้นที่อนุมัติหรือไม่อนุมัติคำขอยกเลิกได้');
+      return;
+    }
+    setActionBusy('review');
+    setError(null);
+    setSavedNotice(false);
+    try {
+      const res =
+        decision === 'approve'
+          ? await approveCancelRequest(pendingCancelRequest.id)
+          : await rejectCancelRequest(pendingCancelRequest.id);
       if (!res.ok) {
         setError(res.error);
         return;
       }
       router.refresh();
-      onUpdated?.({ ...ticket, status: 'cancelled', queueNo: null });
+      onUpdated?.({
+        ...ticket,
+        status: res.status,
+        queueNo: decision === 'approve' ? null : ticket.queueNo,
+        cancelRequests: (ticket.cancelRequests ?? []).map((r) =>
+          r.id === pendingCancelRequest.id ? res.request : r
+        ),
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ยกเลิกใบงานไม่สำเร็จ');
+      setError(err instanceof Error ? err.message : 'บันทึกผลการพิจารณาไม่สำเร็จ');
     } finally {
       setActionBusy(null);
     }
@@ -799,6 +874,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     if (!ticket || saving) return;
     if (!canEdit) {
       setError('ไม่มีสิทธิ์แก้ไขใบงาน (ต้องเป็นช่างผู้ซ่อมหรือ Admin)');
+      return;
+    }
+    if (ticket.status === 'pending_cancel') {
+      setError('ใบงานนี้อยู่ระหว่างรออนุมัติยกเลิก ไม่สามารถแก้ไขได้');
       return;
     }
     if (!form.categoryId) {
@@ -991,7 +1070,9 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               ? 'กรุณารับงานหรือมอบหมายงานก่อน'
               : ticket.status === 'waiting_inspect'
                 ? 'รอผู้แจ้งตรวจรับและลงลายเซ็น'
-                : 'ไม่มีขั้นตอนถัดไป'}
+                : ticket.status === 'pending_cancel'
+                  ? 'รอ Supervisor พิจารณาคำขอยกเลิก'
+                  : 'ไม่มีขั้นตอนถัดไป'}
           </Typography>
         )}
         {canManageStatus &&
@@ -1844,7 +1925,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
           )}
 
           {/* Vendor coordination */}
-          {isOpenTicket && (ticket.status === 'waiting_vendor' || ticket.vendorName) && (
+          {isOpenTicket && !isOnHold && (ticket.status === 'waiting_vendor' || ticket.vendorName) && (
             <Box
               sx={{
                 p: { xs: 2.25, md: 2.75 },
@@ -2156,7 +2237,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
           )}
 
           {/* Supervisor assignment */}
-          {isOpenTicket && (
+          {isOpenTicket && !isOnHold && (
             <Box
               sx={{
                 p: { xs: 2.25, md: 2.75 },
@@ -2373,7 +2454,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   fullWidth
                   value={form.categoryId}
                   onChange={(e) => setForm((prev) => ({ ...prev, categoryId: e.target.value }))}
-                  disabled={!canEdit || optionsLoading}
+                  disabled={!canEditNow || optionsLoading}
                   sx={selectSx}
                 >
                   {options.categories.length === 0 && (
@@ -2393,6 +2474,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 บัญชีนี้ดูข้อมูลได้อย่างเดียว (แก้ไขได้เฉพาะช่างผู้ซ่อมหรือ Admin)
               </Alert>
             )}
+            {canEdit && isOnHold && (
+              <Alert severity="warning" sx={{ mt: 2 }}>
+                ใบงานนี้อยู่ระหว่างรออนุมัติยกเลิก แก้ไขไม่ได้จนกว่า Supervisor จะพิจารณา
+              </Alert>
+            )}
 
             <Grid container spacing={1.75} sx={{ mt: 0.25 }}>
               <Grid size={{ xs: 12, sm: 6 }}>
@@ -2402,7 +2488,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   fullWidth
                   placeholder="-"
                   value={form.deviceName}
-                  disabled={!canEdit}
+                  disabled={!canEditNow}
                   onChange={(e) => setForm((prev) => ({ ...prev, deviceName: e.target.value }))}
                   sx={inputSx}
                 />
@@ -2417,7 +2503,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   options={ALL_BRANCHES}
                   value={form.location || null}
                   inputValue={form.location}
-                  disabled={!canEdit}
+                  disabled={!canEditNow}
                   onInputChange={(_, value) => setForm((prev) => ({ ...prev, location: value }))}
                   renderInput={(params) => (
                     <TextField
@@ -2437,7 +2523,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   fullWidth
                   displayEmpty
                   value={form.zoneId}
-                  disabled={!canEdit || optionsLoading}
+                  disabled={!canEditNow || optionsLoading}
                   onChange={(e) => setForm((prev) => ({ ...prev, zoneId: e.target.value }))}
                   sx={selectSx}
                 >
@@ -2457,7 +2543,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   fullWidth
                   placeholder="เช่น SRM-01"
                   value={form.assetCode}
-                  disabled={!canEdit}
+                  disabled={!canEditNow}
                   onChange={(e) => setForm((prev) => ({ ...prev, assetCode: e.target.value }))}
                   sx={inputSx}
                 />
@@ -2470,7 +2556,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   fullWidth
                   placeholder="เช่น Brake Fault / Motor Trip"
                   value={form.breakdownGroup}
-                  disabled={!canEdit}
+                  disabled={!canEditNow}
                   onChange={(e) => setForm((prev) => ({ ...prev, breakdownGroup: e.target.value }))}
                   sx={inputSx}
                 />
@@ -2481,7 +2567,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   size="small"
                   fullWidth
                   value={form.urgency}
-                  disabled={!canEdit}
+                  disabled={!canEditNow}
                   onChange={(e) => setForm((prev) => ({ ...prev, urgency: e.target.value }))}
                   sx={selectSx}
                 >
@@ -2498,7 +2584,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   multiline
                   minRows={3}
                   value={form.issue}
-                  disabled={!canEdit}
+                  disabled={!canEditNow}
                   onChange={(e) => setForm((prev) => ({ ...prev, issue: e.target.value }))}
                   sx={inputSx}
                 />
@@ -2508,7 +2594,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
             <Button
               fullWidth
               onClick={handleSave}
-              disabled={!canEdit || saving}
+              disabled={!canEditNow || saving}
               sx={{
                 ...mcPrimaryBtnSx,
                 mt: 2,
@@ -2527,7 +2613,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
           </Box>
           )}
 
-          {/* Cancel ticket */}
+          {/* Cancel ticket: supervisor cancels at once, others ask a supervisor */}
           {isOpenTicket && (
             <Box
               sx={{
@@ -2538,52 +2624,140 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               }}
             >
               <Typography sx={{ fontSize: 18, fontWeight: 700, color: '#b42318' }}>
-                ยกเลิกใบงาน
+                {isOnHold
+                  ? 'รออนุมัติยกเลิกใบงาน'
+                  : canRequestCancel
+                    ? 'ส่งคำขอยกเลิกใบงาน'
+                    : 'ยกเลิกใบงาน'}
               </Typography>
-              <Typography sx={{ fontSize: 12.5, color: '#b42318', mt: 0.5, mb: 1.75 }}>
-                ใบงานจะไม่ถูกลบ และระบบจะบันทึกผู้ยกเลิก วันเวลา และเหตุผลไว้ในประวัติ
-              </Typography>
-              <Typography
-                sx={{ fontSize: 14, fontWeight: 700, color: MC_COLORS.textPrimary, mb: 0.75 }}
-              >
-                เหตุผลการยกเลิก
-              </Typography>
-              <TextField
-                fullWidth
-                multiline
-                minRows={3}
-                placeholder="ระบุเหตุผลการยกเลิกงาน"
-                value={cancelReason}
-                disabled={!canAccept}
-                onChange={(e) => setCancelReason(e.target.value)}
-                sx={inputSx}
-              />
-              <Button
-                fullWidth
-                onClick={handleCancel}
-                disabled={!canCancelNow}
-                sx={{
-                  mt: 1.75,
-                  py: 1.35,
-                  borderRadius: '10px',
-                  fontSize: 15,
-                  fontWeight: 700,
-                  boxShadow: 'none',
-                  bgcolor: canCancelNow ? '#b42318' : '#e3efe7',
-                  color: canCancelNow ? '#ffffff' : '#2f5543',
-                  '&:hover': {
-                    bgcolor: canCancelNow ? '#971b12' : '#e3efe7',
-                    boxShadow: 'none',
-                  },
-                  '&.Mui-disabled': {
-                    bgcolor: '#e3efe7',
-                    color: '#2f5543',
-                    opacity: 1,
-                  },
-                }}
-              >
-                {actionBusy === 'cancel' ? 'กำลังยกเลิก...' : 'ยืนยันยกเลิกงาน'}
-              </Button>
+
+              {isOnHold ? (
+                <>
+                  <Typography sx={{ fontSize: 12.5, color: '#b42318', mt: 0.5, mb: 1.5 }}>
+                    ใบงานถูกพักไว้ระหว่างรอ Supervisor พิจารณา อนุมัติแล้วใบงานจะเป็น
+                    &quot;ยกเลิกงาน&quot; ไม่อนุมัติจะกลับไปดำเนินการซ่อมต่อในสถานะเดิม
+                  </Typography>
+                  {pendingCancelRequest && (
+                    <Box
+                      sx={{
+                        p: 1.5,
+                        borderRadius: '12px',
+                        bgcolor: '#ffffff',
+                        border: '1px solid #f3c9c9',
+                      }}
+                    >
+                      <Typography sx={fieldLabelSx}>เหตุผลที่ขอยกเลิก</Typography>
+                      <Typography sx={{ ...fieldValueSx, whiteSpace: 'pre-wrap' }}>
+                        {pendingCancelRequest.reason}
+                      </Typography>
+                      <Typography sx={{ mt: 1, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                        ส่งโดย {pendingCancelRequest.requestedByName} ·{' '}
+                        {pendingCancelRequest.requestedAt} · สถานะก่อนพัก{' '}
+                        {TICKET_STATUS_META[pendingCancelRequest.previousStatus].label}
+                      </Typography>
+                    </Box>
+                  )}
+                  {canReviewCancel ? (
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ mt: 1.75 }}>
+                      <Button
+                        fullWidth
+                        onClick={() => handleReviewCancel('approve')}
+                        disabled={!pendingCancelRequest || actionBusy === 'review'}
+                        sx={{
+                          py: 1.25,
+                          borderRadius: '10px',
+                          fontSize: 15,
+                          fontWeight: 700,
+                          bgcolor: '#b42318',
+                          color: '#ffffff',
+                          '&:hover': { bgcolor: '#971b12' },
+                          '&.Mui-disabled': { bgcolor: '#e3efe7', color: '#2f5543' },
+                        }}
+                      >
+                        {actionBusy === 'review' ? 'กำลังบันทึก...' : 'อนุมัติยกเลิก'}
+                      </Button>
+                      <Button
+                        fullWidth
+                        onClick={() => handleReviewCancel('reject')}
+                        disabled={!pendingCancelRequest || actionBusy === 'review'}
+                        sx={{ ...mcOutlinedBtnSx, py: 1.25, fontSize: 15 }}
+                      >
+                        ไม่อนุมัติ
+                      </Button>
+                    </Stack>
+                  ) : (
+                    <Typography sx={{ mt: 1.5, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                      รอ Supervisor อนุมัติหรือไม่อนุมัติคำขอนี้
+                    </Typography>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Typography sx={{ fontSize: 12.5, color: '#b42318', mt: 0.5, mb: 1.75 }}>
+                    {canCancelDirect
+                      ? 'Supervisor ยกเลิกได้ทันที ใบงานจะไม่ถูกลบ และระบบจะบันทึกผู้ยกเลิก วันเวลา และเหตุผลไว้ในประวัติ'
+                      : canRequestCancel
+                        ? 'คำขอจะถูกส่งให้ Supervisor อนุมัติก่อน ระหว่างรออนุมัติใบงานจะถูกพักไว้'
+                        : 'เฉพาะ Supervisor ยกเลิกใบงานได้ทันที ช่างผู้ซ่อมหรือ Admin ส่งคำขอยกเลิกได้'}
+                  </Typography>
+                  {lastCancelRequest?.status === 'rejected' && (
+                    <Alert severity="info" sx={{ mb: 1.5 }}>
+                      คำขอยกเลิกครั้งล่าสุดไม่ได้รับอนุมัติ
+                      {lastCancelRequest.reviewedByName
+                        ? ` โดย ${lastCancelRequest.reviewedByName}`
+                        : ''}
+                      {lastCancelRequest.reviewedAt ? ` (${lastCancelRequest.reviewedAt})` : ''}
+                    </Alert>
+                  )}
+                  <Typography
+                    sx={{ fontSize: 14, fontWeight: 700, color: MC_COLORS.textPrimary, mb: 0.75 }}
+                  >
+                    เหตุผลการยกเลิก
+                  </Typography>
+                  <TextField
+                    fullWidth
+                    multiline
+                    minRows={3}
+                    placeholder="ระบุเหตุผลการยกเลิกงาน"
+                    value={cancelReason}
+                    disabled={!canCancelDirect && !canRequestCancel}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    sx={inputSx}
+                  />
+                  <Button
+                    fullWidth
+                    onClick={handleCancel}
+                    disabled={!canCancelNow}
+                    sx={{
+                      mt: 1.75,
+                      py: 1.35,
+                      borderRadius: '10px',
+                      fontSize: 15,
+                      fontWeight: 700,
+                      boxShadow: 'none',
+                      bgcolor: canCancelNow ? '#b42318' : '#e3efe7',
+                      color: canCancelNow ? '#ffffff' : '#2f5543',
+                      '&:hover': {
+                        bgcolor: canCancelNow ? '#971b12' : '#e3efe7',
+                        boxShadow: 'none',
+                      },
+                      '&.Mui-disabled': {
+                        bgcolor: '#e3efe7',
+                        color: '#2f5543',
+                        opacity: 1,
+                      },
+                    }}
+                  >
+                    {actionBusy === 'cancel'
+                      ? canCancelDirect
+                        ? 'กำลังยกเลิก...'
+                        : 'กำลังส่งคำขอ...'
+                      : canCancelDirect
+                        ? 'ยืนยันยกเลิกงาน'
+                        : 'ส่งคำขอยกเลิกใบงาน'}
+                  </Button>
+                </>
+              )}
             </Box>
           )}
 

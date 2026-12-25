@@ -1,3 +1,4 @@
+import type { CancelRequestItem } from './mock-data';
 import type {
   MemberFormInput,
   StockReportData,
@@ -67,8 +68,31 @@ export function assignTicket(
   );
 }
 
+/** Supervisor only: cancels at once. */
 export function cancelTicket(ticketNo: string, reason: string): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>(`${ticketPath(ticketNo)}/cancel`, jsonInit('POST', { reason }));
+}
+
+/** Technician/admin: asks a supervisor to cancel; the ticket waits as pending_cancel. */
+export function requestTicketCancel(ticketNo: string, reason: string): Promise<ActionResultLike> {
+  return apiFetch<ActionResultLike>(
+    `${ticketPath(ticketNo)}/cancel-request`,
+    jsonInit('POST', { reason })
+  );
+}
+
+const cancelRequestPath = (id: string) => `/api/cancel-requests/${encodeURIComponent(id)}`;
+
+export function getCancelRequests(): Promise<CancelRequestItem[]> {
+  return apiFetch<CancelRequestItem[]>('/api/cancel-requests');
+}
+
+export function approveCancelRequest(id: string): Promise<ActionResultLike> {
+  return apiFetch<ActionResultLike>(`${cancelRequestPath(id)}/approve`, { method: 'POST' });
+}
+
+export function rejectCancelRequest(id: string): Promise<ActionResultLike> {
+  return apiFetch<ActionResultLike>(`${cancelRequestPath(id)}/reject`, { method: 'POST' });
 }
 
 export function saveTicketExpenses(

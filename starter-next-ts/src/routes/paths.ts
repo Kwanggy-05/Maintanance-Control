@@ -54,6 +54,7 @@ export const paths = {
       root: `${ROOTS.DASHBOARD}/maintenance-control`,
       tracking: `${ROOTS.DASHBOARD}/maintenance-control/tracking`,
       overview: `${ROOTS.DASHBOARD}/maintenance-control/tracking/overview`,
+      cancelRequests: `${ROOTS.DASHBOARD}/maintenance-control/tracking/cancel-requests`,
       report: `${ROOTS.DASHBOARD}/maintenance-control/report`,
       realtimeReport: `${ROOTS.DASHBOARD}/maintenance-control/report/realtime-report`,
       history: `${ROOTS.DASHBOARD}/maintenance-control/report/history`,

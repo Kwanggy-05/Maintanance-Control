@@ -27,6 +27,7 @@ const SEGMENT_COLORS: Record<StatusGroup, string> = {
   repairing: '#60a5fa',
   waiting_parts: '#fb923c',
   waiting_inspect: '#2dd4bf',
+  pending_cancel: '#f87171',
   closed: '#4ade80',
   cancelled: '#94a3b8',
 };

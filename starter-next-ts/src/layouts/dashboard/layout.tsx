@@ -113,7 +113,13 @@ export function DashboardLayout({
                         onOpenNewTicket();
                       },
                     }
-                  : child
+                  : {
+                      ...child,
+                      // Nested menus (e.g. tracking > cancel requests) follow the same rules.
+                      children: child.children?.filter(
+                        (grandchild) => !restrict || canAccessMcPath(mcUser, grandchild.path)
+                      ),
+                    }
               ),
           }))
           .filter((item) => !restrict || !item.children || item.children.length > 0),
