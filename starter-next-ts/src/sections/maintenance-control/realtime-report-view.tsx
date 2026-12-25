@@ -16,7 +16,10 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
 
+import { fThaiDate } from 'src/utils/format-time';
+
 import { Iconify } from 'src/components/iconify';
+import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
 import { type RepairTicket } from './mock-data';
 import { saveManpowerSettings } from './api-client';
@@ -207,7 +210,7 @@ export function RealtimeReportView({
       ? formatThaiMonth(reportMonth)
       : reportPeriod === 'range'
         ? reportFrom || reportTo
-          ? `${reportFrom || '...'} – ${reportTo || '...'}`
+          ? `${fThaiDate(reportFrom) || '...'} – ${fThaiDate(reportTo) || '...'}`
           : 'ทุกช่วงวันที่'
         : 'ทุกช่วงเวลา';
   const reportSectionLabel =
@@ -510,12 +513,12 @@ export function RealtimeReportView({
                 <label className={s.fieldLabel} htmlFor="mc-rt-month">
                   เดือน
                 </label>
-                <input
+                <ThaiDatePicker
+                  mode="month"
                   id="mc-rt-month"
                   className={s.input}
-                  type="month"
                   value={month}
-                  onChange={(e) => setMonth(e.target.value)}
+                  onChange={setMonth}
                 />
               </div>
               <div className={s.field}>
@@ -793,29 +796,29 @@ export function RealtimeReportView({
                 ))}
               </select>
               {reportPeriod === 'monthly' && (
-                <input
+                <ThaiDatePicker
+                  mode="month"
                   className={s.miniInput}
-                  type="month"
                   aria-label="เดือนของเอกสารรายงาน"
                   value={reportMonth}
-                  onChange={(e) => setReportMonth(e.target.value)}
+                  onChange={setReportMonth}
                 />
               )}
               {reportPeriod === 'range' && (
                 <>
-                  <input
+                  <ThaiDatePicker
                     className={s.miniInput}
-                    type="date"
                     aria-label="จากวันที่"
+                    clearable
                     value={reportFrom}
-                    onChange={(e) => setReportFrom(e.target.value)}
+                    onChange={setReportFrom}
                   />
-                  <input
+                  <ThaiDatePicker
                     className={s.miniInput}
-                    type="date"
                     aria-label="ถึงวันที่"
+                    clearable
                     value={reportTo}
-                    onChange={(e) => setReportTo(e.target.value)}
+                    onChange={setReportTo}
                   />
                 </>
               )}
@@ -1047,11 +1050,11 @@ export function RealtimeReportView({
             <MenuItem value="yearly">รายปี</MenuItem>
           </Select>
 
-          <TextField
+          <ThaiDatePicker
+            mode="month"
             size="small"
-            type="month"
             value={month}
-            onChange={(e) => setMonth(e.target.value)}
+            onChange={setMonth}
             sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
           />
 
@@ -1410,33 +1413,31 @@ export function RealtimeReportView({
               <MenuItem value="range">ช่วงวันที่</MenuItem>
             </Select>
             {reportPeriod === 'monthly' && (
-              <TextField
+              <ThaiDatePicker
+                mode="month"
                 size="small"
-                type="month"
                 value={reportMonth}
-                onChange={(e) => setReportMonth(e.target.value)}
+                onChange={setReportMonth}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
               />
             )}
             {reportPeriod === 'range' && (
               <>
-                <TextField
+                <ThaiDatePicker
                   size="small"
-                  type="date"
                   label="จากวันที่"
+                  clearable
                   value={reportFrom}
-                  onChange={(e) => setReportFrom(e.target.value)}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                  onChange={setReportFrom}
+                                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
                 />
-                <TextField
+                <ThaiDatePicker
                   size="small"
-                  type="date"
                   label="ถึงวันที่"
+                  clearable
                   value={reportTo}
-                  onChange={(e) => setReportTo(e.target.value)}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+                  onChange={setReportTo}
+                                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
                 />
               </>
             )}

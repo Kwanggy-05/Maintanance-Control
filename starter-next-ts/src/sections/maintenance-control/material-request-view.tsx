@@ -134,16 +134,9 @@ export function MaterialRequestView({
       return;
     }
     setRequests((prev) =>
-      prev.map((item) =>
-        item.id === requestNo ? { ...item, status: res.status, erpDocNo: res.erpDocNo } : item
-      )
+      prev.map((item) => (item.id === requestNo ? { ...item, status: res.status } : item))
     );
-    setToast(
-      `อนุมัติและเบิก ERP ${requestNo} แล้ว · อัปเดต ${res.ticketNo} (+฿${res.partsCostAdded.toLocaleString(
-        'th-TH',
-        { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-      )}${res.ticketStatus === 'repairing' ? ' · กลับสู่กำลังซ่อม' : ''})`
-    );
+    setToast(`อนุมัติ ${requestNo} แล้ว · กดปุ่ม "เบิก ERP" เพื่อตัดสต๊อก`);
     router.refresh();
   };
 
@@ -259,7 +252,7 @@ export function MaterialRequestView({
             onClick={() => handleApprove(row.id)}
             sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
           >
-            อนุมัติ + เบิก ERP
+            อนุมัติ
           </Button>
           <Button
             size="small"
@@ -271,23 +264,14 @@ export function MaterialRequestView({
         </>
       )}
       {row.status === 'อนุมัติแล้ว' && (
-        <>
-          <Button
-            size="small"
-            startIcon={isPhone && <Iconify icon="mc:box" />}
-            onClick={() => handleIssue(row.id)}
-            sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
-          >
-            เบิก ERP / ตัดสต๊อก
-          </Button>
-          <Button
-            size="small"
-            onClick={() => handleReject(row.id)}
-            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
-          >
-            ปฏิเสธ
-          </Button>
-        </>
+        <Button
+          size="small"
+          startIcon={isPhone && <Iconify icon="mc:box" />}
+          onClick={() => handleIssue(row.id)}
+          sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+        >
+          เบิก ERP / ตัดสต๊อก
+        </Button>
       )}
     </Stack>
   );
@@ -365,6 +349,11 @@ export function MaterialRequestView({
     },
   ];
 
+  // The API lists oldest first; show the newest on top so a new request is never buried on a later page.
+  const sortedRequests = [...requests].sort((a, b) =>
+    b.id.localeCompare(a.id, undefined, { numeric: true })
+  );
+
   const visibleColumns = canApprove
     ? columns
     : columns.filter((column) => column.field !== 'actions');
@@ -372,9 +361,7 @@ export function MaterialRequestView({
   if (isPhone) {
     const countOf = (status: MaterialRequestItem['status']) =>
       requests.filter((r) => r.status === status).length;
-    const cards = requests
-      .filter((r) => !statusFilter || r.status === statusFilter)
-      .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
+    const cards = sortedRequests.filter((r) => !statusFilter || r.status === statusFilter);
     // Approving the last card of a filtered page can leave that page empty.
     const page = Math.min(cardPage, Math.max(0, Math.ceil(cards.length / CARDS_PER_PAGE) - 1));
     const selectedPart = parts.find((p) => p.id === partId);
@@ -693,7 +680,7 @@ export function MaterialRequestView({
         </Box>
 
         <DataGrid
-          rows={requests}
+          rows={sortedRequests}
           columns={visibleColumns}
           getRowId={(row) => row.id}
           autoHeight

@@ -22,6 +22,7 @@ import Typography from '@mui/material/Typography';
 import Autocomplete from '@mui/material/Autocomplete';
 
 import { Iconify } from 'src/components/iconify';
+import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
 import { s } from '../mobile/mobile-ui';
 import { ALL_BRANCHES } from '../branches';
@@ -1967,13 +1968,14 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <Typography sx={fieldLabelSx}>วันที่นัดหมาย</Typography>
-                  <TextField
+                  <ThaiDatePicker
+                    mode="datetime"
                     size="small"
                     fullWidth
-                    type="datetime-local"
+                    clearable
                     value={vendorAppointmentAt}
                     disabled={!canWorkRepair}
-                    onChange={(e) => setVendorAppointmentAt(e.target.value)}
+                    onChange={setVendorAppointmentAt}
                     sx={inputSx}
                   />
                   {ticket.vendorAppointmentAt && (

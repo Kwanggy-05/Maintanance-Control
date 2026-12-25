@@ -26,7 +26,10 @@ import Typography from '@mui/material/Typography';
 import Autocomplete from '@mui/material/Autocomplete';
 import useMediaQuery from '@mui/material/useMediaQuery';
 
+import { fThaiDate } from 'src/utils/format-time';
+
 import { Iconify } from 'src/components/iconify';
+import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
 import { McPageShell } from './components/mc-shell';
 import { SignaturePad } from './components/signature-pad';
@@ -1123,12 +1126,12 @@ export function BranchIssueView({
             </Grid>
             <Grid size={{ xs: 12, md: 3 }}>
               <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>วันที่และเวลานำสินค้าออก</Typography>
-              <TextField
+              <ThaiDatePicker
+                mode="datetime"
                 fullWidth
                 size="small"
-                type="datetime-local"
                 value={transferAt}
-                onChange={(e) => setTransferAt(e.target.value)}
+                onChange={setTransferAt}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
               />
             </Grid>
@@ -1230,7 +1233,7 @@ export function BranchIssueView({
                 value: `฿${formatBaht(line.amount)}`,
               })),
               { key: 'total', label: `มูลค่ารวม (${totalQty} หน่วย)`, value: `฿${formatBaht(totalAmount)}` },
-              { key: 'time', label: 'วันที่นำสินค้าออก', value: transferAt.replace('T', ' ') },
+              { key: 'time', label: 'วันที่นำสินค้าออก', value: fThaiDate(transferAt) },
               { key: 'photos', label: 'หลักฐานรูปภาพ', value: `${evidenceFiles.length} รูป` },
               { key: 'sender', label: 'ผู้จัดส่ง', value: senderName || '-' },
               { key: 'receiver', label: 'ผู้รับปลายทาง', value: receiverName || '-' },
@@ -1493,40 +1496,37 @@ export function BranchIssueView({
 )}
 
             {reportPeriod === 'day' && (
-              <TextField
+              <ThaiDatePicker
                 size="small"
-                type="date"
                 value={reportDate}
-                onChange={(e) => setReportDate(e.target.value)}
+                onChange={setReportDate}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
               />
             )}
             {(reportPeriod === 'monthly' || reportPeriod === 'years') && (
-              <TextField
+              <ThaiDatePicker
+                mode="month"
                 size="small"
-                type="month"
                 value={reportMonth}
-                onChange={(e) => setReportMonth(e.target.value)}
+                onChange={setReportMonth}
                 sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
               />
             )}
             {reportPeriod === 'custom' && (
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} alignItems={{ sm: 'center' }}>
-                <TextField
+                <ThaiDatePicker
                   size="small"
-                  type="date"
                   value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
+                  onChange={setDateFrom}
                   sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
                 />
                 <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
                   ถึง
                 </Typography>
-                <TextField
+                <ThaiDatePicker
                   size="small"
-                  type="date"
                   value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
+                  onChange={setDateTo}
                   sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
                 />
               </Stack>

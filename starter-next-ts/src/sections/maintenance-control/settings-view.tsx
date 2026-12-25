@@ -19,6 +19,9 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 
+import { fThaiDate } from 'src/utils/format-time';
+
+import { ThaiDatePicker } from 'src/components/thai-date-picker';
 import { Iconify, type IconifyName } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
@@ -309,7 +312,7 @@ export function SettingsView({
       headerName: 'ประกัน',
       flex: 0.85,
       minWidth: 105,
-      renderCell: ({ row }) => row.warrantyEnd || '-',
+      renderCell: ({ row }) => fThaiDate(row.warrantyEnd) || '-',
     },
   ];
 
@@ -336,7 +339,7 @@ export function SettingsView({
       headerName: 'กำหนดถัดไป',
       flex: 0.85,
       minWidth: 110,
-      renderCell: ({ row }) => row.nextDue || '-',
+      renderCell: ({ row }) => fThaiDate(row.nextDue) || '-',
     },
     {
       field: 'checklist',
@@ -436,8 +439,8 @@ export function SettingsView({
         ],
         status: asset.warrantyEnd
           ? asset.warrantyEnd < today
-            ? { label: `หมดประกัน ${asset.warrantyEnd}`, tone: 'red' }
-            : { label: `ประกันถึง ${asset.warrantyEnd}`, tone: 'green' }
+            ? { label: `หมดประกัน ${fThaiDate(asset.warrantyEnd)}`, tone: 'red' }
+            : { label: `ประกันถึง ${fThaiDate(asset.warrantyEnd)}`, tone: 'green' }
           : undefined,
       }));
     if (tab === 'pm')
@@ -446,7 +449,7 @@ export function SettingsView({
         badge: plan.asset,
         title: plan.name,
         lines: [
-          { icon: 'mc:refresh', text: `ทุก ${plan.frequency} วัน · กำหนดถัดไป ${plan.nextDue || '-'}` },
+          { icon: 'mc:refresh', text: `ทุก ${plan.frequency} วัน · กำหนดถัดไป ${fThaiDate(plan.nextDue) || '-'}` },
           { text: plan.checklist },
         ],
         status: plan.nextDue && plan.nextDue <= today ? { label: 'ถึงกำหนดแล้ว', tone: 'red' } : undefined,
@@ -741,12 +744,12 @@ export function SettingsView({
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>สิ้นสุดประกัน</Typography>
-                <TextField
+                <ThaiDatePicker
                   fullWidth
                   size="small"
-                  type="date"
+                  clearable
                   value={warrantyEnd}
-                  onChange={(e) => setWarrantyEnd(e.target.value)}
+                  onChange={setWarrantyEnd}
                   sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
                 />
               </Grid>
@@ -847,12 +850,11 @@ export function SettingsView({
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>กำหนดครั้งถัดไป</Typography>
-                <TextField
+                <ThaiDatePicker
                   fullWidth
                   size="small"
-                  type="date"
                   value={pmNextDue}
-                  onChange={(e) => setPmNextDue(e.target.value)}
+                  onChange={setPmNextDue}
                   sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
                 />
               </Grid>
