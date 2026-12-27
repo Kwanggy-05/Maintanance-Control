@@ -2,8 +2,8 @@ import { CONFIG } from 'src/global-config';
 
 import { CancelRequestsView } from 'src/sections/maintenance-control/cancel-requests-view';
 import {
+  requireAdminPage,
   getCancelRequests,
-  requireFullAccessPage,
 } from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
@@ -13,7 +13,7 @@ export const metadata = {
 };
 
 export default async function Page() {
-  await requireFullAccessPage();
+  await requireAdminPage();
   const requests = await getCancelRequests();
   return <CancelRequestsView initialRequests={requests} />;
 }

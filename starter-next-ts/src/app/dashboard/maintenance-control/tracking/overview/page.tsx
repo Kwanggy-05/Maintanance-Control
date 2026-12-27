@@ -1,3 +1,5 @@
+import { paths } from 'src/routes/paths';
+
 import { CONFIG } from 'src/global-config';
 
 import { RepairTicketsView } from 'src/sections/maintenance-control/repair-tickets/repair-tickets-view';
@@ -5,6 +7,7 @@ import {
   getTickets,
   getDbStatus,
   getSpareParts,
+  requirePageAccess,
 } from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
@@ -14,6 +17,7 @@ export const metadata = {
 };
 
 export default async function Page() {
+  await requirePageAccess(paths.dashboard.maintenanceControl.overview);
   const [tickets, parts, dbStatus] = await Promise.all([
     getTickets(),
     getSpareParts().catch(() => []),

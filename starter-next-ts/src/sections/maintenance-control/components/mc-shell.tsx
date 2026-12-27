@@ -4,10 +4,9 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
-import { usePathname } from 'src/routes/hooks';
-
 import { MC_COLORS } from '../theme';
-import { mcPageRoleLabel } from '../permissions';
+import { mcUserRoleLabel } from '../permissions';
+import { useMcCurrentUser } from '../context/current-user-context';
 
 // ----------------------------------------------------------------------
 
@@ -45,7 +44,7 @@ export function McPageShell({
   children,
   hideHeader = false,
 }: McPageShellProps) {
-  const pathname = usePathname();
+  const currentUser = useMcCurrentUser();
 
   return (
     <Box
@@ -106,7 +105,7 @@ export function McPageShell({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {mcPageRoleLabel(pathname)}
+                {mcUserRoleLabel(currentUser)}
               </Box>
             </Stack>
           </Stack>

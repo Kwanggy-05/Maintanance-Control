@@ -9,8 +9,6 @@ import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
-import { usePathname } from 'src/routes/hooks';
-
 import { Iconify } from 'src/components/iconify';
 
 import { TrackingKpis } from './components/tracking-kpis';
@@ -20,7 +18,11 @@ import { mcCardSx , TICKET_STATUS_META } from '../../../theme';
 import { McTicketTable } from '../../../components/ticket-table';
 import { TicketToolbar } from '../../shared/components/ticket-toolbar';
 import { useMcCurrentUser } from '../../../context/current-user-context';
-import { mcPageRoleLabel, canHandleTickets } from '../../../permissions';
+import {
+  mcUserRoleLabel,
+  canHandleTickets,
+  canAssignTickets,
+} from '../../../permissions';
 import {
   s,
   MobileFlag,
@@ -56,9 +58,9 @@ type Props = {
 export function TrackingView({ tickets, status, onStatusChange, onSelect }: Props) {
   const user = useMcCurrentUser();
   const userId = user && String(user.id);
-  const pathname = usePathname();
   const isMobile = useIsMobile();
   const canHandle = canHandleTickets(user);
+  const canAssign = canAssignTickets(user);
   const [scope, setScope] = useState<Scope>('all');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -130,7 +132,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
                 <span className={s.liveDot} />
                 อัปเดตทุก 15 วินาที
               </MobileFlag>
-              <MobileFlag tone="yellow">{mcPageRoleLabel(pathname)}</MobileFlag>
+              <MobileFlag tone="yellow">{mcUserRoleLabel(user)}</MobileFlag>
             </>
           }
         />
@@ -258,9 +260,14 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
               const group = STATUS_GROUPS.find((g) => inGroup(ticket, g.key)) ?? STATUS_GROUPS[0];
               const open = isOpen(ticket);
               const carried = Boolean(ticket.carriedOver) && open;
-              const canAct = canHandle && open;
-              const actionLabel =
-                ticket.status === 'waiting' ? 'รับงาน' : open ? 'อัปเดตงาน' : 'ดูสถานะ';
+              const canAct = open && (canHandle || canAssign);
+              const actionLabel = canHandle
+                ? ticket.status === 'waiting'
+                  ? 'รับงาน'
+                  : 'อัปเดตงาน'
+                : canAct
+                  ? 'มอบหมาย'
+                  : 'ดูสถานะ';
               return (
                 <article
                   key={ticket.id}

@@ -2,14 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  hasFullAccess,
+  isAdmin,
   mcPageRoles,
-  canHandleTickets,
+  canIssueBranch,
+  canAssignTickets,
   canAccessMcPath,
-  mcPageRoleLabel,
+  canHandleTickets,
+  hasFullAccess,
+  mcUserRoleLabel,
   canViewCancelRequests,
   canRequestTicketCancel,
   canCancelTicketDirectly,
+  canCreateMaterialRequests,
   canApproveMaterialRequests,
   canApproveCancelRequests,
 } from '../src/sections/maintenance-control/permissions.ts';
@@ -24,152 +28,188 @@ const reporterTechnician = {
 const reporterSupervisor = {
   roles: { reporter: true, technician: false, supervisor: true, admin: false },
 };
-
-const PAGE_PATHS = [
-  '/dashboard/maintenance-control/report/realtime-report',
-  '/dashboard/maintenance-control/report/history',
-  '/dashboard/maintenance-control/report/tv-realtime',
-  '/dashboard/maintenance-control/material-request',
-  '/dashboard/maintenance-control/report/intelligence',
-  '/dashboard/maintenance-control/branch-issue',
-  '/dashboard/maintenance-control/spare-parts',
-  '/dashboard/maintenance-control/members',
-  '/dashboard/maintenance-control/settings',
-  '/dashboard/maintenance-control/backup',
-  '/dashboard/maintenance-control/tracking/cancel-requests',
-];
+const supervisorTechnician = {
+  roles: { reporter: false, technician: true, supervisor: true, admin: false },
+};
 
 const TRACKING_PATHS = [
   '/dashboard/maintenance-control',
   '/dashboard/maintenance-control/tracking',
+];
+const OFFICE_PATHS = [
   '/dashboard/maintenance-control/tracking/overview',
+  '/dashboard/maintenance-control/material-request',
+  '/dashboard/maintenance-control/report',
+  '/dashboard/maintenance-control/report/realtime-report',
+  '/dashboard/maintenance-control/report/tv-realtime',
+  '/dashboard/maintenance-control/report/intelligence',
+];
+const TECHNICIAN_ADMIN_PATHS = [
+  '/dashboard/maintenance-control/report/history',
+  '/dashboard/maintenance-control/branch-issue',
+];
+const ADMIN_PATHS = [
+  '/dashboard/maintenance-control/tracking/cancel-requests',
+  '/dashboard/maintenance-control/spare-parts',
+  '/dashboard/maintenance-control/members',
+  '/dashboard/maintenance-control/settings',
+  '/dashboard/maintenance-control/backup',
 ];
 
-test('supervisor and admin have full access and can approve material requests', () => {
-  for (const user of [supervisor, admin]) {
-    assert.equal(hasFullAccess(user as any), true);
-    assert.equal(canApproveMaterialRequests(user as any), true);
-    assert.equal(canHandleTickets(user as any), true);
-    for (const path of PAGE_PATHS) {
-      assert.equal(canAccessMcPath(user as any, path), true, path);
-    }
+test('admin can do everything', () => {
+  assert.equal(isAdmin(admin as any), true);
+  assert.equal(hasFullAccess(admin as any), true);
+  assert.equal(canApproveMaterialRequests(admin as any), true);
+  assert.equal(canCreateMaterialRequests(admin as any), true);
+  assert.equal(canIssueBranch(admin as any), true);
+  assert.equal(canAssignTickets(admin as any), true);
+  assert.equal(canHandleTickets(admin as any), true);
+  assert.equal(canCancelTicketDirectly(admin as any), true);
+  assert.equal(canRequestTicketCancel(admin as any), false);
+  assert.equal(canViewCancelRequests(admin as any), true);
+  assert.equal(canApproveCancelRequests(admin as any), true);
+  for (const path of [
+    '#new-ticket',
+    ...TRACKING_PATHS,
+    ...OFFICE_PATHS,
+    ...TECHNICIAN_ADMIN_PATHS,
+    ...ADMIN_PATHS,
+  ]) {
+    assert.equal(canAccessMcPath(admin as any, path), true, path);
   }
 });
 
-test('reporter only sees new ticket and tracking', () => {
+test('reporter only creates tickets and views the tracking queue', () => {
+  assert.equal(isAdmin(reporter as any), false);
   assert.equal(hasFullAccess(reporter as any), false);
   assert.equal(canApproveMaterialRequests(reporter as any), false);
+  assert.equal(canCreateMaterialRequests(reporter as any), false);
+  assert.equal(canIssueBranch(reporter as any), false);
+  assert.equal(canAssignTickets(reporter as any), false);
   assert.equal(canHandleTickets(reporter as any), false);
+  assert.equal(canCancelTicketDirectly(reporter as any), false);
+  assert.equal(canRequestTicketCancel(reporter as any), false);
   assert.equal(canAccessMcPath(reporter as any, '#new-ticket'), true);
   for (const path of TRACKING_PATHS) {
     assert.equal(canAccessMcPath(reporter as any, path), true, path);
   }
-  for (const path of PAGE_PATHS) {
+  for (const path of [...OFFICE_PATHS, ...TECHNICIAN_ADMIN_PATHS, ...ADMIN_PATHS]) {
     assert.equal(canAccessMcPath(reporter as any, path), false, path);
   }
 });
 
-test('technician sees the same pages as reporter but can update tickets', () => {
+test('technician accepts/repairs jobs, requests parts and issues branch parts', () => {
+  assert.equal(isAdmin(technician as any), false);
   assert.equal(hasFullAccess(technician as any), false);
   assert.equal(canApproveMaterialRequests(technician as any), false);
+  assert.equal(canCreateMaterialRequests(technician as any), true);
+  assert.equal(canIssueBranch(technician as any), true);
+  assert.equal(canAssignTickets(technician as any), false);
   assert.equal(canHandleTickets(technician as any), true);
+  assert.equal(canCancelTicketDirectly(technician as any), false);
+  assert.equal(canRequestTicketCancel(technician as any), true);
+  assert.equal(canViewCancelRequests(technician as any), false);
+  assert.equal(canApproveCancelRequests(technician as any), false);
   assert.equal(canAccessMcPath(technician as any, '#new-ticket'), true);
-  for (const path of TRACKING_PATHS) {
+  for (const path of [...TRACKING_PATHS, ...OFFICE_PATHS, ...TECHNICIAN_ADMIN_PATHS]) {
     assert.equal(canAccessMcPath(technician as any, path), true, path);
   }
-  assert.equal(
-    canAccessMcPath(technician as any, '/dashboard/maintenance-control/material-request'),
-    true
-  );
-  for (const path of PAGE_PATHS.filter((p) => !p.endsWith('/material-request'))) {
+  for (const path of ADMIN_PATHS) {
     assert.equal(canAccessMcPath(technician as any, path), false, path);
   }
 });
 
-test('higher role wins for users with multiple roles', () => {
-  assert.equal(canHandleTickets(reporterTechnician as any), true);
-  assert.equal(hasFullAccess(reporterTechnician as any), false);
-  assert.equal(hasFullAccess(reporterSupervisor as any), true);
-  assert.equal(canApproveMaterialRequests(reporterSupervisor as any), true);
+test('supervisor only assigns jobs and approves material requests', () => {
+  assert.equal(isAdmin(supervisor as any), false);
+  assert.equal(hasFullAccess(supervisor as any), false);
+  assert.equal(canApproveMaterialRequests(supervisor as any), true);
+  assert.equal(canCreateMaterialRequests(supervisor as any), false);
+  assert.equal(canIssueBranch(supervisor as any), false);
+  assert.equal(canAssignTickets(supervisor as any), true);
+  assert.equal(canHandleTickets(supervisor as any), false);
+  assert.equal(canCancelTicketDirectly(supervisor as any), false);
+  assert.equal(canRequestTicketCancel(supervisor as any), false);
+  assert.equal(canViewCancelRequests(supervisor as any), false);
+  assert.equal(canApproveCancelRequests(supervisor as any), false);
+  assert.equal(canAccessMcPath(supervisor as any, '#new-ticket'), true);
+  for (const path of [...TRACKING_PATHS, ...OFFICE_PATHS]) {
+    assert.equal(canAccessMcPath(supervisor as any, path), true, path);
+  }
   assert.equal(
-    canAccessMcPath(reporterSupervisor as any, '/dashboard/maintenance-control/settings'),
-    true
+    canAccessMcPath(supervisor as any, '/dashboard/maintenance-control/report/history'),
+    false
   );
+  assert.equal(
+    canAccessMcPath(supervisor as any, '/dashboard/maintenance-control/branch-issue'),
+    false
+  );
+  for (const path of ADMIN_PATHS) {
+    assert.equal(canAccessMcPath(supervisor as any, path), false, path);
+  }
 });
 
-test('page permission label lists roles allowed on each page', () => {
+test('multi-role accounts follow the highest role', () => {
+  // Reporter + technician behaves like a technician.
+  assert.equal(canHandleTickets(reporterTechnician as any), true);
+  assert.equal(canIssueBranch(reporterTechnician as any), true);
+  assert.equal(hasFullAccess(reporterTechnician as any), false);
+
+  // Reporter + supervisor behaves like a supervisor.
+  assert.equal(canApproveMaterialRequests(reporterSupervisor as any), true);
+  assert.equal(canAssignTickets(reporterSupervisor as any), true);
+  assert.equal(canHandleTickets(reporterSupervisor as any), false);
+  assert.equal(hasFullAccess(reporterSupervisor as any), false);
+
+  // Supervisor + technician still follows the supervisor restrictions.
+  assert.equal(canAssignTickets(supervisorTechnician as any), true);
+  assert.equal(canHandleTickets(supervisorTechnician as any), false);
+  assert.equal(canIssueBranch(supervisorTechnician as any), false);
+  assert.equal(canAccessMcPath(supervisorTechnician as any, '/dashboard/maintenance-control/report/history'), false);
+  assert.equal(canCreateMaterialRequests(supervisorTechnician as any), false);
+});
+
+test('page roles list the accounts allowed on each page', () => {
   assert.deepEqual(mcPageRoles('/dashboard/maintenance-control'), [
     'reporter',
     'technician',
     'supervisor',
     'admin',
   ]);
+  for (const path of TRACKING_PATHS) {
+    assert.deepEqual(mcPageRoles(path), ['reporter', 'technician', 'supervisor', 'admin'], path);
+  }
+  for (const path of OFFICE_PATHS) {
+    assert.deepEqual(mcPageRoles(path), ['technician', 'supervisor', 'admin'], path);
+  }
+  for (const path of TECHNICIAN_ADMIN_PATHS) {
+    assert.deepEqual(mcPageRoles(path), ['technician', 'admin'], path);
+  }
+  for (const path of ADMIN_PATHS) {
+    assert.deepEqual(mcPageRoles(path), ['admin'], path);
+  }
+});
+
+test('user role label lists every role the user has', () => {
+  assert.equal(mcUserRoleLabel(reporter as any), 'สิทธิ์: ผู้แจ้งซ่อม');
+  assert.equal(mcUserRoleLabel(technician as any), 'สิทธิ์: ช่างผู้ซ่อม');
+  assert.equal(mcUserRoleLabel(reporterTechnician as any), 'สิทธิ์: ผู้แจ้งซ่อม + ช่างผู้ซ่อม');
+  assert.equal(mcUserRoleLabel(supervisor as any), 'สิทธิ์: Supervisor');
+  assert.equal(mcUserRoleLabel(reporterSupervisor as any), 'สิทธิ์: ผู้แจ้งซ่อม + Supervisor');
+  assert.equal(mcUserRoleLabel(admin as any), 'สิทธิ์: Admin');
   assert.equal(
-    mcPageRoleLabel('/dashboard/maintenance-control'),
+    mcUserRoleLabel({ roles: { reporter: true, technician: true, supervisor: true, admin: true } } as any),
     'สิทธิ์: ผู้แจ้งซ่อม + ช่างผู้ซ่อม + Supervisor + Admin'
   );
-  for (const path of TRACKING_PATHS) {
-    assert.deepEqual(
-      mcPageRoles(path),
-      ['reporter', 'technician', 'supervisor', 'admin'],
-      path
-    );
-  }
-  assert.deepEqual(mcPageRoles('/dashboard/maintenance-control/material-request'), [
-    'technician',
-    'supervisor',
-    'admin',
-  ]);
-  assert.equal(
-    mcPageRoleLabel('/dashboard/maintenance-control/material-request'),
-    'สิทธิ์: ช่างผู้ซ่อม + Supervisor + Admin'
-  );
-  for (const path of PAGE_PATHS.filter((p) => !p.endsWith('/material-request'))) {
-    assert.deepEqual(mcPageRoles(path), ['supervisor', 'admin'], path);
-  }
-  assert.equal(
-    mcPageRoleLabel('/dashboard/maintenance-control/settings'),
-    'สิทธิ์: Supervisor + Admin'
-  );
-});
-
-test('supervisor cancels at once, technician and admin must ask, reporter cannot', () => {
-  assert.equal(canCancelTicketDirectly(supervisor as any), true);
-  assert.equal(canRequestTicketCancel(supervisor as any), false);
-  for (const user of [technician, admin, reporterTechnician]) {
-    assert.equal(canCancelTicketDirectly(user as any), false);
-    assert.equal(canRequestTicketCancel(user as any), true);
-  }
-  assert.equal(canCancelTicketDirectly(reporter as any), false);
-  assert.equal(canRequestTicketCancel(reporter as any), false);
-  // A supervisor who is also a technician still cancels at once.
-  const supervisorTechnician = {
-    roles: { reporter: false, technician: true, supervisor: true, admin: false },
-  };
-  assert.equal(canCancelTicketDirectly(supervisorTechnician as any), true);
-  assert.equal(canRequestTicketCancel(supervisorTechnician as any), false);
-});
-
-test('cancel requests page: supervisor and admin see it, only supervisor decides', () => {
-  const path = '/dashboard/maintenance-control/tracking/cancel-requests';
-  for (const user of [supervisor, admin]) {
-    assert.equal(canViewCancelRequests(user as any), true);
-    assert.equal(canAccessMcPath(user as any, path), true);
-  }
-  for (const user of [reporter, technician, reporterTechnician]) {
-    assert.equal(canViewCancelRequests(user as any), false);
-    assert.equal(canAccessMcPath(user as any, path), false);
-  }
-  assert.deepEqual(mcPageRoles(path), ['supervisor', 'admin']);
-  assert.equal(canApproveCancelRequests(supervisor as any), true);
-  for (const user of [admin, technician, reporter]) {
-    assert.equal(canApproveCancelRequests(user as any), false);
-  }
+  assert.equal(mcUserRoleLabel(null), 'สิทธิ์: -');
 });
 
 test('missing user has no access', () => {
   assert.equal(hasFullAccess(null), false);
+  assert.equal(isAdmin(null), false);
   assert.equal(canApproveMaterialRequests(null), false);
+  assert.equal(canCreateMaterialRequests(null), false);
+  assert.equal(canIssueBranch(null), false);
+  assert.equal(canAssignTickets(null), false);
   assert.equal(canHandleTickets(null), false);
   assert.equal(canAccessMcPath(null, '/dashboard/maintenance-control'), false);
 });

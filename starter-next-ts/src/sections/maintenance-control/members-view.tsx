@@ -203,6 +203,14 @@ function validatePassword(password: string) {
   return null;
 }
 
+const PASSWORD_RULES: { key: string; label: string; test: (password: string) => boolean }[] = [
+  { key: 'length', label: 'อย่างน้อย 8 ตัวอักษร', test: (password) => password.length >= 8 },
+  { key: 'upper', label: 'มี A-Z', test: (password) => /[A-Z]/.test(password) },
+  { key: 'lower', label: 'มี a-z', test: (password) => /[a-z]/.test(password) },
+  { key: 'digit', label: 'มีตัวเลข', test: (password) => /[0-9]/.test(password) },
+  { key: 'special', label: 'มีอักขระพิเศษ', test: (password) => /[^A-Za-z0-9]/.test(password) },
+];
+
 function validatePhone(phone: string) {
   if (!phone) return null;
   const digits = phone.replace(/[^0-9]/g, '');
@@ -1038,11 +1046,9 @@ export function MembersView({
 
               {!editingId && (
                 <Grid size={{ xs: 12 }}>
-                  <MemberField
-                    label="รหัสผ่านเริ่มต้น"
-                    helperText="ต้องมี A-Z, a-z, ตัวเลข และอักขระพิเศษ"
-                  >
+                  <MemberField label="รหัสผ่านเริ่มต้น">
                     <TextField
+                      type="password"
                       placeholder="อย่างน้อย 8 ตัวอักษร"
                       size="small"
                       fullWidth
@@ -1050,6 +1056,30 @@ export function MembersView({
                       onChange={(e) => setField('password', e.target.value)}
                       sx={memberInputSx}
                     />
+                    <Stack direction="row" flexWrap="wrap" sx={{ gap: 0.75, mt: 1 }}>
+                      {PASSWORD_RULES.map((rule) => {
+                        const met = rule.test(form.password.trim());
+                        return (
+                          <Box
+                            key={rule.key}
+                            sx={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 0.4,
+                              px: 1,
+                              py: 0.35,
+                              borderRadius: '8px',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              bgcolor: met ? MC_COLORS.greenSoft : '#f1f5f3',
+                              color: met ? MC_COLORS.greenText : MC_COLORS.textSecondary,
+                            }}
+                          >
+                            {met ? <Iconify icon="mc:check" width={13} /> : '•'} {rule.label}
+                          </Box>
+                        );
+                      })}
+                    </Stack>
                   </MemberField>
                 </Grid>
               )}
@@ -1076,7 +1106,7 @@ export function MembersView({
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={saving}
+            disabled={saving || (!editingId && Boolean(validatePassword(form.password.trim())))}
             sx={{ ...mcPrimaryBtnSx, width: '100%', py: 1.4, fontSize: 15 }}
           >
             {saving ? 'กำลังบันทึก...' : editingId ? 'บันทึกข้อมูลบัญชี' : 'เพิ่มบัญชีและเปิดใช้งาน'}

@@ -229,8 +229,8 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
       title="คำขอยกเลิกใบงาน"
       subtitle={
         canApprove
-          ? 'พิจารณาคำขอยกเลิกใบงานจากช่างผู้ซ่อมและ Admin'
-          : 'ดูคำขอยกเลิกใบงาน (อนุมัติ/ไม่อนุมัติได้เฉพาะ Supervisor)'
+          ? 'พิจารณาคำขอยกเลิกใบงานจากช่างผู้ซ่อม'
+          : 'ดูคำขอยกเลิกใบงาน (อนุมัติ/ไม่อนุมัติได้เฉพาะ Admin)'
       }
     >
       <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>

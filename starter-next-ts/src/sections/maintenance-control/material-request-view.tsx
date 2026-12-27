@@ -20,8 +20,8 @@ import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import { Iconify } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
-import { canApproveMaterialRequests } from './permissions';
 import { useMcCurrentUser } from './context/current-user-context';
+import { canCreateMaterialRequests, canApproveMaterialRequests } from './permissions';
 import { PhoneChips, PhoneEmpty, PhonePager, PhoneSheet, QtyStepper } from './components/phone-parts';
 import {
   issueMaterialRequest,
@@ -66,6 +66,7 @@ export function MaterialRequestView({
   const router = useRouter();
   const currentUser = useMcCurrentUser();
   const canApprove = canApproveMaterialRequests(currentUser);
+  const canCreate = canCreateMaterialRequests(currentUser);
   const [requests, setRequests] = useState<MaterialRequestItem[]>(initialRequests);
   const mtTickets = tickets.filter((t) => t.id.startsWith('MT-'));
   const preselectedTicket = mtTickets.find((t) => t.id === initialTicketNo);
@@ -89,6 +90,10 @@ export function MaterialRequestView({
   });
 
   const handleCreate = async () => {
+    if (!canCreate) {
+      setToast('บัญชีนี้ไม่มีสิทธิ์สร้างคำขอเบิกอะไหล่');
+      return;
+    }
     if (!mtTickets.length || !parts.length) {
       setToast('ไม่มีข้อมูล Job MT หรืออะไหล่ในฐานข้อมูล');
       return;
@@ -380,10 +385,12 @@ export function MaterialRequestView({
                 MATERIAL REQUEST
               </Typography>
               <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                ขอเบิกอะไหล่ผ่าน ERP
+                {canCreate ? 'ขอเบิกอะไหล่ผ่าน ERP' : 'อนุมัติคำขอเบิกอะไหล่'}
               </Typography>
               <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                ผูกเลข Job กับรหัสวัสดุและเอกสารเบิก เพื่อ Audit ย้อนหลัง
+                {canCreate
+                  ? 'ผูกเลข Job กับรหัสวัสดุและเอกสารเบิก เพื่อ Audit ย้อนหลัง'
+                  : 'ตรวจสอบและอนุมัติรายการขอเบิกจากช่างผู้ซ่อม'}
               </Typography>
             </Box>
             <Box
@@ -434,15 +441,17 @@ export function MaterialRequestView({
             })}
           </Box>
 
-          <Button
-            fullWidth
-            variant="contained"
-            startIcon={<Iconify icon="mingcute:add-line" />}
-            onClick={() => setSheetOpen(true)}
-            sx={{ ...mcPrimaryBtnSx, minHeight: 44 }}
-          >
-            ขอเบิกอะไหล่
-          </Button>
+          {canCreate && (
+            <Button
+              fullWidth
+              variant="contained"
+              startIcon={<Iconify icon="mingcute:add-line" />}
+              onClick={() => setSheetOpen(true)}
+              sx={{ ...mcPrimaryBtnSx, minHeight: 44 }}
+            >
+              ขอเบิกอะไหล่
+            </Button>
+          )}
         </Box>
 
         <PhoneChips
@@ -543,54 +552,56 @@ export function MaterialRequestView({
         </Stack>
         <PhonePager count={cards.length} page={page} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
 
-        <PhoneSheet
-          open={sheetOpen}
-          onClose={() => setSheetOpen(false)}
-          title="ขอเบิกอะไหล่"
-          subtitle="เลือก Job และอะไหล่ ระบบจะผูกเอกสารเพื่อ Audit ย้อนหลัง"
-          footer={
-            <>
-            <Button onClick={() => setSheetOpen(false)} sx={{ ...mcOutlinedBtnSx, minHeight: 46, flex: 1 }}>
-              ยกเลิก
-            </Button>
-            <Button variant="contained" startIcon={<Iconify icon="mc:check" />} onClick={handleCreate} sx={{ ...mcPrimaryBtnSx, minHeight: 46, flex: 2 }}>
-              สร้างรายการขอเบิก
-            </Button>
-            </>
-          }
-        >
-            <Box>
-              <Typography component="label" htmlFor="mr-job" sx={labelSx}>Job ที่เกี่ยวข้อง</Typography>
-              {jobPicker}
-            </Box>
-            <Box>
-              <Typography component="label" htmlFor="mr-part" sx={labelSx}>อะไหล่</Typography>
-              {partPicker}
-              {selectedPart && (
-                <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: MC_COLORS.textSecondary }}>
-                  คงเหลือ {selectedPart.stockQty} {selectedPart.unit} · เกณฑ์ขั้นต่ำ {selectedPart.reorderPoint}{' '}
-                  {selectedPart.unit}
-                </Typography>
-              )}
-            </Box>
-            <Box>
-              <Typography component="label" htmlFor="mr-qty" sx={labelSx}>จำนวน</Typography>
-              <QtyStepper id="mr-qty" value={qty} onChange={(value) => setQty(Number(value) || 1)} />
-            </Box>
-            <Box>
-              <Typography component="label" htmlFor="mr-note" sx={labelSx}>หมายเหตุ (ถ้ามี)</Typography>
-              <TextField
-                id="mr-note"
-                fullWidth
-                multiline
-                rows={2}
-                placeholder="เหตุผลหรือรายละเอียดการใช้งาน"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                sx={inputSx}
-              />
-            </Box>
-        </PhoneSheet>
+        {canCreate && (
+          <PhoneSheet
+            open={sheetOpen}
+            onClose={() => setSheetOpen(false)}
+            title="ขอเบิกอะไหล่"
+            subtitle="เลือก Job และอะไหล่ ระบบจะผูกเอกสารเพื่อ Audit ย้อนหลัง"
+            footer={
+              <>
+              <Button onClick={() => setSheetOpen(false)} sx={{ ...mcOutlinedBtnSx, minHeight: 46, flex: 1 }}>
+                ยกเลิก
+              </Button>
+              <Button variant="contained" startIcon={<Iconify icon="mc:check" />} onClick={handleCreate} sx={{ ...mcPrimaryBtnSx, minHeight: 46, flex: 2 }}>
+                สร้างรายการขอเบิก
+              </Button>
+              </>
+            }
+          >
+              <Box>
+                <Typography component="label" htmlFor="mr-job" sx={labelSx}>Job ที่เกี่ยวข้อง</Typography>
+                {jobPicker}
+              </Box>
+              <Box>
+                <Typography component="label" htmlFor="mr-part" sx={labelSx}>อะไหล่</Typography>
+                {partPicker}
+                {selectedPart && (
+                  <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: MC_COLORS.textSecondary }}>
+                    คงเหลือ {selectedPart.stockQty} {selectedPart.unit} · เกณฑ์ขั้นต่ำ {selectedPart.reorderPoint}{' '}
+                    {selectedPart.unit}
+                  </Typography>
+                )}
+              </Box>
+              <Box>
+                <Typography component="label" htmlFor="mr-qty" sx={labelSx}>จำนวน</Typography>
+                <QtyStepper id="mr-qty" value={qty} onChange={(value) => setQty(Number(value) || 1)} />
+              </Box>
+              <Box>
+                <Typography component="label" htmlFor="mr-note" sx={labelSx}>หมายเหตุ (ถ้ามี)</Typography>
+                <TextField
+                  id="mr-note"
+                  fullWidth
+                  multiline
+                  rows={2}
+                  placeholder="เหตุผลหรือรายละเอียดการใช้งาน"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  sx={inputSx}
+                />
+              </Box>
+          </PhoneSheet>
+        )}
 
         {/* At the top so it never covers the sheet's buttons. */}
         <Snackbar
@@ -607,11 +618,16 @@ export function MaterialRequestView({
   return (
     <McPageShell
       title={canApprove ? 'Material Request / ERP Approval' : 'Material Request'}
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
+      subtitle={
+        canCreate
+          ? 'ขอเบิกอะไหล่ผ่าน ERP และติดตามการตัดสต๊อก'
+          : 'ตรวจสอบและอนุมัติรายการขอเบิกอะไหล่'
+      }
     >
-      {/* Form card matching 19.png */}
-      <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
-        <Grid container spacing={2} alignItems="flex-end">
+      {/* Create request form matching 19.png — technicians/admin only */}
+      {canCreate && (
+        <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
+          <Grid container spacing={2} alignItems="flex-end">
           <Grid size={{ xs: 12, lg: 2.6 }}>
             <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText, letterSpacing: '0.06em' }}>
               MATERIAL REQUEST
@@ -658,13 +674,14 @@ export function MaterialRequestView({
             />
           </Grid>
 
-          <Grid size={{ xs: 12, lg: 2 }}>
-            <Button fullWidth variant="contained" onClick={handleCreate} sx={{ ...mcPrimaryBtnSx, py: 1.1 }}>
-              สร้างรายการขอเบิก
-            </Button>
+            <Grid size={{ xs: 12, lg: 2 }}>
+              <Button fullWidth variant="contained" onClick={handleCreate} sx={{ ...mcPrimaryBtnSx, py: 1.1 }}>
+                สร้างรายการขอเบิก
+              </Button>
+            </Grid>
           </Grid>
-        </Grid>
-      </Box>
+        </Box>
+      )}
 
       {/* Request table matching 19.png */}
       <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>

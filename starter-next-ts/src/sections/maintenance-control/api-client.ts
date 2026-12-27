@@ -69,12 +69,12 @@ export function assignTicket(
   );
 }
 
-/** Supervisor only: cancels at once. */
+/** Admin only: cancels at once. */
 export function cancelTicket(ticketNo: string, reason: string): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>(`${ticketPath(ticketNo)}/cancel`, jsonInit('POST', { reason }));
 }
 
-/** Technician/admin: asks a supervisor to cancel; the ticket waits as pending_cancel. */
+/** Technician: asks an admin to cancel; the ticket waits as pending_cancel. */
 export function requestTicketCancel(ticketNo: string, reason: string): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>(
     `${ticketPath(ticketNo)}/cancel-request`,

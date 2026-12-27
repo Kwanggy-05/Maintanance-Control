@@ -26,22 +26,24 @@ import { paths } from 'src/routes/paths';
 
 import { apiServerFetch, getCurrentUserServer } from 'src/lib/api-server';
 
-import { hasFullAccess, canHandleTickets } from './permissions';
+import { isAdmin, canAccessMcPath } from './permissions';
 
 export { getCurrentUserServer };
 
-/** Supervisor/admin pages redirect everyone else back to the tracking page. */
-export async function requireFullAccessPage() {
+/** Any signed-in account that may open this Maintenance Control path. */
+export async function requirePageAccess(path: string) {
   const user = await getCurrentUserServer();
   if (!user) redirect('/auth/jwt/sign-in');
-  if (!hasFullAccess(user)) redirect(paths.dashboard.maintenanceControl.tracking);
+  if (!canAccessMcPath(user, path)) redirect(paths.dashboard.maintenanceControl.tracking);
+  return user;
 }
 
-/** Technician/supervisor/admin pages redirect reporters back to the tracking page. */
-export async function requireStaffPage() {
+/** Admin-only pages redirect everyone else back to the tracking page. */
+export async function requireAdminPage() {
   const user = await getCurrentUserServer();
   if (!user) redirect('/auth/jwt/sign-in');
-  if (!canHandleTickets(user)) redirect(paths.dashboard.maintenanceControl.tracking);
+  if (!isAdmin(user)) redirect(paths.dashboard.maintenanceControl.tracking);
+  return user;
 }
 
 const jsonInit = (body: unknown): RequestInit => ({

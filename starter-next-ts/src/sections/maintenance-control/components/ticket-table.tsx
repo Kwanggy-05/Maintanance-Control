@@ -10,9 +10,9 @@ import { DataGrid } from '@mui/x-data-grid';
 import Typography from '@mui/material/Typography';
 
 import { StatusPill } from './status-legend';
-import { canHandleTickets } from '../permissions';
 import { isOpen } from '../repair-tickets/shared/utils';
 import { useMcCurrentUser } from '../context/current-user-context';
+import { canAssignTickets, canHandleTickets } from '../permissions';
 import {
   MC_COLORS,
   mcDataGridSx,
@@ -28,7 +28,9 @@ type TicketTableProps = {
 };
 
 export function McTicketTable({ tickets, onAction }: TicketTableProps) {
-  const canHandle = canHandleTickets(useMcCurrentUser());
+  const user = useMcCurrentUser();
+  const canHandle = canHandleTickets(user);
+  const canAssign = canAssignTickets(user);
 
   const columns: GridColDef<RepairTicket>[] = [
     {
@@ -238,7 +240,7 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
       filterable: false,
       disableColumnMenu: true,
       renderCell: ({ row }) => {
-        const canAct = canHandle && isOpen(row);
+        const canAct = isOpen(row) && (canHandle || canAssign);
         return canAct ? (
           <Button
             size="small"
@@ -258,7 +260,7 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
               '&:hover': { bgcolor: '#ffefc2' },
             }}
           >
-            {row.status === 'waiting' ? 'รับงาน' : 'อัปเดตงาน'}
+            {canHandle ? (row.status === 'waiting' ? 'รับงาน' : 'อัปเดตงาน') : 'มอบหมาย'}
           </Button>
         ) : (
           <Button

@@ -1,8 +1,10 @@
+import { paths } from 'src/routes/paths';
+
 import { CONFIG } from 'src/global-config';
 
 import { BranchIssueView } from 'src/sections/maintenance-control/branch-issue-view';
 import {
-  requireFullAccessPage,
+  requirePageAccess,
   getBranchIssueInitialData,
 } from 'src/sections/maintenance-control/api-server';
 
@@ -15,7 +17,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ doc?: string }>;
 }) {
-  await requireFullAccessPage();
+  await requirePageAccess(paths.dashboard.maintenanceControl.branchIssue);
   const data = await getBranchIssueInitialData();
   const params = await searchParams;
   return <BranchIssueView data={data} focusDocId={params.doc} />;

@@ -5,8 +5,8 @@ import {
   getPmPlans,
   getAuditLogs,
   getMasterData,
+  requireAdminPage,
   getAssetsForSettings,
-  requireFullAccessPage,
 } from 'src/sections/maintenance-control/api-server';
 
 // ----------------------------------------------------------------------
@@ -14,7 +14,7 @@ import {
 export const metadata = { title: `ตั้งค่าระบบ | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page() {
-  await requireFullAccessPage();
+  await requireAdminPage();
   const [masterData, assets, pmPlans, auditLogs] = await Promise.all([
     getMasterData(),
     getAssetsForSettings(),

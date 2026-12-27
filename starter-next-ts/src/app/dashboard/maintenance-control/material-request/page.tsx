@@ -1,10 +1,12 @@
+import { paths } from 'src/routes/paths';
+
 import { CONFIG } from 'src/global-config';
 
 import { MaterialRequestView } from 'src/sections/maintenance-control/material-request-view';
 import {
   getTickets,
   getSpareParts,
-  requireStaffPage,
+  requirePageAccess,
   getMaterialRequests,
 } from 'src/sections/maintenance-control/api-server';
 
@@ -17,7 +19,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ ticket?: string }>;
 }) {
-  await requireStaffPage();
+  await requirePageAccess(paths.dashboard.maintenanceControl.materialRequest);
   const params = await searchParams;
   const [requests, tickets, parts] = await Promise.all([
     getMaterialRequests(),

@@ -36,11 +36,6 @@ import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { parseDraftPartQty, clampDraftPartQtyOnBlur } from '../draft-part-qty';
 import {
-  canRequestTicketCancel,
-  canCancelTicketDirectly,
-  canApproveCancelRequests,
-} from '../permissions';
-import {
   MC_COLORS,
   mcDarkBtnSx,
   mcPrimaryBtnSx,
@@ -48,6 +43,13 @@ import {
   type TicketStatus,
   TICKET_STATUS_META,
 } from '../theme';
+import {
+  canAssignTickets,
+  canHandleTickets,
+  canRequestTicketCancel,
+  canCancelTicketDirectly,
+  canApproveCancelRequests,
+} from '../permissions';
 import {
   memberInitial,
   maskPersonName,
@@ -321,17 +323,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const currentUser = useMcCurrentUser();
   const isMobile = useIsMobile();
   const router = useRouter();
-  const canEdit = Boolean(currentUser && (currentUser.roles.technician || currentUser.roles.admin));
-  const canAccept = Boolean(
-    currentUser &&
-    (currentUser.roles.technician || currentUser.roles.supervisor || currentUser.roles.admin)
-  );
+  const canEdit = canHandleTickets(currentUser);
+  const canAccept = canHandleTickets(currentUser);
   const canManageStatus = canAccept;
-  const canAssign = Boolean(
-    currentUser && (currentUser.roles.supervisor || currentUser.roles.admin)
-  );
+  const canAssign = canAssignTickets(currentUser);
   const canWorkRepair = canAccept;
-  // Supervisor cancels at once; technician/admin send a request for a supervisor to approve.
+  // Admin cancels at once; technicians ask an admin to approve the cancellation.
   const canCancelDirect = canCancelTicketDirectly(currentUser);
   const canRequestCancel = canRequestTicketCancel(currentUser);
   const canReviewCancel = canApproveCancelRequests(currentUser);
@@ -563,7 +560,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     ticket.status === 'waiting_vendor' ||
     ticket.status === 'done' ||
     ticket.status === 'need_replace';
-  const showRepairWizard = isOpenTicket && isActiveRepair;
+  const showRepairWizard = isOpenTicket && isActiveRepair && canWorkRepair;
   const repairStatusOptions = Array.from(
     new Set<TicketStatus>([ticket.status, ...STATUS_FLOW[ticket.status]])
   ).filter(
@@ -622,13 +619,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const isReporter = Boolean(
     currentUser && ticket.reporterId && ticket.reporterId === String(currentUser.id)
   );
-  const canInspect = Boolean(
-    currentUser &&
-    (isReporter ||
-      currentUser.roles.technician ||
-      currentUser.roles.supervisor ||
-      currentUser.roles.admin)
-  );
+  const canInspect = Boolean(isReporter || canHandleTickets(currentUser));
   const technicianDisplay =
     ticket.technicianName && ticket.technicianName !== '-'
       ? ticket.technicianName
@@ -1093,6 +1084,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
 
   const handleInspectionSubmit = async () => {
     if (inspectionBusy) return;
+    if (!canInspect) {
+      setError('ไม่มีสิทธิ์บันทึกผลตรวจรับ');
+      return;
+    }
     if (!signatureDataUrl) {
       setError('กรุณาลงลายเซ็นผู้แจ้งก่อนยืนยันผลตรวจรับ');
       return;
@@ -1258,7 +1253,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const handleReviewCancel = async (decision: 'approve' | 'reject') => {
     if (actionBusy || !pendingCancelRequest) return;
     if (!canReviewCancel) {
-      setError('เฉพาะ Supervisor เท่านั้นที่อนุมัติหรือไม่อนุมัติคำขอยกเลิกได้');
+      setError('เฉพาะ Admin เท่านั้นที่อนุมัติหรือไม่อนุมัติคำขอยกเลิกได้');
       return;
     }
     setActionBusy('review');
@@ -1435,14 +1430,16 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               <small>รายละเอียดใบงาน</small>
               <b>{ticket.id}</b>
             </div>
-            <button
-              type="button"
-              className={s.btnIcon}
-              onClick={(e) => setStepsAnchor(e.currentTarget)}
-              aria-label="เปลี่ยนสถานะงาน"
-            >
-              <Iconify icon="solar:restart-bold" width={19} />
-            </button>
+            {(canManageStatus || canAssign) && (
+              <button
+                type="button"
+                className={s.btnIcon}
+                onClick={(e) => setStepsAnchor(e.currentTarget)}
+                aria-label="เปลี่ยนสถานะงาน"
+              >
+                <Iconify icon="solar:restart-bold" width={19} />
+              </button>
+            )}
           </div>
         ) : (
           <Box
@@ -1464,24 +1461,26 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               {ticket.id}
             </Typography>
             <Stack direction="row" spacing={1} alignItems="center">
-              <Button
-                size="small"
-                onClick={(e) => setStepsAnchor(e.currentTarget)}
-                endIcon={<Iconify icon="eva:arrow-ios-upward-fill" width={16} />}
-                sx={{
-                  height: 40,
-                  px: 1.75,
-                  borderRadius: '10px',
-                  border: `1px solid ${MC_COLORS.cardBorder}`,
-                  bgcolor: '#ffffff',
-                  color: MC_COLORS.textPrimary,
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  '&:hover': { bgcolor: MC_COLORS.greenSoft },
-                }}
-              >
-                ขั้นตอนช่าง
-              </Button>
+              {(canManageStatus || canAssign) && (
+                <Button
+                  size="small"
+                  onClick={(e) => setStepsAnchor(e.currentTarget)}
+                  endIcon={<Iconify icon="eva:arrow-ios-upward-fill" width={16} />}
+                  sx={{
+                    height: 40,
+                    px: 1.75,
+                    borderRadius: '10px',
+                    border: `1px solid ${MC_COLORS.cardBorder}`,
+                    bgcolor: '#ffffff',
+                    color: MC_COLORS.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    '&:hover': { bgcolor: MC_COLORS.greenSoft },
+                  }}
+                >
+                  ขั้นตอนช่าง
+                </Button>
+              )}
               <IconButton
                 onClick={onClose}
                 aria-label="ปิดรายละเอียด"
@@ -1533,7 +1532,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 : ticket.status === 'waiting_inspect'
                   ? 'รอผู้แจ้งตรวจรับและลงลายเซ็น'
                   : ticket.status === 'pending_cancel'
-                    ? 'รอ Supervisor พิจารณาคำขอยกเลิก'
+                    ? 'รอ Admin พิจารณาคำขอยกเลิก'
                     : 'ไม่มีขั้นตอนถัดไป'}
             </Typography>
           )}
@@ -1574,7 +1573,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
             {error && <Alert severity="error">{error}</Alert>}
 
             {/* Sign to accept job */}
-            {isOpenTicket && ticket.status === 'waiting' && (
+            {isOpenTicket && ticket.status === 'waiting' && canAccept && (
               <Box
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
@@ -3744,7 +3743,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
             )}
 
             {/* Supervisor assignment */}
-            {isOpenTicket && !isOnHold && (
+            {isOpenTicket && !isOnHold && canAssign && (
               <Box
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
@@ -3947,7 +3946,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
             )}
 
             {/* Admin edit card */}
-            {!isActiveRepair && (
+            {!isActiveRepair && canEdit && (
               <Box
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
@@ -3998,7 +3997,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 )}
                 {canEdit && isOnHold && (
                   <Alert severity="warning" sx={{ mt: 2 }}>
-                    ใบงานนี้อยู่ระหว่างรออนุมัติยกเลิก แก้ไขไม่ได้จนกว่า Supervisor จะพิจารณา
+                    ใบงานนี้อยู่ระหว่างรออนุมัติยกเลิก แก้ไขไม่ได้จนกว่า Admin จะพิจารณา
                   </Alert>
                 )}
 
@@ -4147,8 +4146,9 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               </Box>
             )}
 
-            {/* Cancel ticket: supervisor cancels at once, others ask a supervisor */}
-            {isOpenTicket && (
+            {/* Cancel ticket: admin cancels at once, technicians ask an admin */}
+            {isOpenTicket &&
+              (canCancelDirect || canRequestCancel || (isOnHold && canReviewCancel)) && (
               <Box
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
@@ -4168,7 +4168,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 {isOnHold ? (
                   <>
                     <Typography sx={{ fontSize: 12.5, color: '#b42318', mt: 0.5, mb: 1.5 }}>
-                      ใบงานถูกพักไว้ระหว่างรอ Supervisor พิจารณา อนุมัติแล้วใบงานจะเป็น
+                      ใบงานถูกพักไว้ระหว่างรอ Admin พิจารณา อนุมัติแล้วใบงานจะเป็น
                       &quot;ยกเลิกงาน&quot; ไม่อนุมัติจะกลับไปดำเนินการซ่อมต่อในสถานะเดิม
                     </Typography>
                     {pendingCancelRequest && (
@@ -4225,7 +4225,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                       </Stack>
                     ) : (
                       <Typography sx={{ mt: 1.5, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
-                        รอ Supervisor อนุมัติหรือไม่อนุมัติคำขอนี้
+                        รอ Admin อนุมัติหรือไม่อนุมัติคำขอนี้
                       </Typography>
                     )}
                   </>
@@ -4233,10 +4233,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   <>
                     <Typography sx={{ fontSize: 12.5, color: '#b42318', mt: 0.5, mb: 1.75 }}>
                       {canCancelDirect
-                        ? 'Supervisor ยกเลิกได้ทันที ใบงานจะไม่ถูกลบ และระบบจะบันทึกผู้ยกเลิก วันเวลา และเหตุผลไว้ในประวัติ'
+                        ? 'Admin ยกเลิกได้ทันที ใบงานจะไม่ถูกลบ และระบบจะบันทึกผู้ยกเลิก วันเวลา และเหตุผลไว้ในประวัติ'
                         : canRequestCancel
-                          ? 'คำขอจะถูกส่งให้ Supervisor อนุมัติก่อน ระหว่างรออนุมัติใบงานจะถูกพักไว้'
-                          : 'เฉพาะ Supervisor ยกเลิกใบงานได้ทันที ช่างผู้ซ่อมหรือ Admin ส่งคำขอยกเลิกได้'}
+                          ? 'คำขอจะถูกส่งให้ Admin อนุมัติก่อน ระหว่างรออนุมัติใบงานจะถูกพักไว้'
+                          : 'เฉพาะ Admin ยกเลิกใบงานได้ทันที ช่างผู้ซ่อมส่งคำขอยกเลิกได้'}
                     </Typography>
                     {lastCancelRequest?.status === 'rejected' && (
                       <Alert severity="info" sx={{ mb: 1.5 }}>
