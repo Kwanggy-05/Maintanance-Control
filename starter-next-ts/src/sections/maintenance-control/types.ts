@@ -245,6 +245,12 @@ export type CreateMaterialRequestPayload = {
   requesterName?: string;
 };
 
+export type DirectIssueMaterialRequestPayload = {
+  ticketNo: string;
+  items: { partId: string; qty: number }[];
+  note?: string;
+};
+
 export type SparePartPriceMode = 'excl' | 'incl';
 
 export type CreateSparePartPayload = {

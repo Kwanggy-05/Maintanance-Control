@@ -205,7 +205,7 @@ export function HistoryDetailDialog({
                   <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
                     {log.at}
                   </Typography>
-                  <Typography variant="body2" sx={{ mt: 0.5 }}>{log.detail}</Typography>
+                  <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: 'pre-line' }}>{log.detail}</Typography>
                 </Box>
               ))}
             </Stack>

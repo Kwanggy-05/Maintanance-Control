@@ -1,4 +1,4 @@
-import type { CancelRequestItem } from './mock-data';
+import type { MemberAccount, SparePartItem, CancelRequestItem } from './mock-data';
 import type {
   MemberFormInput,
   StockReportData,
@@ -18,6 +18,7 @@ import type {
   SaveManpowerSettingsPayload,
   CreateMaterialRequestPayload,
   SaveLineReportSnapshotPayload,
+  DirectIssueMaterialRequestPayload,
 } from './types';
 
 import { apiFetch, jsonInit } from 'src/lib/api-client';
@@ -158,6 +159,10 @@ export function submitReporterInspection(
 // Members
 // ----------------------------------------------------------------------
 
+export function fetchMembers(): Promise<MemberAccount[]> {
+  return apiFetch<MemberAccount[]>('/api/members');
+}
+
 export function createMember(payload: MemberFormInput): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>('/api/members', jsonInit('POST', payload));
 }
@@ -209,6 +214,12 @@ export function createMaterialRequest(
   return apiFetch<ActionResultLike>('/api/material-requests', jsonInit('POST', payload));
 }
 
+export function directIssueMaterialRequest(
+  payload: DirectIssueMaterialRequestPayload
+): Promise<ActionResultLike> {
+  return apiFetch<ActionResultLike>('/api/material-requests/direct-issue', jsonInit('POST', payload));
+}
+
 export function approveMaterialRequest(requestNo: string): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>(`${requestPath(requestNo)}/approve`, { method: 'POST' });
 }
@@ -227,6 +238,10 @@ export function rejectMaterialRequest(
 // ----------------------------------------------------------------------
 // Inventory
 // ----------------------------------------------------------------------
+
+export function fetchSpareParts(): Promise<SparePartItem[]> {
+  return apiFetch<SparePartItem[]>('/api/spare-parts');
+}
 
 export function fetchStockReport(filters: StockReportFilters): Promise<StockReportData> {
   return apiFetch<StockReportData>('/api/reports/stock', jsonInit('POST', filters));
