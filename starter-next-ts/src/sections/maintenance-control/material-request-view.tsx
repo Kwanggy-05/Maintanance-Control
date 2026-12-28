@@ -10,11 +10,15 @@ import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
 import { DataGrid } from '@mui/x-data-grid';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import DialogTitle from '@mui/material/DialogTitle';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 
 import { Iconify } from 'src/components/iconify';
@@ -52,6 +56,32 @@ const STATUSES: MaterialRequestItem['status'][] = [
   'เบิก ERP แล้ว',
   'ปฏิเสธ',
 ];
+const STATUS_COLORS: Record<MaterialRequestItem['status'], { color: string; bgcolor: string }> = {
+  รออนุมัติ: { color: '#92400e', bgcolor: '#fef3c7' },
+  อนุมัติแล้ว: { color: '#1d4ed8', bgcolor: '#dbeafe' },
+  'เบิก ERP แล้ว': { color: '#15803d', bgcolor: '#dcfce7' },
+  ปฏิเสธ: { color: '#b91c1c', bgcolor: '#fee2e2' },
+};
+
+type RequestAction = 'approve' | 'reject' | 'issue';
+
+const CONFIRM_TEXT: Record<RequestAction, { title: string; warning: string; button: string }> = {
+  approve: {
+    title: 'อนุมัติคำขอนี้?',
+    warning: 'อนุมัติแล้วเปลี่ยนกลับไม่ได้ สต๊อกจะยังไม่ถูกตัดจนกว่าจะกดเบิก',
+    button: 'ยืนยันอนุมัติ',
+  },
+  reject: {
+    title: 'ปฏิเสธคำขอนี้?',
+    warning: 'ปฏิเสธแล้วเปลี่ยนกลับไม่ได้ ถ้ายังต้องใช้ ต้องสร้างคำขอใหม่',
+    button: 'ยืนยันปฏิเสธ',
+  },
+  issue: {
+    title: 'เบิกและตัดสต๊อก?',
+    warning: 'ระบบจะตัดสต๊อกและเพิ่มค่าอะไหล่ในใบงานทันที เปลี่ยนกลับไม่ได้',
+    button: 'ยืนยันเบิก',
+  },
+};
 
 export function MaterialRequestView({
   initialRequests,
@@ -80,6 +110,10 @@ export function MaterialRequestView({
   const [sheetOpen, setSheetOpen] = useState(Boolean(preselectedTicket));
   const [statusFilter, setStatusFilter] = useState<MaterialRequestItem['status'] | null>(null);
   const [cardPage, setCardPage] = useState(0);
+  // Kept after closing, so the text does not vanish while the dialog fades out.
+  const [confirm, setConfirm] = useState<{ action: RequestAction; row: MaterialRequestItem } | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const ticketOptions = [...mtTickets].sort((a, b) => {
     const aClosed = a.status === 'closed' || a.status === 'cancelled';
@@ -179,6 +213,91 @@ export function MaterialRequestView({
     router.refresh();
   };
 
+  const askConfirm = (action: RequestAction, row: MaterialRequestItem) => {
+    setConfirm({ action, row });
+    setConfirmOpen(true);
+  };
+
+  const closeConfirm = () => {
+    if (!saving) setConfirmOpen(false);
+  };
+
+  const handleConfirm = async () => {
+    if (!confirm) return;
+    const run = { approve: handleApprove, reject: handleReject, issue: handleIssue }[confirm.action];
+    setSaving(true);
+    try {
+      await run(confirm.row.id);
+    } catch {
+      // The server may have saved it before the connection dropped.
+      setToast('เชื่อมต่อไม่สำเร็จ กรุณารีเฟรชและตรวจสถานะก่อนลองใหม่');
+    } finally {
+      setSaving(false);
+      setConfirmOpen(false);
+    }
+  };
+
+  const confirmDialog = confirm && (
+    <Dialog
+      open={confirmOpen}
+      onClose={closeConfirm}
+      maxWidth="xs"
+      fullWidth
+      aria-labelledby="mr-confirm-title"
+      slotProps={{ paper: { sx: { borderRadius: '18px' } } }}
+    >
+      <DialogTitle id="mr-confirm-title" sx={{ pb: 1.5, fontWeight: 800, color: MC_COLORS.greenDark }}>
+        {CONFIRM_TEXT[confirm.action].title}
+      </DialogTitle>
+      <DialogContent>
+        <Box sx={{ p: 1.5, borderRadius: '12px', bgcolor: MC_COLORS.greenSoft }}>
+          <Typography sx={{ fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>
+            {confirm.row.partName}
+          </Typography>
+          <Typography sx={{ fontSize: 14 }}>
+            จำนวน {confirm.row.qty} {confirm.row.unit}
+          </Typography>
+          <Typography sx={{ fontSize: 14 }}>
+            {confirm.row.id} · Job {confirm.row.jobId}
+          </Typography>
+          <Typography sx={{ fontSize: 14 }}>ผู้ขอ {confirm.row.requester}</Typography>
+        </Box>
+        <Typography
+          sx={{
+            mt: 1.5,
+            fontSize: 13.5,
+            color: confirm.action === 'approve' ? MC_COLORS.textSecondary : '#b91c1c',
+          }}
+        >
+          {CONFIRM_TEXT[confirm.action].warning}
+        </Typography>
+      </DialogContent>
+      <DialogActions>
+        <Button autoFocus disabled={saving} onClick={closeConfirm} sx={{ ...mcOutlinedBtnSx, minHeight: 46, px: 2.5 }}>
+          ยกเลิก
+        </Button>
+        <Button
+          fullWidth
+          variant="contained"
+          loading={saving}
+          onClick={handleConfirm}
+          sx={{
+            minHeight: 46,
+            fontWeight: 800,
+            borderRadius: '10px',
+            // && outranks the theme's own button colors
+            '&&:not(.Mui-disabled)': {
+              color: '#ffffff',
+              bgcolor: confirm.action === 'reject' ? '#b91c1c' : MC_COLORS.greenDark,
+            },
+          }}
+        >
+          {CONFIRM_TEXT[confirm.action].button}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+
   const pickerSx = {
     '& .MuiOutlinedInput-root': { borderRadius: isPhone ? '11px' : '10px' },
   };
@@ -230,22 +349,7 @@ export function MaterialRequestView({
     fontSize: 11.5,
     fontWeight: 700,
     whiteSpace: 'nowrap',
-    bgcolor:
-      status === 'เบิก ERP แล้ว'
-        ? '#dcfce7'
-        : status === 'อนุมัติแล้ว'
-          ? '#dbeafe'
-          : status === 'ปฏิเสธ'
-            ? '#fee2e2'
-            : '#fef3c7',
-    color:
-      status === 'เบิก ERP แล้ว'
-        ? '#15803d'
-        : status === 'อนุมัติแล้ว'
-          ? '#1d4ed8'
-          : status === 'ปฏิเสธ'
-            ? '#b91c1c'
-            : '#92400e',
+    ...STATUS_COLORS[status],
   });
 
   const renderActions = (row: MaterialRequestItem) => (
@@ -255,14 +359,14 @@ export function MaterialRequestView({
           <Button
             size="small"
             startIcon={isPhone && <Iconify icon="mc:check" />}
-            onClick={() => handleApprove(row.id)}
+            onClick={() => askConfirm('approve', row)}
             sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
           >
             อนุมัติ
           </Button>
           <Button
             size="small"
-            onClick={() => handleReject(row.id)}
+            onClick={() => askConfirm('reject', row)}
             sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
           >
             ปฏิเสธ
@@ -273,7 +377,7 @@ export function MaterialRequestView({
         <Button
           size="small"
           startIcon={isPhone && <Iconify icon="mc:box" />}
-          onClick={() => handleIssue(row.id)}
+          onClick={() => askConfirm('issue', row)}
           sx={{ bgcolor: MC_COLORS.greenSoft, color: MC_COLORS.greenText, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
         >
           เบิก ERP / ตัดสต๊อก
@@ -458,8 +562,13 @@ export function MaterialRequestView({
         <PhoneChips
           value={statusFilter}
           options={[
-            { key: null, label: `ทั้งหมด ${requests.length}` },
-            ...STATUSES.map((status) => ({ key: status, label: `${status} ${countOf(status)}` })),
+            { key: null, label: 'ทั้งหมด', count: requests.length },
+            ...STATUSES.map((status) => ({
+              key: status,
+              label: status,
+              count: countOf(status),
+              colors: STATUS_COLORS[status],
+            })),
           ]}
           onChange={(status) => {
             setStatusFilter(status);
@@ -605,6 +714,7 @@ export function MaterialRequestView({
         )}
 
         {/* At the top so it never covers the sheet's buttons. */}
+        {confirmDialog}
         <Snackbar
           open={Boolean(toast)}
           autoHideDuration={2500}
@@ -705,6 +815,7 @@ export function MaterialRequestView({
         />
       </McSectionCard>
 
+      {confirmDialog}
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>
   );

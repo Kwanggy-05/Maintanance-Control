@@ -25,6 +25,7 @@ import { ThaiDatePicker } from 'src/components/thai-date-picker';
 import { Iconify, type IconifyName } from 'src/components/iconify';
 
 import { McPageShell } from './components/mc-shell';
+import { auditGroupOf, auditGroupsIn, auditActionLabel } from './audit-utils';
 import { createAsset, createPmPlan, createMasterData, generateDuePmTickets } from './api-client';
 import {
   mcCardSx,
@@ -65,6 +66,17 @@ const MASTER_GROUPS: MasterDataItem['group'][] = [
   'หน่วยนับ',
   'แผนก',
   'ตำแหน่ง',
+];
+
+// Only to tell the filter chips apart; the colors carry no meaning.
+const CHIP_COLORS = [
+  { color: '#1d4ed8', bgcolor: '#dbeafe' },
+  { color: '#166534', bgcolor: '#dcfce7' },
+  { color: '#92400e', bgcolor: '#fef3c7' },
+  { color: '#9a3412', bgcolor: '#ffedd5' },
+  { color: '#6d28d9', bgcolor: '#ede9fe' },
+  { color: '#075985', bgcolor: '#e0f2fe' },
+  { color: '#9d174d', bgcolor: '#fce7f3' },
 ];
 
 const CARDS_PER_PAGE = 10;
@@ -455,10 +467,10 @@ export function SettingsView({
         status: plan.nextDue && plan.nextDue <= today ? { label: 'ถึงกำหนดแล้ว', tone: 'red' } : undefined,
       }));
     return auditRows
-      .filter((log) => !filter || log.action === filter)
+      .filter((log) => !filter || auditGroupOf(log.action) === filter)
       .map((log) => ({
         id: log.id,
-        badge: log.action,
+        badge: auditActionLabel(log.action),
         aside: `${log.date} ${log.time}`,
         title: log.actor,
         lines: [{ text: log.data }, { text: log.detail }],
@@ -475,7 +487,7 @@ export function SettingsView({
       tab === 'master'
         ? MASTER_GROUPS
         : tab === 'audit'
-          ? [...new Set(auditLogs.map((log) => log.action))]
+          ? auditGroupsIn(auditLogs.map((log) => log.action))
           : [];
     const text = PHONE_TEXT[tab];
 
@@ -502,8 +514,17 @@ export function SettingsView({
         )}
         {filters.length > 0 && (
           <PhoneChips
+            key={tab}
+            dropdown
             value={filter}
-            options={[{ key: null, label: 'ทั้งหมด' }, ...filters.map((key) => ({ key, label: key }))]}
+            options={[
+              { key: null, label: 'ทั้งหมด' },
+              ...filters.map((key, index) => ({
+                key,
+                label: key,
+                colors: CHIP_COLORS[index % CHIP_COLORS.length],
+              })),
+            ]}
             onChange={(key) => {
               setFilter(key);
               setCardPage(0);
