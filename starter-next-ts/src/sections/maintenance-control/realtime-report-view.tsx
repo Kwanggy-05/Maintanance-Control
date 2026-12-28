@@ -1,6 +1,14 @@
 'use client';
 
 import type { IconifyProps } from 'src/components/iconify';
+import type {
+  Manpower,
+  JobReport,
+  ReportSection,
+  MonthlySummary,
+  RealtimeReport,
+  ExecutiveDashboard,
+} from './types';
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect } from 'react';
@@ -18,9 +26,13 @@ import LinearProgress from '@mui/material/LinearProgress';
 
 import { fThaiDate } from 'src/utils/format-time';
 
+import { apiFetch } from 'src/lib/api-client';
+
 import { Iconify } from 'src/components/iconify';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
+import { useReport } from './use-report';
+import { reportPath } from './report-path';
 import { McKpiTile } from './components/mc-ui';
 import { type RepairTicket } from './mock-data';
 import { saveManpowerSettings } from './api-client';
@@ -50,16 +62,11 @@ import {
 } from './theme';
 import {
   buildExcelRows,
-  CATEGORY_COLORS,
   formatThaiMonth,
-  type SectionKey,
-  buildLineSummary,
-  filterReportTickets,
+  withCategoryColors,
   formatFileTimestamp,
-  computeDashboardData,
   REPORT_SECTION_OPTIONS,
-  computeMonthlySummaryData,
-} from './report-export/report-metrics';
+} from './report-export/report-format';
 
 // ----------------------------------------------------------------------
 
@@ -71,32 +78,28 @@ const REPORT_STATUS_OPTIONS: { value: 'all' | TicketStatus; label: string }[] = 
   ][]).map(([value, meta]) => ({ value, label: meta.label })),
 ];
 
+/** Long enough to type a two-digit headcount without asking for a report in between. */
+const FILTER_DELAY_MS = 250;
+
 export function RealtimeReportView({
-  initialTickets,
+  initialMonth,
+  initialLive,
+  initialJobs,
   initialManpower,
 }: {
-  initialTickets: RepairTicket[];
-  initialManpower?: { techCount: number; asrsCount: number };
+  initialMonth: string;
+  initialLive: RealtimeReport;
+  initialJobs: JobReport;
+  initialManpower: Manpower;
 }) {
   const router = useRouter();
   const isMobile = useIsMobile();
-  const [tickets] = useState<RepairTicket[]>(initialTickets);
   const [periodType, setPeriodType] = useState('monthly');
-  const [month, setMonth] = useState('2026-12');
+  const [month, setMonth] = useState(initialMonth);
   const [section, setSection] = useState('all');
-  const [techCount, setTechCount] = useState(initialManpower?.techCount ?? 2);
-  const [asrsCount, setAsrsCount] = useState(initialManpower?.asrsCount ?? 2);
-  const [lineText, setLineText] = useState(() =>
-    buildLineSummary({
-      tickets: initialTickets,
-      month: '2026-12',
-      section: 'all',
-      manpower: {
-        techCount: initialManpower?.techCount ?? 2,
-        asrsCount: initialManpower?.asrsCount ?? 2,
-      },
-    })
-  );
+  const [techCount, setTechCount] = useState(initialManpower.techCount);
+  const [asrsCount, setAsrsCount] = useState(initialManpower.asrsCount);
+  const [lineText, setLineText] = useState(initialLive.lineText);
   const [toast, setToast] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [reportPeriod, setReportPeriod] = useState<'all' | 'monthly' | 'range'>('all');
@@ -114,48 +117,31 @@ export function RealtimeReportView({
     index: number;
   } | null>(null);
 
-  const CATEGORY_SUMMARY = useMemo(() => {
-    const counts = new Map<string, number>();
-    tickets.forEach((t) => counts.set(t.category, (counts.get(t.category) ?? 0) + 1));
-    const total = tickets.length || 1;
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([name, count], idx) => ({
-        name,
-        count,
-        percent: Math.round((count / total) * 100),
-        color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
-      }));
-  }, [tickets]);
-  const totalCategoryCount = CATEGORY_SUMMARY.reduce((acc, c) => acc + c.count, 0);
-
-  const reportCategoryOptions = useMemo(
-    () => Array.from(new Set(tickets.map((t) => t.category))).sort(),
-    [tickets]
+  const live = useReport(
+    reportPath('realtime', { month, section, techCount, asrsCount }),
+    initialLive,
+    FILTER_DELAY_MS
   );
+  const CATEGORY_SUMMARY = withCategoryColors(live.data.categories);
+  const reportCategoryOptions = live.data.categories.map((c) => c.name).sort();
 
-  const reportTickets = useMemo(
-    () =>
-      filterReportTickets(tickets, {
-        period: reportPeriod,
-        month: reportMonth,
-        from: reportFrom,
-        to: reportTo,
-        section: reportSection as SectionKey,
-        status: reportStatus,
-        category: reportCategory,
-      }),
-    [
-      tickets,
-      reportPeriod,
-      reportMonth,
-      reportFrom,
-      reportTo,
-      reportSection,
-      reportStatus,
-      reportCategory,
-    ]
-  );
+  const jobFilters = {
+    period: reportPeriod,
+    month: reportMonth,
+    from: reportFrom,
+    to: reportTo,
+    section: reportSection,
+    status: reportStatus,
+    category: reportCategory,
+  };
+  const jobs = useReport(reportPath('jobs', jobFilters), initialJobs, FILTER_DELAY_MS);
+  const reportTickets = jobs.data.tickets;
+
+  useEffect(() => {
+    if (live.failed || jobs.failed) {
+      setToast('โหลดรายงานไม่สำเร็จ กำลังแสดงข้อมูลชุดก่อนหน้า');
+    }
+  }, [live.failed, jobs.failed]);
 
   const previewTickets = useMemo(() => {
     const q = previewSearch.trim().toLowerCase();
@@ -191,20 +177,9 @@ export function RealtimeReportView({
     reportCategory,
   ]);
 
-  const generatedLineText = useMemo(
-    () =>
-      buildLineSummary({
-        tickets,
-        month,
-        section: section as SectionKey,
-        manpower: { techCount, asrsCount },
-      }),
-    [tickets, month, section, techCount, asrsCount]
-  );
-
   useEffect(() => {
-    setLineText(generatedLineText);
-  }, [generatedLineText]);
+    setLineText(live.data.lineText);
+  }, [live.data.lineText]);
 
   const reportPeriodLabel =
     reportPeriod === 'monthly'
@@ -222,47 +197,32 @@ export function RealtimeReportView({
   const reportStatusLabel =
     reportStatus === 'all' ? 'ทั้งหมด' : TICKET_STATUS_META[reportStatus].label;
 
-  const closedJobsCount = tickets.filter((t) => t.status === 'closed').length;
-  const inProgressCount = tickets.filter((t) => t.status !== 'closed' && t.status !== 'cancelled').length;
-  const closedPercent = tickets.length ? Math.round((closedJobsCount / tickets.length) * 100) : 0;
-  const overallOpen = tickets.length - closedJobsCount;
+  const {
+    total: totalJobs,
+    closed: closedJobsCount,
+    inProgress: inProgressCount,
+    closedPercent,
+    inProgressPercent,
+  } = live.data;
 
-  const sectionCards = useMemo(() => {
-    const map = new Map<string, { total: number; closed: number }>();
-    tickets.forEach((t) => {
-      const cur = map.get(t.section) ?? { total: 0, closed: 0 };
-      cur.total += 1;
-      if (t.status === 'closed') cur.closed += 1;
-      map.set(t.section, cur);
-    });
-    const cards: {
-      title: string;
-      pct: string;
-      meta: string;
-      bg: string;
-      border: string;
-      color: string;
-    }[] = Array.from(map.entries())
-      .sort((a, b) => b[1].total - a[1].total)
-      .slice(0, 2)
-      .map(([name, stat], idx) => ({
-        title: name === '-' ? 'ไม่ระบุส่วนงาน' : name,
-        pct: stat.total ? `${Math.round((stat.closed / stat.total) * 100)}%` : '0%',
-        meta: `ทั้งหมด ${stat.total} งาน · ปิดแล้ว ${stat.closed} · คงค้าง ${stat.total - stat.closed}`,
-        bg: idx === 0 ? '#f1faf4' : MC_COLORS.purpleSoft,
-        border: idx === 0 ? '#c6e6d3' : MC_COLORS.purpleBorder,
-        color: idx === 0 ? MC_COLORS.greenPrimary : MC_COLORS.purpleText,
-      }));
-    cards.push({
+  const sectionCards = [
+    ...live.data.sections.map((stat, idx) => ({
+      title: stat.name,
+      pct: `${stat.closedPercent}%`,
+      meta: `ทั้งหมด ${stat.total} งาน · ปิดแล้ว ${stat.closed} · คงค้าง ${stat.open}`,
+      bg: idx === 0 ? '#f1faf4' : MC_COLORS.purpleSoft,
+      border: idx === 0 ? '#c6e6d3' : MC_COLORS.purpleBorder,
+      color: idx === 0 ? MC_COLORS.greenPrimary : MC_COLORS.purpleText,
+    })),
+    {
       title: 'รวมทั้งแผนกเทคนิค',
       pct: `${closedPercent}%`,
-      meta: `ทั้งหมด ${tickets.length} งาน · ปิดแล้ว ${closedJobsCount} · กำลังพล ${techCount + asrsCount} คน · คงค้าง ${overallOpen}`,
+      meta: `ทั้งหมด ${totalJobs} งาน · ปิดแล้ว ${closedJobsCount} · กำลังพล ${techCount + asrsCount} คน · คงค้าง ${totalJobs - closedJobsCount}`,
       bg: '#fff9e6',
       border: MC_COLORS.yellowBorder,
       color: '#9c6e00',
-    });
-    return cards;
-  }, [tickets, closedPercent, closedJobsCount, overallOpen, techCount, asrsCount]);
+    },
+  ];
 
   const handleSaveManpower = async () => {
     const res = await saveManpowerSettings({ techCount, asrsCount });
@@ -286,11 +246,15 @@ export function RealtimeReportView({
     }
   };
 
-  const getReportDocProps = (generatedAt: Date) => ({
-    tickets: reportTickets,
+  // Exports ask for their own data, so they always match the filters on screen.
+  const fetchJobReport = () =>
+    apiFetch<JobReport>(reportPath('jobs', { ...jobFilters, techCount, asrsCount }));
+
+  const getReportDocProps = (report: JobReport, generatedAt: Date) => ({
+    report,
     generatedAt,
     periodLabel: reportPeriodLabel,
-    sectionKey: reportSection as SectionKey,
+    sectionKey: reportSection as ReportSection,
     manpower: { techCount, asrsCount },
   });
 
@@ -302,8 +266,9 @@ export function RealtimeReportView({
 
     if (key === 'excel') {
       await runExport('excel', 'ส่งออก Excel แล้ว', async () => {
+        const { tickets } = await fetchJobReport();
         await downloadXlsx(
-          buildExcelRows(reportTickets),
+          buildExcelRows(tickets),
           `maintenance-jobs_${formatFileTimestamp(new Date())}.xlsx`
         );
       });
@@ -312,9 +277,10 @@ export function RealtimeReportView({
 
     if (key === 'report-png') {
       await runExport('report-png', 'ดาวน์โหลดรูป PNG แล้ว', async () => {
+        const report = await fetchJobReport();
         const generatedAt = new Date();
         const { root, cleanup } = await mountHidden(
-          <ReportPngDocument {...getReportDocProps(generatedAt)} />,
+          <ReportPngDocument {...getReportDocProps(report, generatedAt)} />,
           1600
         );
         try {
@@ -332,9 +298,10 @@ export function RealtimeReportView({
 
     if (key === 'report-pdf') {
       await runExport('report-pdf', 'ส่งออก PDF แล้ว', async () => {
+        const report = await fetchJobReport();
         const generatedAt = new Date();
         const { root, cleanup } = await mountHidden(
-          <PdfReportDocument {...getReportDocProps(generatedAt)} />,
+          <PdfReportDocument {...getReportDocProps(report, generatedAt)} />,
           1275
         );
         try {
@@ -348,11 +315,9 @@ export function RealtimeReportView({
 
     if (key === 'monthly-png') {
       await runExport('monthly-png', 'ดาวน์โหลดสรุปเดือน PNG แล้ว', async () => {
-        const data = computeMonthlySummaryData({
-          tickets,
-          month,
-          section: section as SectionKey,
-        });
+        const data = await apiFetch<MonthlySummary>(
+          reportPath('monthly-summary', { month, section })
+        );
         const { root, cleanup } = await mountHidden(<MonthlySummaryDocument data={data} />, 1920);
         try {
           await downloadNodeAsPng(root, {
@@ -369,12 +334,9 @@ export function RealtimeReportView({
 
     if (key === 'dashboard') {
       await runExport('dashboard', 'ดาวน์โหลด Dashboard ผู้บริหาร แล้ว', async () => {
-        const data = computeDashboardData({
-          tickets,
-          month,
-          section: section as SectionKey,
-          manpower: { techCount, asrsCount },
-        });
+        const data = await apiFetch<ExecutiveDashboard>(
+          reportPath('dashboard', { month, section, techCount, asrsCount })
+        );
         const { root, cleanup } = await mountHidden(<ExecutiveDashboardDocument data={data} />, 1920);
         try {
           await downloadNodeAsPng(root, {
@@ -392,7 +354,15 @@ export function RealtimeReportView({
     setToast(`โหมด Mockup: ${label}`);
   };
 
+  // Until the new text arrives, the box still holds the one for the previous filters.
+  const lineTextIsOld = () => {
+    if (live.loading) setToast('กำลังโหลดข้อความล่าสุด กรุณาลองอีกครั้ง');
+    if (live.failed) setToast('โหลดข้อความล่าสุดไม่สำเร็จ กรุณาเลือกตัวกรองใหม่');
+    return live.loading || live.failed;
+  };
+
   const handleDownloadLineText = () => {
+    if (lineTextIsOld()) return;
     downloadTextFile(
       lineText,
       `line-kpi-summary_${month || formatFileTimestamp(new Date())}.txt`
@@ -408,6 +378,7 @@ export function RealtimeReportView({
   };
 
   const handleCopyLine = async () => {
+    if (lineTextIsOld()) return;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(lineText).catch(() => {});
     }
@@ -462,9 +433,7 @@ export function RealtimeReportView({
   if (isMobile) {
     const topCategory = CATEGORY_SUMMARY[0];
     const topPct =
-      topCategory && totalCategoryCount
-        ? `${Math.round((topCategory.count / totalCategoryCount) * 100)}%`
-        : '0%';
+      topCategory ? `${topCategory.percent}%` : '0%';
     const exportTiles: {
       key: string;
       label: string;
@@ -585,14 +554,14 @@ export function RealtimeReportView({
             {([
               {
                 label: 'งานทั้งหมด',
-                value: tickets.length,
+                value: totalJobs,
                 sub: 'รายการ',
                 icon: 'solar:file-text-bold',
               },
               {
                 label: 'กำลังดำเนินการ',
                 value: inProgressCount,
-                sub: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของทั้งหมด`,
+                sub: `${inProgressPercent}% ของทั้งหมด`,
                 icon: 'solar:clock-circle-bold',
               },
               {
@@ -719,7 +688,7 @@ export function RealtimeReportView({
                 className={`${s.btn} ${s.btnOutline}`}
                 style={{ width: 44, padding: 0 }}
                 onClick={() => {
-                  setLineText(generatedLineText);
+                  setLineText(live.data.lineText);
                   setToast('สร้างข้อความสรุปใหม่แล้ว');
                 }}
                 aria-label="สร้างข้อความสรุปใหม่"
@@ -1185,8 +1154,8 @@ export function RealtimeReportView({
       {/* KPI cards + section percentage cards */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
-          { label: 'งานทั้งหมด', value: tickets.length, hint: 'รายการ', icon: 'solar:file-text-bold' as const },
-          { label: 'กำลังดำเนินการ', value: inProgressCount, hint: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของงานทั้งหมด`, icon: 'solar:clock-circle-bold' as const },
+          { label: 'งานทั้งหมด', value: totalJobs, hint: 'รายการ', icon: 'solar:file-text-bold' as const },
+          { label: 'กำลังดำเนินการ', value: inProgressCount, hint: `${inProgressPercent}% ของงานทั้งหมด`, icon: 'solar:clock-circle-bold' as const },
           { label: 'ปิดงานสำเร็จ', value: closedJobsCount, hint: `ประสิทธิภาพ ${closedPercent}%`, icon: 'solar:check-circle-bold' as const },
         ].map((k) => (
           <Grid key={k.label} size={{ xs: 12, md: 4 }}>
@@ -1264,7 +1233,7 @@ export function RealtimeReportView({
                 trackColor="#edf1ee"
                 textColor={MC_COLORS.textPrimary}
                 subTextColor={MC_COLORS.textSecondary}
-                centerLabel={`${totalCategoryCount}`}
+                centerLabel={`${totalJobs}`}
                 centerSublabel="งานทั้งหมด"
                 segments={CATEGORY_SUMMARY.map((c) => ({ value: c.count, color: c.color, label: c.name }))}
               />
@@ -1317,7 +1286,7 @@ export function RealtimeReportView({
               variant="outlined"
               startIcon={<Iconify icon="solar:restart-bold" width={16} />}
               onClick={() => {
-                setLineText(generatedLineText);
+                setLineText(live.data.lineText);
                 setToast('สร้างข้อความสรุปใหม่แล้ว');
               }}
               sx={mcOutlinedBtnSx}

@@ -1,3 +1,4 @@
+import type { SlaSummary } from '../../../types';
 import type { StatusGroup } from '../../shared/utils';
 import type { RepairTicket } from '../../../mock-data';
 
@@ -9,31 +10,21 @@ import { useIsMobile } from '../../../mobile/use-is-mobile';
 import { McDonutChart } from '../../../components/mc-charts';
 import { MC_COLORS, MC_SEGMENT_COLORS } from '../../../theme';
 import { DecisionCenter } from './components/decision-center';
+import { isOpen, countByGroup, STATUS_GROUPS } from '../../shared/utils';
 import { s, MobileFlag, MobilePageHead } from '../../../mobile/mobile-ui';
-import { isOpen, isOverdue, countByGroup, STATUS_GROUPS } from '../../shared/utils';
 
 // ----------------------------------------------------------------------
 
 type Props = {
   tickets: RepairTicket[];
+  sla: SlaSummary;
   lowStockCount: number;
   dbConnected: boolean;
   onStatusClick: (status: StatusGroup | 'all') => void;
   onSelect: (ticket: RepairTicket) => void;
 };
 
-function MobileSlaCard({ tickets }: { tickets: RepairTicket[] }) {
-  const closedTickets = tickets.filter((t) => t.status === 'closed');
-  const avgClosedHours = closedTickets.length
-    ? closedTickets.reduce((sum, t) => sum + t.durationHours, 0) / closedTickets.length
-    : 0;
-  const slaPct = closedTickets.length
-    ? Math.round(
-        (closedTickets.filter((t) => t.durationHours <= 24).length / closedTickets.length) * 100
-      )
-    : 0;
-  const overSlaCount = tickets.filter(isOverdue).length;
-
+function MobileSlaCard({ sla }: { sla: SlaSummary }) {
   return (
     <div className={`${s.card} ${s.cardPad} ${s.mb12}`}>
       <div className={`${s.rowBetween} ${s.rowTop} ${s.mb10}`}>
@@ -53,25 +44,25 @@ function MobileSlaCard({ tickets }: { tickets: RepairTicket[] }) {
           trackColor="#e5ebe7"
           textColor={MC_COLORS.greenDark}
           subTextColor={MC_COLORS.textSecondary}
-          centerLabel={`${slaPct}%`}
+          centerLabel={`${sla.closedInSlaPercent}%`}
           centerSublabel="ปิดภายใน 1 วัน"
           segments={[
-            { value: slaPct, color: MC_COLORS.greenDark },
-            { value: Math.max(0, 100 - slaPct), color: '#e5ebe7' },
+            { value: sla.closedInSlaPercent, color: MC_COLORS.greenDark },
+            { value: Math.max(0, 100 - sla.closedInSlaPercent), color: '#e5ebe7' },
           ]}
         />
         <div className={s.slaStats}>
           <div>
             <span>งานปิดแล้ว</span>
-            <b>{closedTickets.length} งาน</b>
+            <b>{sla.closedCount} งาน</b>
           </div>
           <div>
             <span>เวลาเฉลี่ยงานปิด</span>
-            <b>{avgClosedHours.toFixed(1)} ชม.</b>
+            <b>{sla.averageClosedHours.toFixed(1)} ชม.</b>
           </div>
           <div>
             <span>เกิน 48 ชม.</span>
-            <b>{overSlaCount} งาน</b>
+            <b>{sla.overdueCount} งาน</b>
           </div>
         </div>
       </div>
@@ -81,6 +72,7 @@ function MobileSlaCard({ tickets }: { tickets: RepairTicket[] }) {
 
 export function OverviewView({
   tickets,
+  sla,
   lowStockCount,
   dbConnected,
   onStatusClick,
@@ -186,7 +178,7 @@ export function OverviewView({
           dbConnected={dbConnected}
           onSelect={onSelect}
         />
-        <MobileSlaCard tickets={tickets} />
+        <MobileSlaCard sla={sla} />
       </div>
     );
   }
@@ -200,7 +192,7 @@ export function OverviewView({
         dbConnected={dbConnected}
         onSelect={onSelect}
       />
-      <SlaCard tickets={tickets} />
+      <SlaCard sla={sla} />
     </>
   );
 }

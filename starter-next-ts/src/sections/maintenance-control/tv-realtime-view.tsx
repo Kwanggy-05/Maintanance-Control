@@ -1,9 +1,10 @@
 'use client';
 
+import type { TvReport } from './types';
 import type { RepairTicket } from './mock-data';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -39,15 +40,6 @@ const STATUS_PILL_CONFIG: { status?: RepairTicket['status']; label: string; colo
   { status: 'closed', label: 'ปิดงาน', color: '#4ade80' },
   { status: 'cancelled', label: 'ยกเลิกงาน', color: '#94a3b8' },
 ];
-
-function ticketDateKey(value?: string) {
-  if (!value) return null;
-  const datePart = value.split(' ')[0];
-  const parts = datePart.split('/');
-  if (parts.length !== 3) return null;
-  const [d, m, y] = parts;
-  return Date.UTC(Number(y) - 543, Number(m) - 1, Number(d));
-}
 
 const REFRESH_INTERVAL_MS = 15_000;
 const SLIDE_INTERVAL_MS = 6_000;
@@ -118,10 +110,10 @@ function TvTicketRow({
   );
 }
 
-export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicket[] }) {
+export function TvRealtimeView({ report }: { report: TvReport }) {
   const router = useRouter();
   const isMobilePortrait = useIsMobilePortrait();
-  const tickets = initialTickets;
+  const { tickets, sla } = report;
   const [paused, setPaused] = useState(false);
   const [clock, setClock] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -156,11 +148,9 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
     };
   }, [router]);
 
-  const overdueList = tickets.filter((t) => t.durationHours > 48 && t.status !== 'closed' && t.status !== 'cancelled');
+  const overdueList = tickets.filter((t) => t.overdue);
   const closedList = tickets.filter((t) => t.status === 'closed');
   const waitingList = tickets.filter((t) => t.status === 'waiting' || t.status === 'accepted');
-  const openList = tickets.filter((t) => t.status !== 'closed' && t.status !== 'cancelled');
-  const cancelledList = tickets.filter((t) => t.status === 'cancelled');
   const TV_STATUS_PILLS = STATUS_PILL_CONFIG.map((cfg) => ({
     label: cfg.label,
     status: cfg.status,
@@ -186,57 +176,13 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
     month: 'long',
     year: 'numeric',
   }).format(now);
-  const todayBE = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Bangkok',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-    .format(now)
-    .split('/');
-  const todayKey = `${todayBE[0]}/${todayBE[1]}/${Number(todayBE[2]) + 543}`;
-  const enteredToday = tickets.filter((t) => t.createdAt.startsWith(todayKey)).length;
-  const closedToday = tickets.filter((t) => t.closedAt?.startsWith(todayKey)).length;
-  const closedWithinDay = closedList.filter((t) => t.durationHours <= 24).length;
-  const closedWithinDayPct = closedList.length ? Math.round((closedWithinDay / closedList.length) * 100) : 0;
-  const closedPct = tickets.length ? Math.round((closedList.length / tickets.length) * 100) : 0;
-  const overduePct = openList.length ? Math.round((overdueList.length / openList.length) * 100) : 0;
-
-  const sectionStats = useMemo(() => {
-    const map = new Map<string, { total: number; closed: number }>();
-    tickets.forEach((t) => {
-      const cur = map.get(t.section) ?? { total: 0, closed: 0 };
-      cur.total += 1;
-      if (t.status === 'closed') cur.closed += 1;
-      map.set(t.section, cur);
-    });
-    return Array.from(map.entries())
-      .sort((a, b) => b[1].total - a[1].total)
-      .slice(0, 2)
-      .map(([name, stat]) => ({
-        name: name === '-' ? 'ไม่ระบุส่วนงาน' : name,
-        total: stat.total,
-        closed: stat.closed,
-        open: stat.total - stat.closed,
-        pct: stat.total ? Math.round((stat.closed / stat.total) * 100) : 0,
-      }));
-  }, [tickets]);
-
-  const last7Days = useMemo(() => {
-    const base = new Date();
-    base.setUTCHours(0, 0, 0, 0);
-    const dayKeys = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(base);
-      d.setUTCDate(base.getUTCDate() - (6 - i));
-      return d.getTime();
-    });
-    const labels = dayKeys.map((ts) =>
-      new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' }).format(new Date(ts))
-    );
-    const seriesA = dayKeys.map((day) => tickets.filter((t) => ticketDateKey(t.createdAt) === day).length);
-    const seriesB = dayKeys.map((day) => tickets.filter((t) => ticketDateKey(t.closedAt) === day).length);
-    return { labels, seriesA, seriesB };
-  }, [tickets]);
+  const dayLabels = report.days.map(({ date }) =>
+    new Intl.DateTimeFormat('th-TH', {
+      timeZone: 'Asia/Bangkok',
+      day: 'numeric',
+      month: 'short',
+    }).format(new Date(date))
+  );
 
   const wallColumns = [
     { title: 'งานค้าง', sub: 'งานเปิดที่แจ้งมาเกิน 2 วัน', count: overdueList.length, color: MC_COLORS.tvRed, items: overdueList, footerPrefix: 'ค้าง' },
@@ -384,15 +330,15 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
         <Grid size={{ xs: 6, md: 1.3 }}>
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: '#261417', border: '1px solid #6b252d', height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: MC_COLORS.tvRed, fontWeight: 700 }}>เกิน 2 วัน</Typography>
-            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvRed, my: 0.5 }}>{overdueList.length}</Typography>
-            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{overduePct}% ของงานเปิด</Typography>
+            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvRed, my: 0.5 }}>{sla.overdueCount}</Typography>
+            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{report.overduePercent}% ของงานเปิด</Typography>
           </Box>
         </Grid>
 
         <Grid size={{ xs: 6, md: 1.3 }}>
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>งานเปิดอยู่</Typography>
-            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvBlue, my: 0.5 }}>{openList.length}</Typography>
+            <Typography sx={{ fontSize: 34, fontWeight: 800, color: MC_COLORS.tvBlue, my: 0.5 }}>{report.openCount}</Typography>
             <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>ทุกงานที่ยังไม่ปิด</Typography>
           </Box>
         </Grid>
@@ -401,9 +347,9 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>เข้า / ปิดวันนี้</Typography>
             <Typography sx={{ fontSize: 30, fontWeight: 800, my: 0.5 }}>
-              <Box component="span" sx={{ color: MC_COLORS.tvBlue }}>{enteredToday}</Box>
+              <Box component="span" sx={{ color: MC_COLORS.tvBlue }}>{report.receivedToday}</Box>
               <Box component="span" sx={{ color: 'rgba(255,255,255,0.3)', mx: 0.5 }}>/</Box>
-              <Box component="span" sx={{ color: MC_COLORS.tvGreen }}>{closedToday}</Box>
+              <Box component="span" sx={{ color: MC_COLORS.tvGreen }}>{report.closedToday}</Box>
             </Typography>
             <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{todayDisplay}</Typography>
           </Box>
@@ -412,8 +358,8 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
         <Grid size={{ xs: 6, md: 1.4 }}>
           <Box sx={{ p: 1.75, borderRadius: '14px', bgcolor: MC_COLORS.tvCard, border: `1px solid ${MC_COLORS.tvBorder}`, height: '100%' }}>
             <Typography sx={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', fontWeight: 700 }}>ปิดใน 24 ชม.</Typography>
-            <Typography sx={{ fontSize: 32, fontWeight: 800, color: MC_COLORS.tvGreen, my: 0.5 }}>{closedWithinDayPct}%</Typography>
-            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{closedWithinDay}/{closedList.length} งานปิด</Typography>
+            <Typography sx={{ fontSize: 32, fontWeight: 800, color: MC_COLORS.tvGreen, my: 0.5 }}>{sla.closedInSlaPercent}%</Typography>
+            <Typography sx={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)' }}>{sla.closedInSlaCount}/{sla.closedCount} งานปิด</Typography>
           </Box>
         </Grid>
 
@@ -427,9 +373,9 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
               </Stack>
             </Stack>
             <McTvLineChart
-              labels={last7Days.labels}
-              seriesA={last7Days.seriesA}
-              seriesB={last7Days.seriesB}
+              labels={dayLabels}
+              seriesA={report.days.map((d) => d.received)}
+              seriesB={report.days.map((d) => d.closed)}
             />
           </Box>
         </Grid>
@@ -441,7 +387,7 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
               <Typography sx={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{monthYearDisplay}</Typography>
             </Stack>
             <Stack spacing={1.75}>
-              {sectionStats.map((s) => (
+              {report.sections.map((s) => (
                 <Box key={s.name}>
                   <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ mb: 0.4, minWidth: 0 }}>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -451,10 +397,10 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
                       <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)' }}>ปิด {s.closed}/{s.total} · เปิด {s.open}</Typography>
                     </Box>
                     <Typography sx={{ fontSize: 18, fontWeight: 800, color: MC_COLORS.tvGreen, flexShrink: 0 }}>
-                      {s.pct}%
+                      {s.closedPercent}%
                     </Typography>
                   </Stack>
-                  <LinearProgress variant="determinate" value={s.pct} sx={{ height: 6, borderRadius: 99, bgcolor: 'rgba(255,255,255,0.1)', '& .MuiLinearProgress-bar': { bgcolor: MC_COLORS.tvGreen } }} />
+                  <LinearProgress variant="determinate" value={s.closedPercent} sx={{ height: 6, borderRadius: 99, bgcolor: 'rgba(255,255,255,0.1)', '& .MuiLinearProgress-bar': { bgcolor: MC_COLORS.tvGreen } }} />
                 </Box>
               ))}
             </Stack>
@@ -471,18 +417,18 @@ export function TvRealtimeView({ initialTickets }: { initialTickets: RepairTicke
               <McDonutChart
                 size={84}
                 thickness={12}
-                centerLabel={`${closedPct}%`}
+                centerLabel={`${report.closedPercent}%`}
                 centerSublabel="ปิดงาน"
                 segments={[
-                  { value: closedList.length, color: MC_COLORS.tvGreen },
-                  { value: openList.length, color: MC_COLORS.tvBlue },
-                  { value: cancelledList.length, color: '#64748b' },
+                  { value: sla.closedCount, color: MC_COLORS.tvGreen },
+                  { value: report.openCount, color: MC_COLORS.tvBlue },
+                  { value: report.cancelledCount, color: '#64748b' },
                 ]}
               />
               <Stack spacing={0.5} sx={{ fontSize: 10 }}>
-                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvGreen }}>● ปิดงาน {closedList.length}</Typography>
-                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvBlue }}>● งานเปิด {openList.length}</Typography>
-                <Typography sx={{ fontSize: 10, color: '#94a3b8' }}>● ยกเลิก {cancelledList.length}</Typography>
+                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvGreen }}>● ปิดงาน {sla.closedCount}</Typography>
+                <Typography sx={{ fontSize: 10, color: MC_COLORS.tvBlue }}>● งานเปิด {report.openCount}</Typography>
+                <Typography sx={{ fontSize: 10, color: '#94a3b8' }}>● ยกเลิก {report.cancelledCount}</Typography>
               </Stack>
             </Stack>
           </Box>

@@ -1,9 +1,10 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
+import type { HistoryReport } from './types';
 import type { RepairTicket, MaterialRequestItem } from './mock-data';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -17,6 +18,8 @@ import Typography from '@mui/material/Typography';
 
 import { Iconify } from 'src/components/iconify';
 
+import { useReport } from './use-report';
+import { reportPath } from './report-path';
 import { McPageShell } from './components/mc-shell';
 import { useIsMobile } from './mobile/use-is-mobile';
 import { inGroup, STATUS_GROUPS } from './repair-tickets/shared/utils';
@@ -39,30 +42,14 @@ const formatBaht = (val: number) =>
 
 const formatBahtShort = (val: number) => `฿${Math.round(val).toLocaleString('th-TH')}`;
 
-const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
-type TicketDateParts = { day: number; month: number; year: number };
-
-function parseTicketDate(createdAt: string): TicketDateParts | null {
-  const [datePart] = createdAt.split(' ');
-  const [day, month, year] = datePart.split('/').map(Number);
-  if (!day || !month || !year) return null;
-  return { day, month, year };
-}
-
-function ticketDateKey(date: TicketDateParts) {
-  return date.year * 10000 + date.month * 100 + date.day;
-}
-
-function formatTicketDate(date: TicketDateParts) {
-  return `${String(date.day).padStart(2, '0')}/${String(date.month).padStart(2, '0')}/${date.year}`;
-}
+/** Long enough not to ask for a report on every key typed. */
+const SEARCH_DELAY_MS = 300;
 
 export function HistoryView({
-  initialTickets,
+  initialReport,
   initialMaterialRequests,
 }: {
-  initialTickets: RepairTicket[];
+  initialReport: HistoryReport;
   initialMaterialRequests: MaterialRequestItem[];
 }) {
   const [search, setSearch] = useState('');
@@ -71,106 +58,27 @@ export function HistoryView({
   const [detailTicket, setDetailTicket] = useState<RepairTicket | null>(null);
   const isMobile = useIsMobile();
 
-  const tickets = initialTickets;
-  const categories = useMemo(
-    () => Array.from(new Set(tickets.map((t) => t.category))).filter((c) => c && (c as string) !== '-'),
-    [tickets]
-  );
-
-  const latestTicketDate = useMemo(() => {
-    let latest: { date: TicketDateParts; key: number } | null = null;
-    for (const t of tickets) {
-      const parsed = parseTicketDate(t.createdAt);
-      if (!parsed) continue;
-      const key = ticketDateKey(parsed);
-      if (!latest || key > latest.key) latest = { date: parsed, key };
-    }
-    return latest?.date ?? null;
-  }, [tickets]);
-
-  const rangeLabel = useMemo(() => {
-    if (rangeMode === 'all') return 'ทุกช่วงเวลา';
-    if (!latestTicketDate) return 'ไม่มีข้อมูลวันที่';
-    if (rangeMode === 'day') return `วันที่ ${formatTicketDate(latestTicketDate)}`;
-    if (rangeMode === 'month') {
-      return `เดือน ${THAI_MONTHS[latestTicketDate.month - 1] ?? latestTicketDate.month} ${latestTicketDate.year}`;
-    }
-    return `ปี ${latestTicketDate.year}`;
-  }, [rangeMode, latestTicketDate]);
-
-  const filtered = useMemo(
-    () =>
-      tickets.filter((t) => {
-        const matchCat = category === 'all' || t.category === category;
-        const q = search.trim().toLowerCase();
-        const matchQ =
-          !q ||
-          t.id.toLowerCase().includes(q) ||
-          t.issue.toLowerCase().includes(q) ||
-          t.reporterName.toLowerCase().includes(q) ||
-          TICKET_STATUS_META[t.status].label.toLowerCase().includes(q);
-        if (!matchCat || !matchQ) return false;
-
-        if (rangeMode === 'all') return true;
-        if (!latestTicketDate) return false;
-        const date = parseTicketDate(t.createdAt);
-        if (!date) return false;
-        if (rangeMode === 'year') return date.year === latestTicketDate.year;
-        if (rangeMode === 'month') {
-          return date.year === latestTicketDate.year && date.month === latestTicketDate.month;
-        }
-        return (
-          date.year === latestTicketDate.year &&
-          date.month === latestTicketDate.month &&
-          date.day === latestTicketDate.day
-        );
-      }),
-    [tickets, search, category, rangeMode, latestTicketDate]
-  );
-
-  const totalParts = filtered.reduce((acc, t) => acc + t.partsCost, 0);
-  const totalVat = filtered.reduce((acc, t) => acc + t.vatCost, 0);
-  const totalExtra = filtered.reduce((acc, t) => acc + t.extraCost, 0);
-  const grandTotal = totalParts + totalVat + totalExtra;
-  const closedCount = filtered.filter((t) => t.status === 'closed').length;
-  const closedPct = filtered.length ? Math.round((closedCount / filtered.length) * 100) : 0;
-  const replacedPartsQty = initialMaterialRequests
-    .filter((m) => filtered.some((t) => t.id === m.jobId))
-    .reduce((acc, m) => acc + m.qty, 0);
-
-  const frequentIssues = useMemo(() => {
-    const counts = new Map<string, number>();
-    filtered.forEach((t) => counts.set(t.category, (counts.get(t.category) ?? 0) + 1));
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([name, count], idx) => ({ rank: idx + 1, title: name, category: 'ประเภทงาน', count }));
-  }, [filtered]);
-
-  const monthlyCostSummary = useMemo(() => {
-    const groups = new Map<string, { month: string; jobs: number; total: number }>();
-    filtered.forEach((t) => {
-      const datePart = t.createdAt.split(' ')[0];
-      const [, m, y] = datePart.split('/');
-      const key = `${y}-${m}`;
-      const current = groups.get(key) ?? {
-        month: `${THAI_MONTHS[Number(m) - 1] ?? m} ${y}`,
-        jobs: 0,
-        total: 0,
-      };
-      current.jobs += 1;
-      current.total += t.partsCost + t.vatCost + t.extraCost;
-      groups.set(key, current);
-    });
-    return Array.from(groups.entries())
-      .sort((a, b) => b[0].localeCompare(a[0]))
-      .slice(0, 12)
-      .map(([, value]) => value);
-  }, [filtered]);
-
-  const annualJobs = filtered.length;
-  const annualTotal = filtered.reduce((acc, t) => acc + t.partsCost + t.vatCost + t.extraCost, 0);
-  const annualYear = filtered[0]?.createdAt.split(' ')[0].split('/')[2] ?? '-';
+  // With no filters the path stays the one the page already loaded.
+  const filters: Record<string, string> = {};
+  if (search.trim()) filters.search = search.trim();
+  if (category !== 'all') filters.category = category;
+  if (rangeMode !== 'all') filters.range = rangeMode;
+  const {
+    data: report,
+    loading,
+    failed,
+  } = useReport(reportPath('history', filters), initialReport, SEARCH_DELAY_MS);
+  const { categories, closedCount, replacedPartsQty, costs, monthlyCosts } = report;
+  const filtered = report.tickets;
+  const frequentIssues = report.frequentCategories.map(({ name, count }, idx) => ({
+    rank: idx + 1,
+    title: name,
+    category: 'ประเภทงาน',
+    count,
+  }));
+  let rangeLabel = report.periodLabel;
+  if (loading) rangeLabel = 'กำลังค้นหา...';
+  if (failed) rangeLabel = 'โหลดข้อมูลไม่สำเร็จ แสดงผลชุดก่อนหน้า';
 
   const handleExportCsv = () => {
     const headers = [
@@ -394,7 +302,7 @@ export function HistoryView({
 
   if (isMobile) {
     const issueMax = Math.max(...frequentIssues.map((item) => item.count), 1);
-    const chartMonths = [...monthlyCostSummary].reverse();
+    const chartMonths = [...monthlyCosts].reverse();
     const monthMax = Math.max(...chartMonths.map((item) => item.total), 1);
 
     return (
@@ -421,6 +329,7 @@ export function HistoryView({
               type="button"
               className={s.searchBtn}
               onClick={handleExportCsv}
+              disabled={loading || failed}
               aria-label="ส่งออกประวัติการซ่อมเป็น CSV"
             >
               <Iconify icon="solar:download-bold" width={19} />
@@ -494,7 +403,7 @@ export function HistoryView({
               {
                 label: 'ปิดงานแล้ว',
                 value: String(closedCount),
-                sub: `${closedPct}% ของทั้งหมด`,
+                sub: `${report.closedPercent}% ของทั้งหมด`,
                 small: false,
               },
               {
@@ -505,8 +414,8 @@ export function HistoryView({
               },
               {
                 label: 'ค่าอะไหล่ก่อน VAT',
-                value: formatBaht(totalParts),
-                sub: `VAT ${formatBaht(totalVat)}`,
+                value: formatBaht(costs.parts),
+                sub: `VAT ${formatBaht(costs.vat)}`,
                 small: true,
               },
             ].map((kpi) => (
@@ -523,9 +432,9 @@ export function HistoryView({
               <span className={s.eyebrow}>TOTAL COST</span>
               <small>ค่าใช้จ่ายรวมทุกใบงาน</small>
             </div>
-            <b>{formatBaht(grandTotal)}</b>
+            <b>{formatBaht(costs.total)}</b>
             <span>
-              อะไหล่ {formatBaht(totalParts + totalVat)} + เพิ่มเติม {formatBaht(totalExtra)}
+              อะไหล่ {formatBaht(costs.parts + costs.vat)} + เพิ่มเติม {formatBaht(costs.extra)}
             </span>
           </div>
 
@@ -608,13 +517,13 @@ export function HistoryView({
               style={{ paddingTop: 10, borderTop: `1px solid ${MC_COLORS.cardBorder}` }}
             >
               <div>
-                <span className={`${s.tiny} ${s.muted}`}>รายปี {annualYear}</span>
+                <span className={`${s.tiny} ${s.muted}`}>รายปี {report.year}</span>
                 <div className={s.small} style={{ fontWeight: 700 }}>
-                  {annualJobs} งาน
+                  {filtered.length} งาน
                 </div>
               </div>
               <b className={s.num} style={{ color: MC_COLORS.greenDark, fontSize: 15 }}>
-                {formatBaht(annualTotal)}
+                {formatBaht(costs.total)}
               </b>
             </div>
           </section>
@@ -760,7 +669,13 @@ export function HistoryView({
             </Typography>
           </Stack>
           <Stack direction="row" spacing={1}>
-            <Button size="small" variant="outlined" onClick={handleExportCsv} sx={mcOutlinedBtnSx}>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={loading || failed}
+              onClick={handleExportCsv}
+              sx={mcOutlinedBtnSx}
+            >
               ส่งออก CSV
             </Button>
             <Button size="small" variant="outlined" onClick={() => window.print()} sx={mcOutlinedBtnSx}>
@@ -774,10 +689,10 @@ export function HistoryView({
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
           { label: 'ใบงานที่พบ', value: String(filtered.length), sub: 'ทุกสถานะ', highlight: false },
-          { label: 'ปิดงานแล้ว', value: String(closedCount), sub: `${closedPct}%`, highlight: false },
+          { label: 'ปิดงานแล้ว', value: String(closedCount), sub: `${report.closedPercent}%`, highlight: false },
           { label: 'อะไหล่ที่เปลี่ยน', value: String(replacedPartsQty), sub: 'หน่วย', highlight: false },
-          { label: 'ค่าอะไหล่ก่อน VAT', value: formatBaht(totalParts), sub: `VAT ${formatBaht(totalVat)}`, highlight: false },
-          { label: 'ค่าใช้จ่ายรวมทุกใบงาน', value: formatBaht(grandTotal), sub: `อะไหล่ ${formatBaht(totalParts)} + เพิ่มเติม ${formatBaht(totalExtra)}`, highlight: true },
+          { label: 'ค่าอะไหล่ก่อน VAT', value: formatBaht(costs.parts), sub: `VAT ${formatBaht(costs.vat)}`, highlight: false },
+          { label: 'ค่าใช้จ่ายรวมทุกใบงาน', value: formatBaht(costs.total), sub: `อะไหล่ ${formatBaht(costs.parts)} + เพิ่มเติม ${formatBaht(costs.extra)}`, highlight: true },
         ].map((k) => (
           <Grid key={k.label} size={{ xs: 6, md: 2.4 }}>
             <Box
@@ -878,7 +793,7 @@ export function HistoryView({
                     12 เดือนล่าสุด
                   </Typography>
                   <Stack spacing={1.5} sx={{ mt: 1.25 }}>
-                    {monthlyCostSummary.map((m) => (
+                    {monthlyCosts.map((m) => (
                       <Stack key={m.month} direction="row" justifyContent="space-between" alignItems="center">
                         <Box>
                           <Typography variant="body2" sx={{ fontWeight: 700 }}>{m.month}</Typography>
@@ -899,11 +814,11 @@ export function HistoryView({
                   </Typography>
                   <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.25 }}>
                     <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{annualYear}</Typography>
-                      <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{annualJobs} งาน</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{report.year}</Typography>
+                      <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{filtered.length} งาน</Typography>
                     </Box>
                     <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-                      {formatBaht(annualTotal)}
+                      {formatBaht(costs.total)}
                     </Typography>
                   </Stack>
                 </Box>

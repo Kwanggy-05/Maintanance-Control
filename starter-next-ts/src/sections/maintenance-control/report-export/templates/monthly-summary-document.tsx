@@ -1,5 +1,6 @@
-import type { MonthlySummaryData } from '../report-metrics';
+import type { MonthlySummary } from '../../types';
 
+import { withCategoryColors } from '../report-format';
 import { CLAMP_1, ExportLogo, EXPORT_FONT, ExportDonut, ExecutiveSummaryBar } from './parts';
 
 // ----------------------------------------------------------------------
@@ -38,8 +39,9 @@ function KpiIcon({ kind }: { kind: 'total' | 'done' | 'pending' | 'rate' }) {
   );
 }
 
-export function MonthlySummaryDocument({ data }: { data: MonthlySummaryData }) {
-  const { kpi, closedCategories, insights, unrepairable, pending, pendingTotal, summary } = data;
+export function MonthlySummaryDocument({ data }: { data: MonthlySummary }) {
+  const { kpi, insights, unrepairable, pending, pendingTotal, summary } = data;
+  const closedCategories = withCategoryColors(data.closedCategories);
 
   return (
     <div

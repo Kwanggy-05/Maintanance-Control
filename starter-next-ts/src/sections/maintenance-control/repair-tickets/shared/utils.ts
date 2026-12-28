@@ -72,14 +72,9 @@ export const hasCancelRequestBy = (ticket: RepairTicket, userId: string | null |
 export const isOpen = (ticket: RepairTicket) =>
   ticket.status !== 'closed' && ticket.status !== 'cancelled';
 
-export const isOverdue = (ticket: RepairTicket) => isOpen(ticket) && ticket.durationHours > 48;
-
+/** Overdue or urgent. The backend decides; isOpen covers a ticket that was closed just now. */
 export const isCritical = (ticket: RepairTicket) =>
-  isOpen(ticket) &&
-  (isOverdue(ticket) ||
-    Boolean(ticket.critical) ||
-    ticket.urgency === 'เร่งด่วน' ||
-    ticket.urgency === 'วิกฤต');
+  isOpen(ticket) && Boolean(ticket.needsAttention);
 
 /** Open tickets ordered for action: critical first, then waiting the longest. */
 export function prioritizePendingTickets(tickets: RepairTicket[]) {

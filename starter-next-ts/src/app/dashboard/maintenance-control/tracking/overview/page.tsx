@@ -4,9 +4,9 @@ import { CONFIG } from 'src/global-config';
 
 import { RepairTicketsView } from 'src/sections/maintenance-control/repair-tickets/repair-tickets-view';
 import {
-  getTickets,
   getDbStatus,
   getSpareParts,
+  getOverviewReport,
   requirePageAccess,
 } from 'src/sections/maintenance-control/api-server';
 
@@ -18,15 +18,16 @@ export const metadata = {
 
 export default async function Page() {
   await requirePageAccess(paths.dashboard.maintenanceControl.overview);
-  const [tickets, parts, dbStatus] = await Promise.all([
-    getTickets(),
+  const [report, parts, dbStatus] = await Promise.all([
+    getOverviewReport(),
     getSpareParts().catch(() => []),
     getDbStatus().catch(() => ({ connected: false })),
   ]);
   return (
     <RepairTicketsView
       tab="overview"
-      initialTickets={tickets}
+      initialTickets={report.tickets}
+      initialSla={report.sla}
       lowStockCount={parts.filter((p) => p.stockQty <= p.reorderPoint).length}
       dbConnected={dbStatus.connected}
     />

@@ -9,10 +9,15 @@ import type {
   MaterialRequestItem,
 } from './mock-data';
 import type {
+  TvReport,
+  JobReport,
   AuditLogItem,
   BackupSummary,
   SettingsAsset,
+  HistoryReport,
   SettingsPmPlan,
+  OverviewReport,
+  RealtimeReport,
   StockReportData,
   IntelligenceData,
   StockReportFilters,
@@ -26,6 +31,7 @@ import { paths } from 'src/routes/paths';
 
 import { apiServerFetch, getCurrentUserServer } from 'src/lib/api-server';
 
+import { reportPath } from './report-path';
 import { isAdmin, canAccessMcPath } from './permissions';
 
 export { getCurrentUserServer };
@@ -106,6 +112,26 @@ export function getBackupSummary(): Promise<BackupSummary> {
 
 export function getIntelligenceData(): Promise<IntelligenceData> {
   return apiServerFetch<IntelligenceData>('/api/intelligence');
+}
+
+export function getOverviewReport(): Promise<OverviewReport> {
+  return apiServerFetch<OverviewReport>(reportPath('overview'));
+}
+
+export function getTvReport(): Promise<TvReport> {
+  return apiServerFetch<TvReport>(reportPath('tv'));
+}
+
+export function getRealtimeReport(month: string): Promise<RealtimeReport> {
+  return apiServerFetch<RealtimeReport>(reportPath('realtime', { month }));
+}
+
+export function getJobReport(): Promise<JobReport> {
+  return apiServerFetch<JobReport>(reportPath('jobs'));
+}
+
+export function getHistoryReport(): Promise<HistoryReport> {
+  return apiServerFetch<HistoryReport>(reportPath('history'));
 }
 
 export function getStockReport(filters: StockReportFilters): Promise<StockReportData> {

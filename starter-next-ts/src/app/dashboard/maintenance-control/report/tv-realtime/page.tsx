@@ -4,7 +4,7 @@ import { CONFIG } from 'src/global-config';
 
 import { TvRealtimeView } from 'src/sections/maintenance-control/tv-realtime-view';
 import {
-  getTickets,
+  getTvReport,
   requirePageAccess,
 } from 'src/sections/maintenance-control/api-server';
 
@@ -16,6 +16,5 @@ export const metadata = { title: `TV Real-time | Maintenance Control - ${CONFIG.
 
 export default async function Page() {
   await requirePageAccess(paths.dashboard.maintenanceControl.tvRealtime);
-  const tickets = await getTickets();
-  return <TvRealtimeView initialTickets={tickets} />;
+  return <TvRealtimeView report={await getTvReport()} />;
 }

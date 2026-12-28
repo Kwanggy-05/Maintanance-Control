@@ -94,6 +94,8 @@ export type RepairTicket = {
   durationHours: number;
   durationSteps?: TicketDurationStep[];
   totalDurationSeconds?: number;
+  overdue?: boolean;
+  needsAttention?: boolean;
   status: TicketStatus;
   carriedOver?: boolean;
   critical?: boolean;

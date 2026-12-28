@@ -2,14 +2,16 @@
 
 import type { RepairTicket } from '../mock-data';
 import type { StatusGroup } from './shared/utils';
+import type { SlaSummary, OverviewReport } from '../types';
 
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 
 import { paths } from 'src/routes/paths';
 import { useRouter, useSearchParams } from 'src/routes/hooks';
 
 import { apiFetch } from 'src/lib/api-client';
 
+import { reportPath } from '../report-path';
 import { parseStatusGroup } from './shared/utils';
 import { McPageShell } from '../components/mc-shell';
 import { useIsMobile } from '../mobile/use-is-mobile';
@@ -26,6 +28,8 @@ type Tab = 'tracking' | 'overview';
 type Props = {
   tab: Tab;
   initialTickets: RepairTicket[];
+  /** Needed by the overview only. */
+  initialSla?: SlaSummary;
   lowStockCount?: number;
   dbConnected?: boolean;
 };
@@ -33,6 +37,7 @@ type Props = {
 export function RepairTicketsView({
   tab,
   initialTickets,
+  initialSla,
   lowStockCount = 0,
   dbConnected = false,
 }: Props) {
@@ -40,6 +45,8 @@ export function RepairTicketsView({
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
   const [tickets, setTickets] = useState(initialTickets);
+  const [sla, setSla] = useState(initialSla);
+  const latestLoadRef = useRef(0);
   const [selected, setSelected] = useState<RepairTicket | null>(null);
   const openedTicketRef = useRef<string | null>(null);
 
@@ -48,7 +55,8 @@ export function RepairTicketsView({
 
   useEffect(() => {
     setTickets(initialTickets);
-  }, [initialTickets]);
+    setSla(initialSla);
+  }, [initialTickets, initialSla]);
 
   // Keep an open ticket in step with polled/refreshed data, so the duration steps stay current.
   useEffect(() => {
@@ -73,22 +81,32 @@ export function RepairTicketsView({
   }, [ticketId, tickets]);
 
   // Not router.refresh(): if the backend is down it would replace the page, and an open form, with an error.
+  const loadLatest = useCallback(async () => {
+    latestLoadRef.current += 1;
+    const load = latestLoadRef.current;
+    try {
+      const latest =
+        tab === 'overview'
+          ? await apiFetch<OverviewReport>(reportPath('overview'))
+          : { tickets: await apiFetch<RepairTicket[]>('/api/tickets'), sla: undefined };
+      // An answer that was overtaken by a newer request would bring back old data.
+      if (load !== latestLoadRef.current) return;
+      setTickets(latest.tickets);
+      setSla(latest.sla);
+    } catch {
+      // Keep the current list; the next round tries again.
+    }
+  }, [tab]);
+
   useEffect(() => {
-    let active = true;
-    const timer = setInterval(async () => {
-      if (document.visibilityState === 'hidden') return;
-      try {
-        const latest = await apiFetch<RepairTicket[]>('/api/tickets');
-        if (active) setTickets(latest);
-      } catch {
-        // Keep the current list; the next round tries again.
-      }
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'hidden') void loadLatest();
     }, REFRESH_INTERVAL_MS);
     return () => {
-      active = false;
+      latestLoadRef.current += 1;
       clearInterval(timer);
     };
-  }, []);
+  }, [loadLatest]);
 
   // The URL holds the status, so links, refresh and the Back button work.
   const openTracking = (nextStatus: StatusGroup | 'all' = 'all') => {
@@ -105,6 +123,8 @@ export function RepairTicketsView({
   const handleTicketUpdated = (updated: RepairTicket) => {
     setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     setSelected(updated);
+    // The SLA figures and overdue marks come from the backend, so ask again right away.
+    void loadLatest();
   };
 
   const handleCloseTicket = () => {
@@ -134,9 +154,10 @@ export function RepairTicketsView({
           onSelect={setSelected}
         />
       )}
-      {tab === 'overview' && (
+      {tab === 'overview' && sla && (
         <OverviewView
           tickets={tickets}
+          sla={sla}
           lowStockCount={lowStockCount}
           dbConnected={dbConnected}
           onStatusClick={(next) => openTracking(next)}

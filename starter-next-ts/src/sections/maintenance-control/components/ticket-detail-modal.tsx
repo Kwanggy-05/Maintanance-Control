@@ -26,7 +26,6 @@ import { Iconify } from 'src/components/iconify';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
 import { s } from '../mobile/mobile-ui';
-import { ALL_BRANCHES } from '../branches';
 import { StatusPill } from './status-legend';
 import { SignaturePad } from './signature-pad';
 import { useIsMobile } from '../mobile/use-is-mobile';
@@ -173,6 +172,7 @@ const EMPTY_OPTIONS: TicketFormOptions = {
   sections: [],
   assets: [],
   technicians: [],
+  branches: [],
 };
 
 const fieldLabelSx = {
@@ -4180,7 +4180,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                       freeSolo
                       fullWidth
                       size="small"
-                      options={ALL_BRANCHES}
+                      options={options.branches}
                       value={form.location || null}
                       inputValue={form.location}
                       disabled={!canEditNow}

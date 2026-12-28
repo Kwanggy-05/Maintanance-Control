@@ -4,7 +4,6 @@ import test from 'node:test';
 import {
   isOpen,
   inGroup,
-  isOverdue,
   isCritical,
   countByGroup,
   EMPTY_FILTERS,
@@ -65,21 +64,16 @@ test('?status= accepts old status links and ignores junk', () => {
   for (const bad of [null, '', 'nope', 'toString']) assert.equal(parseStatusGroup(bad), 'all');
 });
 
-test('closed and cancelled tickets are neither open nor overdue', () => {
+test('closed and cancelled tickets are not open', () => {
   assert.equal(tickets.filter(isOpen).length, 8);
-  assert.equal(tickets.filter(isOverdue).length, 8);
 });
 
-test('critical means open and either over 48h or marked urgent', () => {
-  const base = { ...tickets[0], durationHours: 48, urgency: 'ปกติ' };
-  assert.equal(isCritical(base), false);
-  assert.equal(isCritical({ ...base, durationHours: 49 }), true);
-  assert.equal(isCritical({ ...base, critical: true }), true);
-  for (const urgency of ['เร่งด่วน', 'วิกฤต']) {
-    assert.equal(isCritical({ ...base, urgency }), true);
-    assert.equal(isCritical({ ...base, urgency, status: 'closed' }), false);
-    assert.equal(isCritical({ ...base, urgency, status: 'cancelled' }), false);
-  }
+test('critical follows the backend, except for a ticket closed just now', () => {
+  const base = { ...tickets[0], needsAttention: true };
+  assert.equal(isCritical(base), true);
+  assert.equal(isCritical({ ...base, needsAttention: false }), false);
+  assert.equal(isCritical({ ...base, status: 'closed' }), false);
+  assert.equal(isCritical({ ...base, status: 'cancelled' }), false);
 });
 
 test('search and section filters combine', () => {
@@ -92,8 +86,8 @@ test('search and section filters combine', () => {
 test('pending tickets are prioritized: critical first, then longest waiting', () => {
   const list = [
     { id: 'a', status: 'accepted', durationHours: 10, urgency: 'ปกติ' },
-    { id: 'b', status: 'repairing', durationHours: 50, urgency: 'ปกติ' },
-    { id: 'c', status: 'waiting', durationHours: 20, urgency: 'เร่งด่วน' },
+    { id: 'b', status: 'repairing', durationHours: 50, needsAttention: true },
+    { id: 'c', status: 'waiting', durationHours: 20, needsAttention: true },
     { id: 'd', status: 'closed', durationHours: 99, urgency: 'ปกติ' },
     { id: 'e', status: 'cancelled', durationHours: 99, urgency: 'ปกติ' },
     { id: 'f', status: 'waiting_vendor', durationHours: 30, urgency: 'ปกติ' },

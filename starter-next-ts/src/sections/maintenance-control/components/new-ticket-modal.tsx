@@ -21,7 +21,6 @@ import DialogContent from '@mui/material/DialogContent';
 import { Iconify } from 'src/components/iconify';
 
 import { s } from '../mobile/mobile-ui';
-import { ALL_BRANCHES } from '../branches';
 import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
 import { PhotoAttachmentGrid } from './photo-attachment-grid';
@@ -44,6 +43,7 @@ const EMPTY_OPTIONS: TicketFormOptions = {
   sections: [],
   assets: [],
   technicians: [],
+  branches: [],
 };
 
 const ADD_ZONE_OPTION = '__add_zone_option__';
@@ -450,7 +450,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                       onChange={(e) => setLocation(e.target.value)}
                     >
                       <option value="">เลือกสถานที่ (สาขา)</option>
-                      {ALL_BRANCHES.map((branch) => (
+                      {options.branches.map((branch) => (
                         <option key={branch} value={branch}>
                           {branch}
                         </option>
@@ -791,7 +791,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               <Autocomplete
                 fullWidth
                 size="small"
-                options={ALL_BRANCHES}
+                options={options.branches}
                 value={location || null}
                 onChange={(_, value) => setLocation(value ?? '')}
                 noOptionsText="ไม่พบสาขา"

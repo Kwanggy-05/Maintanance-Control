@@ -20,7 +20,7 @@
     "re:build-npm": "npm run clean && npm install && npm run build",
     "tsc:dev": "yarn dev & yarn tsc:watch",
     "tsc:watch": "tsc --noEmit --watch",
-    "test:metrics": "node --experimental-strip-types --test tests/report-metrics.test.mts",
+    "test:reports": "node --experimental-strip-types --test tests/report-format.test.mts",
     "test:api-client": "node --experimental-strip-types --test tests/api-client.test.mts",
     "test:permissions": "node --experimental-strip-types --test tests/permissions.test.mts",
     "tsc:print": "npx tsc --showConfig"

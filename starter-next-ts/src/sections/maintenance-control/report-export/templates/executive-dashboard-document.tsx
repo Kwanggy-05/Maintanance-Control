@@ -1,5 +1,6 @@
-import type { DashboardData } from '../report-metrics';
+import type { ExecutiveDashboard } from '../../types';
 
+import { withCategoryColors } from '../report-format';
 import { CLAMP_1, ExportLogo, EXPORT_FONT, ExportDonut, ExecutiveSummaryBar } from './parts';
 
 // ----------------------------------------------------------------------
@@ -10,8 +11,9 @@ function pctText(value: number) {
 
 const KPI_COLORS = ['#0b4d2c', '#0b4d2c', '#f5b400', '#0b4d2c', '#3b82f6', '#7c3aed'];
 
-export function ExecutiveDashboardDocument({ data }: { data: DashboardData }) {
-  const { kpi, manpower, closedPerPerson, weekly, closedCategories, sections, summary } = data;
+export function ExecutiveDashboardDocument({ data }: { data: ExecutiveDashboard }) {
+  const { kpi, manpower, closedPerPerson, weekly, sections, summary } = data;
+  const closedCategories = withCategoryColors(data.closedCategories);
 
   const kpis = [
     { label: 'งานที่ได้รับมอบหมาย', value: `${kpi.assigned}`, unit: 'งาน' },

@@ -1,4 +1,4 @@
-import type { MemberAccount, SparePartItem, MachineReliability } from './mock-data';
+import type { RepairTicket, MemberAccount, SparePartItem, MachineReliability } from './mock-data';
 
 // ----------------------------------------------------------------------
 // Types moved from server-data.ts (server-side query result shapes)
@@ -187,6 +187,132 @@ export type TicketFormOptions = {
   sections: { id: string; code: string; name: string }[];
   assets: { id: string; code: string; name: string }[];
   technicians: { id: string; name: string; phone?: string }[];
+  branches: string[];
+};
+
+// Reports, as answered by /api/reports/*. The backend does all the counting.
+
+export type ReportSection = 'all' | 'maint' | 'asrs';
+
+export type Manpower = { techCount: number; asrsCount: number };
+
+export type KpiStats = {
+  total: number;
+  assigned: number;
+  closed: number;
+  pending: number;
+  cancelled: number;
+  closeRate: number;
+  completionRate: number;
+};
+
+export type CategoryStat = {
+  name: string;
+  count: number;
+  closed: number;
+  pending: number;
+  percent: number;
+};
+
+export type SectionStat = {
+  key: 'maint' | 'asrs';
+  name: string;
+  shortName: string;
+  total: number;
+  closed: number;
+  pending: number;
+  cancelled: number;
+  closedPercent: number;
+  manpower: number;
+  receivedPerManpower: number;
+  closedPerManpower: number;
+};
+
+export type SectionProgress = {
+  name: string;
+  total: number;
+  closed: number;
+  open: number;
+  closedPercent: number;
+};
+
+export type SlaSummary = {
+  closedCount: number;
+  averageClosedHours: number;
+  closedInSlaCount: number;
+  closedInSlaPercent: number;
+  overdueCount: number;
+};
+
+export type OverviewReport = { tickets: RepairTicket[]; sla: SlaSummary };
+
+export type TvReport = {
+  tickets: RepairTicket[];
+  sla: SlaSummary;
+  openCount: number;
+  cancelledCount: number;
+  closedPercent: number;
+  overduePercent: number;
+  receivedToday: number;
+  closedToday: number;
+  sections: SectionProgress[];
+  days: { date: string; received: number; closed: number }[];
+};
+
+export type RealtimeReport = {
+  total: number;
+  inProgress: number;
+  inProgressPercent: number;
+  closed: number;
+  closedPercent: number;
+  categories: { name: string; count: number; percent: number }[];
+  sections: SectionProgress[];
+  lineText: string;
+};
+
+export type JobReport = {
+  tickets: RepairTicket[];
+  kpi: KpiStats;
+  categories: CategoryStat[];
+  sections: SectionStat[];
+};
+
+export type MonthlySummary = {
+  monthLabel: string;
+  sectionLabel: string;
+  kpi: KpiStats;
+  closedCategories: CategoryStat[];
+  insights: string[];
+  unrepairable: RepairTicket[];
+  pending: RepairTicket[];
+  pendingTotal: number;
+  summary: string;
+};
+
+export type ExecutiveDashboard = {
+  monthLabel: string;
+  sectionLabel: string;
+  kpi: KpiStats;
+  manpower: number;
+  receivedPerPerson: number;
+  closedPerPerson: number;
+  weekly: { label: string; received: number; closed: number }[];
+  closedCategories: CategoryStat[];
+  sections: SectionStat[];
+  summary: string;
+};
+
+export type HistoryReport = {
+  tickets: RepairTicket[];
+  categories: string[];
+  periodLabel: string;
+  closedCount: number;
+  closedPercent: number;
+  replacedPartsQty: number;
+  costs: { parts: number; vat: number; extra: number; total: number };
+  frequentCategories: { name: string; count: number }[];
+  monthlyCosts: { month: string; jobs: number; total: number }[];
+  year: string;
 };
 
 export type UpdateTicketDetailsPayload = {

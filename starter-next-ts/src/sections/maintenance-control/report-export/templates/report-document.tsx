@@ -1,28 +1,25 @@
 import type { ReactNode, CSSProperties } from 'react';
 import type { RepairTicket } from '../../mock-data';
+import type { Manpower, JobReport, ReportSection } from '../../types';
 
 import { CLAMP_1, CLAMP_2, EXPORT_FONT, ExportDonut } from './parts';
 import {
-  computeKpi,
   STATUS_LABELS,
-  type Manpower,
   CATEGORY_COLORS,
-  type SectionKey,
-  computeSectionStats,
-  computeCategoryStats,
+  withCategoryColors,
   REPORT_SECTION_OPTIONS,
   formatBuddhistDateTime,
-} from '../report-metrics';
+} from '../report-format';
 
 // ----------------------------------------------------------------------
 
 export const PDF_JOBS_PER_PAGE = 8;
 
 export type ReportDocProps = {
-  tickets: RepairTicket[];
+  report: JobReport;
   generatedAt: Date;
   periodLabel: string;
-  sectionKey: SectionKey;
+  sectionKey: ReportSection;
   manpower: Manpower;
 };
 
@@ -38,7 +35,7 @@ function truncateText(value: string | null | undefined, max: number) {
   return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
-function sectionLabelFor(sectionKey: SectionKey) {
+function sectionLabelFor(sectionKey: ReportSection) {
   return (
     REPORT_SECTION_OPTIONS.find((opt) => opt.value === sectionKey)?.label ?? 'รวมทั้งแผนกเทคนิค'
   );
@@ -65,13 +62,13 @@ function tintedBox(index: number) {
 // ----------------------------------------------------------------------
 
 export function ReportPngDocument({
-  tickets,
+  report,
   generatedAt,
   periodLabel,
   sectionKey,
 }: ReportDocProps) {
-  const kpi = computeKpi(tickets);
-  const categories = computeCategoryStats(tickets);
+  const { tickets, kpi } = report;
+  const categories = withCategoryColors(report.categories);
   const generatedText = formatBuddhistDateTime(generatedAt);
   const sectionLabel = sectionLabelFor(sectionKey);
   const inProgressPercent = kpi.total ? Math.round((kpi.pending / kpi.total) * 100) : 0;
@@ -396,19 +393,18 @@ function PdfSectionCard({
 }
 
 export function PdfReportDocument({
-  tickets,
+  report,
   generatedAt,
   periodLabel,
   sectionKey,
   manpower,
 }: ReportDocProps) {
-  const kpi = computeKpi(tickets);
-  const categories = computeCategoryStats(tickets);
-  const sectionStats = computeSectionStats(tickets, manpower);
+  const { tickets, kpi } = report;
+  const categories = withCategoryColors(report.categories);
   const includedSections =
     sectionKey === 'all'
-      ? sectionStats.filter((s) => s.total > 0).slice(0, 2)
-      : sectionStats.filter((s) => s.key === sectionKey);
+      ? report.sections.filter((s) => s.total > 0).slice(0, 2)
+      : report.sections.filter((s) => s.key === sectionKey);
   const sectionLabel = sectionLabelFor(sectionKey);
   const inProgressPercent = kpi.total ? Math.round((kpi.pending / kpi.total) * 100) : 0;
   const totalManpower = manpower.techCount + manpower.asrsCount;
