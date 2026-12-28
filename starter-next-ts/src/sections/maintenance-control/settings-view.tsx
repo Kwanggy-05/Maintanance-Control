@@ -46,6 +46,7 @@ import {
   PhonePager,
   PhoneSheet,
   PhoneSearch,
+  PhoneSegments,
   type PhoneTone,
 } from './components/phone-parts';
 
@@ -615,11 +616,9 @@ export function SettingsView({
       }
     >
       {isPhone ? (
-        <PillTabs
-          aria-label="เลือกหมวดตั้งค่า"
+        <PhoneSegments
           value={tab}
           options={TABS}
-          sx={{ mb: 1.5 }}
           onChange={(key) => {
             setTab(key);
             setSearch('');

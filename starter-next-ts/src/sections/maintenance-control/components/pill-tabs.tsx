@@ -11,7 +11,8 @@ import { MC_COLORS } from '../theme';
 // ----------------------------------------------------------------------
 
 type PillTabsProps<T extends string> = {
-  value: T;
+  /** `null` when none of the tabs is the current view. */
+  value: T | null;
   options: readonly { key: T; label: string; icon: IconifyName }[];
   onChange: (key: T) => void;
   'aria-label': string;

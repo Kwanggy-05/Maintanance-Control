@@ -24,6 +24,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { Iconify } from 'src/components/iconify';
 
 import { McToast } from './components/mc-toast';
+import { PillTabs } from './components/pill-tabs';
 import { McPageShell } from './components/mc-shell';
 import { toastError, toastWarning } from './toast-message';
 import { SparePartPrintPanel } from './spare-part-print-panel';
@@ -43,7 +44,6 @@ import {
 } from './spare-part-pricing';
 import {
   mcCardSx,
-  mcPanelSx,
   MC_COLORS,
   mcDataGridSx,
   mcPrimaryBtnSx,
@@ -605,54 +605,17 @@ export function SparePartsView({
           />
         </>
       ) : (
-      <Box
-        sx={{
-          ...mcPanelSx,
-          p: 0.75,
-          mb: 2.5,
-          display: 'inline-flex',
-          flexWrap: 'wrap',
-          gap: 0.75,
-        }}
-      >
-        {[
-          { key: 'in', title: 'สต๊อกและรับเข้า', icon: 'solar:box-minimalistic-bold' as const },
-          { key: 'add', title: 'เพิ่มสินค้าใหม่', icon: 'mingcute:add-line' as const },
-          { key: 'qr', title: 'พิมพ์บาร์โค้ด / QR Code', icon: 'solar:printer-minimalistic-bold' as const },
-        ].map((item) => {
-          const active = mode === item.key;
-          return (
-            <ButtonBase
-              key={item.key}
-              onClick={() => {
-                if (item.key === 'add') {
-                  openAddForm();
-                } else {
-                  setMode(item.key as 'in' | 'qr');
-                }
-              }}
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.75,
-                px: 1.75,
-                py: 1,
-                borderRadius: '10px',
-                fontSize: 13.5,
-                fontWeight: 700,
-                color: active ? '#1b1600' : MC_COLORS.textSecondary,
-                bgcolor: active ? MC_COLORS.yellowPrimary : 'transparent',
-                '&:hover': {
-                  bgcolor: active ? MC_COLORS.yellowHover : MC_COLORS.greenSoft,
-                },
-              }}
-            >
-              <Iconify icon={item.icon} width={18} />
-              {item.title}
-            </ButtonBase>
-          );
-        })}
-      </Box>
+        <PillTabs
+          aria-label="เลือกงานคลังอะไหล่"
+          value={mode === 'edit' ? null : mode}
+          options={[
+            { key: 'in', label: 'สต๊อกและรับเข้า', icon: 'mc:box' },
+            { key: 'add', label: 'เพิ่มสินค้าใหม่', icon: 'mingcute:add-line' },
+            { key: 'qr', label: 'พิมพ์บาร์โค้ด / QR Code', icon: 'mc:printer' },
+          ]}
+          onChange={(key) => (key === 'add' ? openAddForm() : setMode(key))}
+          sx={{ mb: 2.5 }}
+        />
       )}
 
       {mode === 'add' || mode === 'edit' ? (

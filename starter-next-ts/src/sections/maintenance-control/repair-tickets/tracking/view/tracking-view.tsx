@@ -192,13 +192,19 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
           ))}
         </div>
 
-        <PillTabs
-          aria-label="เลือกขอบเขตใบงาน"
-          value={scope}
-          options={SCOPES}
-          onChange={setScope}
-          sx={{ mb: 1.5 }}
-        />
+        <div className={`${s.seg} ${s.segWrap} ${s.mb12}`} role="group" aria-label="เลือกขอบเขตใบงาน">
+          {SCOPES.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`${s.segBtn} ${scope === item.key ? s.segActive : ''}`}
+              aria-pressed={scope === item.key}
+              onClick={() => setScope(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
         <div ref={chipRowRef} className={s.chips} role="group" aria-label="กรองตามสถานะ">
           <button

@@ -22,6 +22,23 @@ import {
 
 // ----------------------------------------------------------------------
 
+// ระยะขอบแคบกว่าตารางอื่น เพื่อให้ทุกคอลัมน์พอดีจอ desktop (1280px ขึ้นไป) โดยไม่ต้องเลื่อนแนวนอน
+const compactGridSx = {
+  ...mcDataGridSx,
+  '& .MuiDataGrid-columnHeaders .MuiDataGrid-columnHeader': { px: 1 },
+  '& .MuiDataGrid-row .MuiDataGrid-cell': { px: 1, py: 0.5 },
+};
+
+// ตัดที่ 2 บรรทัด (DataGrid ตั้ง white-space: nowrap ไว้ที่ cell จึงต้องเปิดให้ขึ้นบรรทัดใหม่เอง)
+const clampTwoLines = {
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+};
+
 type TicketTableProps = {
   tickets: RepairTicket[];
   onAction: (ticket: RepairTicket) => void;
@@ -36,45 +53,49 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
     {
       field: 'id',
       headerName: 'เลขที่งาน / วันที่',
-      flex: 1.9,
-      minWidth: 176,
+      flex: 1.25,
+      minWidth: 130,
       renderCell: ({ row }) => {
         const showOverdue = Boolean(row.carriedOver) && row.status !== 'closed' && row.status !== 'cancelled';
         return (
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontWeight: 800, fontSize: 14, color: MC_COLORS.greenDark }}>
+            <Typography sx={{ fontWeight: 800, fontSize: 13, color: MC_COLORS.greenDark, whiteSpace: 'nowrap' }}>
               {row.id}
             </Typography>
-            {showOverdue && (
-              <Box
-                sx={{
-                  display: 'inline-block',
-                  mt: 0.5,
-                  px: 1,
-                  py: 0.25,
-                  borderRadius: 99,
-                  bgcolor: MC_COLORS.overdueBadge,
-                  color: '#ffffff',
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  whiteSpace: 'nowrap',
-                }}
+            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 0.25 }}>
+              <Typography
+                variant="caption"
+                sx={{ color: MC_COLORS.textMuted, fontSize: 11.5, whiteSpace: 'nowrap' }}
               >
-                งานค้างยกมาจากเดือนก่อน
-              </Box>
-            )}
-            <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textMuted, mt: 0.5 }}>
-              {row.createdShort}
-            </Typography>
+                {row.createdShort}
+              </Typography>
+              {showOverdue && (
+                <Box
+                  title="งานค้างยกมาจากเดือนก่อน"
+                  sx={{
+                    px: 0.5,
+                    borderRadius: 99,
+                    bgcolor: MC_COLORS.overdueBadge,
+                    color: '#ffffff',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    lineHeight: 1.6,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  ค้าง
+                </Box>
+              )}
+            </Stack>
           </Box>
         );
       },
     },
     {
       field: 'queueNo',
-      headerName: 'คิวปัจจุบัน',
-      flex: 0.94,
-      minWidth: 92,
+      headerName: 'คิว',
+      flex: 0.65,
+      minWidth: 66,
       sortable: false,
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
@@ -83,37 +104,41 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              px: 1.5,
-              py: 0.5,
+              px: 1,
+              py: 0.25,
               borderRadius: 99,
               bgcolor: row.queueNo ? MC_COLORS.greenSoft : '#eef1ef',
               color: row.queueNo ? MC_COLORS.greenText : MC_COLORS.textSecondary,
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: 700,
               whiteSpace: 'nowrap',
             }}
           >
             {row.queueNo ? `คิว ${row.queueNo}` : 'ปิดคิว'}
           </Box>
-          {!row.queueNo && (
-            <Typography variant="caption" sx={{ display: 'block', color: MC_COLORS.textMuted, mt: 0.4 }}>
-              ปิดงานแล้ว
-            </Typography>
-          )}
         </Box>
       ),
     },
     {
       field: 'reporterName',
       headerName: 'ผู้แจ้ง',
-      flex: 1.39,
-      minWidth: 112,
+      flex: 1.1,
+      minWidth: 92,
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 13.5, color: MC_COLORS.textPrimary }}>
+          <Typography
+            title={row.reporterName}
+            sx={{
+              fontWeight: 700,
+              fontSize: 13,
+              lineHeight: 1.3,
+              color: MC_COLORS.textPrimary,
+              ...clampTwoLines,
+            }}
+          >
             {row.reporterName}
           </Typography>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+          <Typography variant="caption" noWrap title={row.reporterDept} sx={{ display: 'block', color: MC_COLORS.textSecondary }}>
             {row.reporterDept}
           </Typography>
         </Box>
@@ -122,15 +147,19 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
     {
       field: 'category',
       headerName: 'ประเภทงาน',
-      flex: 1.86,
-      minWidth: 152,
+      flex: 1.4,
+      minWidth: 114,
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
           <Box
             sx={{
               display: 'inline-block',
-              px: 1.25,
-              py: 0.35,
+              maxWidth: '100%',
+              px: 1,
+              py: 0.15,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              verticalAlign: 'top',
               borderRadius: 99,
               bgcolor: '#edf6f0',
               border: `1px solid ${MC_COLORS.greenBorder}`,
@@ -139,13 +168,20 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
               fontWeight: 700,
               whiteSpace: 'nowrap',
             }}
+            title={row.category}
           >
             {row.category}
           </Box>
           <Typography
             variant="caption"
             title={row.section}
-            sx={{ display: 'block', color: MC_COLORS.textSecondary, mt: 0.4, lineHeight: 1.35 }}
+            sx={{
+              color: MC_COLORS.textSecondary,
+              mt: 0.25,
+              fontSize: 11.5,
+              lineHeight: 1.3,
+              ...clampTwoLines,
+            }}
           >
             {row.section}
           </Typography>
@@ -155,24 +191,18 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
     {
       field: 'issue',
       headerName: 'ปัญหาที่พบ',
-      flex: 2.47,
-      minWidth: 188,
+      flex: 2.2,
+      minWidth: 112,
       renderCell: ({ row }) => (
         <Typography
+          noWrap
           title={row.issue}
           sx={{
             fontWeight: 600,
-            fontSize: 13.5,
+            fontSize: 13,
             color: MC_COLORS.textPrimary,
             lineHeight: 1.4,
             width: '100%',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
           }}
         >
           {row.issue}
@@ -182,20 +212,16 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
     {
       field: 'location',
       headerName: 'สถานที่',
-      flex: 1.53,
-      minWidth: 140,
+      flex: 1.4,
+      minWidth: 100,
       renderCell: ({ row }) => (
         <Typography
           title={row.location || '-'}
           sx={{
-            fontSize: 13,
+            fontSize: 12.5,
             lineHeight: 1.4,
             color: MC_COLORS.textSecondary,
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-            overflowWrap: 'anywhere',
+            ...clampTwoLines,
           }}
         >
           {row.location || '-'}
@@ -205,11 +231,11 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
     {
       field: 'durationText',
       headerName: 'ระยะเวลา',
-      flex: 1.22,
-      minWidth: 114,
+      flex: 0.9,
+      minWidth: 72,
       sortable: false,
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 700, fontSize: 13.5, color: MC_COLORS.textPrimary, whiteSpace: 'nowrap' }}>
+        <Typography sx={{ fontWeight: 700, fontSize: 12.5, lineHeight: 1.35, color: MC_COLORS.textPrimary, whiteSpace: 'normal' }}>
           {row.durationText}
         </Typography>
       ),
@@ -217,14 +243,14 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
     {
       field: 'status',
       headerName: 'สถานะ',
-      flex: 2.29,
-      minWidth: 160,
+      flex: 1.5,
+      minWidth: 118,
       sortable: false,
       renderCell: ({ row }) => (
-        <Stack spacing={0.5} alignItems="flex-start" sx={{ minWidth: 0 }}>
+        <Stack spacing={0.25} alignItems="flex-start" sx={{ minWidth: 0 }}>
           <StatusPill status={row.status} wrap />
           {row.status === 'closed' && row.closerName && (
-            <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, pl: 0.25 }}>
+            <Typography variant="caption" noWrap title={row.closerName} sx={{ color: MC_COLORS.textSecondary, pl: 0.25, maxWidth: '100%' }}>
               ผู้ปิดงาน {row.closerName}
             </Typography>
           )}
@@ -234,8 +260,8 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
     {
       field: 'actions',
       headerName: 'ดำเนินการ',
-      flex: 1.23,
-      minWidth: 118,
+      flex: 1,
+      minWidth: 94,
       sortable: false,
       filterable: false,
       disableColumnMenu: true,
@@ -254,8 +280,9 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
               color: MC_COLORS.yellowText,
               fontWeight: 700,
               borderRadius: '10px',
-              px: 1.75,
-              py: 0.75,
+              px: 1,
+              py: 0.4,
+              fontSize: 12.5,
               whiteSpace: 'nowrap',
               '&:hover': { bgcolor: '#ffefc2' },
             }}
@@ -270,7 +297,7 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
               e.stopPropagation();
               onAction(row);
             }}
-            sx={{ ...mcOutlinedBtnSx, px: 1.75, py: 0.65, whiteSpace: 'nowrap' }}
+            sx={{ ...mcOutlinedBtnSx, px: 1, py: 0.35, fontSize: 12.5, whiteSpace: 'nowrap' }}
           >
             ดูสถานะ
           </Button>
@@ -287,8 +314,8 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
       autoHeight
       disableRowSelectionOnClick
       showToolbar={false}
-      rowHeight={88}
-      columnHeaderHeight={46}
+      rowHeight={60}
+      columnHeaderHeight={40}
       pageSizeOptions={[10, 25, 50]}
       initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
       onRowClick={(params) => onAction(params.row)}
@@ -296,7 +323,7 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
         const overdue = Boolean(row.carriedOver) && row.status !== 'closed' && row.status !== 'cancelled';
         return `${overdue ? 'mc-row-danger ' : ''}mc-row-interactive`;
       }}
-      sx={mcDataGridSx}
+      sx={compactGridSx}
       localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบใบแจ้งซ่อมตามเงื่อนไขที่เลือก' }}
     />
   );
