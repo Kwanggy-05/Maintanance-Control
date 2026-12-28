@@ -34,6 +34,7 @@ import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { parseDraftPartQty, clampDraftPartQtyOnBlur } from '../draft-part-qty';
+import { readDraft, applyDraft, writeDraft, unsavedValues, ticketDraftKey } from '../ticket-draft';
 import { durationStepValue, DURATION_STEP_LABELS, formatDurationSeconds } from '../ticket-duration';
 import {
   MC_COLORS,
@@ -43,6 +44,12 @@ import {
   type TicketStatus,
   TICKET_STATUS_META,
 } from '../theme';
+import {
+  formatRepairDetail,
+  missingRepairDetail,
+  type RepairDetailFields,
+  EMPTY_REPAIR_DETAIL_FIELDS,
+} from '../repair-detail';
 import {
   canAssignTickets,
   canHandleTickets,
@@ -104,30 +111,6 @@ type RepairDetailTab = 'details' | 'parts';
 
 type DraftPartLine = { partId: string; qty: string };
 
-type RepairDetailFields = {
-  inspection: string;
-  action: string;
-  rootCause: string;
-  note: string;
-};
-
-const EMPTY_REPAIR_DETAIL_FIELDS: RepairDetailFields = {
-  inspection: '',
-  action: '',
-  rootCause: '',
-  note: '',
-};
-
-const formatRepairDetail = (fields: RepairDetailFields) =>
-  [
-    fields.inspection.trim() && `การตรวจสอบ: ${fields.inspection.trim()}`,
-    fields.action.trim() && `การแก้ไข: ${fields.action.trim()}`,
-    fields.rootCause.trim() && `สาเหตุที่ยืนยันแล้ว (Root Cause): ${fields.rootCause.trim()}`,
-    fields.note.trim() && `หมายเหตุสาเหตุ: ${fields.note.trim()}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-
 const EMPTY_EXPENSE_FORM: ExpenseFormState = {
   labor: '',
   external: '',
@@ -174,6 +157,67 @@ const EMPTY_OPTIONS: TicketFormOptions = {
   technicians: [],
   branches: [],
 };
+
+/** Everything a person can fill in on a ticket, as the ticket itself has it before they type. */
+const ticketFormValues = (ticket: RepairTicket, options: TicketFormOptions) => {
+  const otherCost = Math.max(
+    0,
+    Number(ticket.extraCost ?? 0) -
+      Number(ticket.laborCost ?? 0) -
+      Number(ticket.externalServiceCost ?? 0) -
+      Number(ticket.travelCost ?? 0) -
+      Number(ticket.vendorCost ?? 0)
+  );
+  return {
+    repairStep: 1 as RepairWizardStep,
+    repairSubTab: 'details' as RepairDetailTab,
+    expenseFormOpen: false,
+    expenseForm: {
+      labor: expenseInputValue(ticket.laborCost),
+      external: expenseInputValue(ticket.externalServiceCost),
+      travel: expenseInputValue(ticket.travelCost),
+      other: expenseInputValue(Math.round(otherCost * 100) / 100),
+      note: '',
+    } as ExpenseFormState,
+    repairDetailFields: EMPTY_REPAIR_DETAIL_FIELDS,
+    repairStatus: ticket.status,
+    draftPartLines: [] as DraftPartLine[],
+    workingWith: ticket.workingWith ?? '',
+    serviceReceiver: ticket.serviceReceiver ?? '',
+    technicianId: ticket.technicianId ?? '',
+    assignUrgency: (ticket.urgency ?? 'ปกติ') as string,
+    cancelReason: '',
+    vendorName: ticket.vendorName ?? '',
+    vendorPhone: ticket.vendorPhone ?? '',
+    vendorAppointmentAt: '',
+    vendorQuoteNo: ticket.vendorQuoteNo ?? '',
+    vendorCost: ticket.vendorCost ? String(ticket.vendorCost) : '',
+    vendorNote: ticket.vendorNote ?? '',
+    replacementReason: ticket.replacementReason ?? '',
+    replacementItems: ticket.replacementItems ?? '',
+    replacementBudget: ticket.replacementBudget ? String(ticket.replacementBudget) : '',
+    replacementApprover: ticket.replacementApprover ?? '',
+    inspectionChoice: 'accepted' as 'accepted' | 'rejected',
+    inspectionNote: '',
+    signerName: ticket.reporterName,
+    form: {
+      categoryId:
+        ticket.categoryId || options.categories.find((c) => c.name === ticket.category)?.id || '',
+      deviceName: ticket.deviceName ?? '',
+      location: ticket.location ?? '',
+      zoneId: ticket.zoneId || options.zones.find((z) => z.name === ticket.zone)?.id || '',
+      assetCode: ticket.assetCode ?? '',
+      breakdownGroup: ticket.breakdownGroup ?? '',
+      urgency: (ticket.urgency ?? 'ปกติ') as string,
+      issue: ticket.issue,
+    },
+  };
+};
+
+type TicketFormValues = ReturnType<typeof ticketFormValues>;
+
+/** Photos cannot go into the browser's storage, so they are kept only until the page is reloaded. */
+const unsentClosingFiles = new Map<string, File[]>();
 
 const fieldLabelSx = {
   fontSize: 12.5,
@@ -255,6 +299,9 @@ const repairTextAreaSx = {
       lineHeight: 1.65,
       '&::placeholder': { color: MC_COLORS.textSecondary, opacity: 1, fontWeight: 500 },
     },
+    '&.Mui-error fieldset, &.Mui-error:hover fieldset, &.Mui-error.Mui-focused fieldset': {
+      borderColor: 'error.main',
+    },
   },
 } as const;
 
@@ -320,7 +367,6 @@ const repairOrangeBtnSx = {
 
 export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const ticketId = ticket?.id;
-  const ticketStatus = ticket?.status;
   const currentUser = useMcCurrentUser();
   const isMobile = useIsMobile();
   const router = useRouter();
@@ -334,7 +380,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const canRequestCancel = canRequestTicketCancel(currentUser);
   const canReviewCancel = canApproveCancelRequests(currentUser);
 
-  const prevTicketIdRef = useRef<string | null>(null);
+  const draftKey = ticketId && currentUser ? ticketDraftKey(currentUser.id, ticketId) : null;
+
+  const prevTicketRef = useRef<RepairTicket | null>(null);
+  const openedValuesRef = useRef<TicketFormValues | null>(null);
+  const [loadedTicketId, setLoadedTicketId] = useState<string | null>(null);
   const closingGalleryRef = useRef<HTMLInputElement>(null);
   const [closingFiles, setClosingFiles] = useState<File[]>([]);
   const [closingCameraOpen, setClosingCameraOpen] = useState(false);
@@ -345,6 +395,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const [repairDetailFields, setRepairDetailFields] = useState<RepairDetailFields>(
     EMPTY_REPAIR_DETAIL_FIELDS
   );
+  const [repairErrorsShown, setRepairErrorsShown] = useState(false);
   const [repairSubTab, setRepairSubTab] = useState<RepairDetailTab>('details');
   const [repairStatus, setRepairStatus] = useState<TicketStatus>(ticket?.status ?? 'accepted');
   const [partsCatalog, setPartsCatalog] = useState<SparePartItem[]>([]);
@@ -401,105 +452,141 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   });
 
   useEffect(() => {
+    const prevTicket = prevTicketRef.current;
+    prevTicketRef.current = ticket;
     if (!ticket) {
-      prevTicketIdRef.current = null;
+      setLoadedTicketId(null);
       return;
     }
-    const isSameTicket = prevTicketIdRef.current === ticket.id;
-    prevTicketIdRef.current = ticket.id;
+    if (prevTicket?.id === ticket.id) {
+      if (prevTicket.status !== ticket.status) setRepairStatus(ticket.status);
+      return;
+    }
 
-    if (isSameTicket) return;
+    const opened = ticketFormValues(ticket, EMPTY_OPTIONS);
+    const values = draftKey
+      ? applyDraft(opened, readDraft(window.localStorage, draftKey))
+      : opened;
+    openedValuesRef.current = opened;
+    setLoadedTicketId(ticket.id);
 
     setStepsAnchor(null);
     setActionBusy(null);
     setSavedNotice(false);
     setError(null);
-    setRepairStep(1);
-    setExpenseFormOpen(false);
-    const otherCost = Math.max(
-      0,
-      Number(ticket.extraCost ?? 0) -
-        Number(ticket.laborCost ?? 0) -
-        Number(ticket.externalServiceCost ?? 0) -
-        Number(ticket.travelCost ?? 0) -
-        Number(ticket.vendorCost ?? 0)
+    setRepairStep(values.repairStep);
+    setExpenseFormOpen(values.expenseFormOpen);
+    setExpenseForm(values.expenseForm);
+    setRepairDetailFields(values.repairDetailFields);
+    setRepairErrorsShown(false);
+    setRepairSubTab(values.repairSubTab);
+    // The ticket may have moved on since the draft was written.
+    setRepairStatus(
+      STATUS_FLOW[ticket.status].includes(values.repairStatus) ? values.repairStatus : ticket.status
     );
-    setExpenseForm({
-      labor: expenseInputValue(ticket.laborCost),
-      external: expenseInputValue(ticket.externalServiceCost),
-      travel: expenseInputValue(ticket.travelCost),
-      other: expenseInputValue(Math.round(otherCost * 100) / 100),
-      note: '',
-    });
-    setRepairDetailFields(EMPTY_REPAIR_DETAIL_FIELDS);
-    setRepairSubTab('details');
-    setRepairStatus(ticket.status);
     setPartsCatalog([]);
     setPartsLoading(false);
     setPartSearch('');
-    setDraftPartLines([]);
+    setDraftPartLines(values.draftPartLines);
     setPartsBusy(false);
     setPartsNotice(null);
-    setClosingFiles([]);
+    setClosingFiles((draftKey && unsentClosingFiles.get(draftKey)) || []);
     setClosingCameraOpen(false);
     setSubmitPassword('');
-    setWorkingWith(ticket.workingWith ?? '');
-    setServiceReceiver(ticket.serviceReceiver ?? '');
+    setWorkingWith(values.workingWith);
+    setServiceReceiver(values.serviceReceiver);
     setTeamMembers([]);
     setTeamMembersLoading(false);
     setTeamMembersLoaded(false);
     setTeamMembersError(null);
     setTeamMemberSearch('');
     setWizardBusy(false);
-    setTechnicianId(ticket.technicianId ?? '');
-    setAssignUrgency(ticket.urgency ?? 'ปกติ');
-    setCancelReason('');
-    setVendorName(ticket.vendorName ?? '');
-    setVendorPhone(ticket.vendorPhone ?? '');
-    setVendorAppointmentAt('');
-    setVendorQuoteNo(ticket.vendorQuoteNo ?? '');
-    setVendorCost(ticket.vendorCost ? String(ticket.vendorCost) : '');
-    setVendorNote(ticket.vendorNote ?? '');
+    setTechnicianId(values.technicianId);
+    setAssignUrgency(values.assignUrgency);
+    setCancelReason(values.cancelReason);
+    setVendorName(values.vendorName);
+    setVendorPhone(values.vendorPhone);
+    setVendorAppointmentAt(values.vendorAppointmentAt);
+    setVendorQuoteNo(values.vendorQuoteNo);
+    setVendorCost(values.vendorCost);
+    setVendorNote(values.vendorNote);
     setVendorBusy(false);
-    setReplacementReason(ticket.replacementReason ?? '');
-    setReplacementItems(ticket.replacementItems ?? '');
-    setReplacementBudget(ticket.replacementBudget ? String(ticket.replacementBudget) : '');
-    setReplacementApprover(ticket.replacementApprover ?? '');
+    setReplacementReason(values.replacementReason);
+    setReplacementItems(values.replacementItems);
+    setReplacementBudget(values.replacementBudget);
+    setReplacementApprover(values.replacementApprover);
     setReplacementBusy(false);
-    setInspectionChoice('accepted');
-    setInspectionNote('');
-    setSignerName(ticket.reporterName);
+    setInspectionChoice(values.inspectionChoice);
+    setInspectionNote(values.inspectionNote);
+    setSignerName(values.signerName);
     setSignatureDataUrl(null);
     setInspectionBusy(false);
-    setForm({
-      categoryId: ticket.categoryId ?? '',
-      deviceName: ticket.deviceName ?? '',
-      location: ticket.location ?? '',
-      zoneId: ticket.zoneId ?? '',
-      assetCode: ticket.assetCode ?? '',
-      breakdownGroup: ticket.breakdownGroup ?? '',
-      urgency: ticket.urgency ?? 'ปกติ',
-      issue: ticket.issue,
-    });
+    setForm(values.form);
 
     setOptionsLoading(true);
     getTicketFormOptions()
       .then((res) => {
         setOptions(res);
+        // Another ticket was opened while this was loading.
+        if (prevTicketRef.current?.id !== ticket.id) return;
+        const withOptions = ticketFormValues(ticket, res);
+        openedValuesRef.current = withOptions;
         setForm((prev) => ({
           ...prev,
-          categoryId:
-            prev.categoryId || res.categories.find((c) => c.name === ticket.category)?.id || '',
-          zoneId: prev.zoneId || res.zones.find((z) => z.name === ticket.zone)?.id || '',
+          categoryId: prev.categoryId || withOptions.form.categoryId,
+          zoneId: prev.zoneId || withOptions.form.zoneId,
         }));
       })
       .catch(() => setOptions(EMPTY_OPTIONS))
       .finally(() => setOptionsLoading(false));
-  }, [ticket]);
+  }, [ticket, draftKey]);
+
+  // The password and the signature are left out on purpose: they are given fresh each time.
+  const currentValues: TicketFormValues = {
+    repairStep,
+    repairSubTab,
+    expenseFormOpen,
+    expenseForm,
+    repairDetailFields,
+    repairStatus,
+    draftPartLines,
+    workingWith,
+    serviceReceiver,
+    technicianId,
+    assignUrgency,
+    cancelReason,
+    vendorName,
+    vendorPhone,
+    vendorAppointmentAt,
+    vendorQuoteNo,
+    vendorCost,
+    vendorNote,
+    replacementReason,
+    replacementItems,
+    replacementBudget,
+    replacementApprover,
+    inspectionChoice,
+    inspectionNote,
+    signerName,
+    form,
+  };
+  const currentValuesJson = JSON.stringify(currentValues);
 
   useEffect(() => {
-    if (ticketId && ticketStatus) setRepairStatus(ticketStatus);
-  }, [ticketId, ticketStatus]);
+    const opened = openedValuesRef.current;
+    // Until loadedTicketId catches up, the fields still hold the previous ticket's values.
+    if (!ticket || !draftKey || !opened || loadedTicketId !== ticket.id) return;
+    const finished = ticket.status === 'closed' || ticket.status === 'cancelled';
+    writeDraft(
+      window.localStorage,
+      draftKey,
+      finished
+        ? {}
+        : unsavedValues(JSON.parse(currentValuesJson), opened, ticketFormValues(ticket, options))
+    );
+    if (finished || closingFiles.length === 0) unsentClosingFiles.delete(draftKey);
+    else unsentClosingFiles.set(draftKey, closingFiles);
+  }, [ticket, draftKey, loadedTicketId, currentValuesJson, options, closingFiles]);
 
   useEffect(() => {
     let cancelled = false;
@@ -572,6 +659,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       status !== 'cancelled'
   );
   const repairDetailText = formatRepairDetail(repairDetailFields);
+  const missingDetail = missingRepairDetail(repairDetailFields);
   const repairLogCount = ticket.repairLogs?.length ?? 0;
   const selectedParticipantNames = parseWorkingWith(workingWith);
   const selectedParticipants = selectedParticipantNames.map((name, index) => ({
@@ -620,7 +708,6 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const isReporter = Boolean(
     currentUser && ticket.reporterId && ticket.reporterId === String(currentUser.id)
   );
-  const canInspect = Boolean(isReporter || canHandleTickets(currentUser));
   const technicianDisplay =
     ticket.technicianName && ticket.technicianName !== '-'
       ? ticket.technicianName
@@ -822,24 +909,28 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     }
   };
 
+  /** Stops at the details tab and points at the first empty field when step 2 is not filled in. */
+  const checkRepairDetail = () => {
+    if (!missingDetail.message) return true;
+    setRepairErrorsShown(true);
+    setRepairSubTab('details');
+    const fieldId = missingDetail.detail ? 'repair-inspection' : 'repair-root-cause';
+    setTimeout(() => document.getElementById(fieldId)?.focus(), 0);
+    return false;
+  };
+
+  const openRepairSubTab = (tab: RepairDetailTab) => {
+    if (tab === 'parts' && !checkRepairDetail()) return;
+    setRepairSubTab(tab);
+  };
+
   const handleSaveRepairDetail = async () => {
     if (wizardBusy) return;
     if (!canWorkRepair) {
       setError('ไม่มีสิทธิ์บันทึกงานซ่อม');
       return;
     }
-    if (!repairDetailFields.inspection.trim() && !repairDetailFields.action.trim()) {
-      setError('กรุณากรอกรายละเอียดการซ่อม (การตรวจสอบหรือการแก้ไข) ในขั้นตอนที่ 2 ก่อน');
-      return;
-    }
-    if (!repairDetailFields.rootCause.trim()) {
-      setError('กรุณาระบุสาเหตุที่ยืนยันแล้ว (Root Cause) ในขั้นตอนที่ 2 ก่อน');
-      return;
-    }
-    if (!repairDetailText) {
-      setError('กรุณาระบุรายละเอียดการซ่อม');
-      return;
-    }
+    if (!checkRepairDetail()) return;
     setWizardBusy(true);
     setError(null);
     setSavedNotice(false);
@@ -967,6 +1058,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       }
       setClosingFiles([]);
       setSubmitPassword('');
+      setRepairDetailFields(EMPTY_REPAIR_DETAIL_FIELDS);
+      setRepairErrorsShown(false);
+      setRepairSubTab('details');
+      setExpenseForm((prev) => ({ ...prev, note: '' }));
       router.refresh();
       onUpdated?.({
         ...ticket,
@@ -1085,8 +1180,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
 
   const handleInspectionSubmit = async () => {
     if (inspectionBusy) return;
-    if (!canInspect) {
-      setError('ไม่มีสิทธิ์บันทึกผลตรวจรับ');
+    if (!isReporter) {
+      setError('เฉพาะผู้แจ้งของใบงานนี้เท่านั้นที่ลงลายเซ็นตรวจรับได้');
       return;
     }
     if (!signatureDataUrl) {
@@ -1128,6 +1223,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
           res.status === 'closed' ? ticket.closerName || currentUser?.fullName : ticket.closerName,
       });
       setSignatureDataUrl(null);
+      setInspectionChoice('accepted');
       setInspectionNote('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'บันทึกผลตรวจรับไม่สำเร็จ');
@@ -2020,7 +2116,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           <Button
                             onClick={() => {
                               if (repairSubTab === 'details') {
-                                setRepairSubTab('parts');
+                                openRepairSubTab('parts');
                               } else {
                                 void handleSaveRepairDetail();
                               }
@@ -2044,6 +2140,15 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 : 'บันทึกและไปขั้นตอนที่ 3 — ผู้ร่วมงาน'}
                           </Button>
                         </Stack>
+
+                        {repairSubTab === 'details' && missingDetail.message && (
+                          <Alert
+                            severity={repairErrorsShown ? 'error' : 'warning'}
+                            sx={{ mt: 1.5, fontSize: { xs: 13, md: 13.5 } }}
+                          >
+                            {missingDetail.message}
+                          </Alert>
+                        )}
 
                         <Divider sx={{ my: { xs: 1.5, md: 1.75 }, borderColor: '#dfe8e2' }} />
 
@@ -2106,7 +2211,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 type="button"
                                 role="tab"
                                 aria-selected={active}
-                                onClick={() => setRepairSubTab(tab.id)}
+                                onClick={() => openRepairSubTab(tab.id)}
                                 sx={{
                                   all: 'unset',
                                   boxSizing: 'border-box',
@@ -2196,6 +2301,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 </Typography>
                                 <TextField
                                   id="repair-inspection"
+                                  error={repairErrorsShown && missingDetail.detail}
+                                  helperText={
+                                    repairErrorsShown && missingDetail.detail
+                                      ? 'กรอกการตรวจสอบหรือการแก้ไขอย่างน้อย 1 ช่อง'
+                                      : undefined
+                                  }
                                   fullWidth
                                   multiline
                                   minRows={3}
@@ -2221,6 +2332,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 </Typography>
                                 <TextField
                                   id="repair-action"
+                                  error={repairErrorsShown && missingDetail.detail}
                                   fullWidth
                                   multiline
                                   minRows={3}
@@ -2246,6 +2358,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 </Typography>
                                 <TextField
                                   id="repair-root-cause"
+                                  error={repairErrorsShown && missingDetail.rootCause}
+                                  helperText={
+                                    repairErrorsShown && missingDetail.rootCause
+                                      ? 'กรุณาระบุสาเหตุที่ยืนยันแล้ว'
+                                      : undefined
+                                  }
                                   fullWidth
                                   multiline
                                   minRows={3}
@@ -3629,21 +3747,23 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 }}
               >
                 <Typography sx={{ fontSize: 19, fontWeight: 700, color: '#0f766e' }}>
-                  ผู้แจ้งตรวจรับและลงลายเซ็น
-                </Typography>
-                <Typography
-                  sx={{ fontSize: 13.5, color: MC_COLORS.textSecondary, mt: 0.5, mb: 1.75 }}
-                >
-                  ตรวจสอบงานซ่อมและรูปหลังซ่อม หากผ่านให้ลงลายเซ็นเพื่อปิดงานอัตโนมัติ
-                  หากไม่ผ่านระบบจะส่งกลับไปซ่อมต่อ
+                  {isReporter ? 'ผู้แจ้งตรวจรับและลงลายเซ็น' : 'รอผู้แจ้งตรวจรับ'}
                 </Typography>
 
-                {!canInspect ? (
-                  <Alert severity="info">
-                    รอผู้แจ้ง ({ticket.reporterName}) ลงลายเซ็นตรวจรับ — บัญชีนี้ดูได้อย่างเดียว
+                {!isReporter ? (
+                  <Alert severity={ticket.reporterId ? 'info' : 'warning'} sx={{ mt: 1.25 }}>
+                    {ticket.reporterId
+                      ? `รอผู้แจ้ง (${ticket.reporterName}) ลงลายเซ็นตรวจรับจากบัญชีของตนเอง — บัญชีนี้ดูได้อย่างเดียว`
+                      : `ใบงานนี้ไม่ได้ผูกกับบัญชีผู้แจ้ง (${ticket.reporterName}) จึงยังไม่มีบัญชีที่ลงลายเซ็นตรวจรับได้`}
                   </Alert>
                 ) : (
                   <>
+                    <Typography
+                      sx={{ fontSize: 13.5, color: MC_COLORS.textSecondary, mt: 0.5, mb: 1.75 }}
+                    >
+                      ตรวจสอบงานซ่อมและรูปหลังซ่อม หากผ่านให้ลงลายเซ็นเพื่อปิดงานอัตโนมัติ
+                      หากไม่ผ่านระบบจะส่งกลับไปซ่อมต่อ
+                    </Typography>
                     <Typography sx={fieldLabelSx}>ผลการตรวจรับ</Typography>
                     <Stack direction="row" spacing={{ xs: 1, sm: 1.25 }} sx={{ mb: 1.75 }}>
                       <Button
