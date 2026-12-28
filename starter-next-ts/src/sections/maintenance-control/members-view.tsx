@@ -2,6 +2,7 @@
 
 import type { GridColDef } from '@mui/x-data-grid';
 import type { MemberAccount } from './mock-data';
+import type { McToastMessage } from './toast-message';
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect, type ReactNode } from 'react';
@@ -16,7 +17,6 @@ import Dialog from '@mui/material/Dialog';
 import { DataGrid } from '@mui/x-data-grid';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
-import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
@@ -28,6 +28,8 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { Iconify } from 'src/components/iconify';
 
+import { toastError } from './toast-message';
+import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
 import { PhonePill, PhoneEmpty, PhonePager, PhoneSheet, PhoneSearch } from './components/phone-parts';
 import {
@@ -229,7 +231,7 @@ export function MembersView({
   const router = useRouter();
   const [members, setMembers] = useState<MemberAccount[]>(initialMembers);
   const [search, setSearch] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
   const [resetTarget, setResetTarget] = useState<MemberAccount | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [resetError, setResetError] = useState<string | null>(null);
@@ -301,7 +303,7 @@ export function MembersView({
     const nextValue = !current.roles[role];
     const res = await updateMemberRole(id, role, nextValue);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setMembers((prev) =>
@@ -351,7 +353,7 @@ export function MembersView({
   const handleStatusChange = async (id: string, status: MemberAccount['accountStatus']) => {
     const res = await updateMemberAccountStatus(id, status);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setMembers((prev) => prev.map((item) => (item.id === id ? { ...item, accountStatus: status } : item)));
@@ -452,7 +454,7 @@ export function MembersView({
   const handleRefreshOnline = async () => {
     const res = await refreshOnlineStatuses();
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setMembers(res.members);
@@ -1230,13 +1232,7 @@ export function MembersView({
         </DialogActions>
       </Dialog>
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={2500}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
-      />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }

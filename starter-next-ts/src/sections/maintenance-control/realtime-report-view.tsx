@@ -1,5 +1,6 @@
 'use client';
 
+import type { McToastMessage } from './toast-message';
 import type { IconifyProps } from 'src/components/iconify';
 import type {
   Manpower,
@@ -19,7 +20,6 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
-import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -34,11 +34,13 @@ import { ThaiDatePicker } from 'src/components/thai-date-picker';
 import { useReport } from './use-report';
 import { reportPath } from './report-path';
 import { McKpiTile } from './components/mc-ui';
+import { McToast } from './components/mc-toast';
 import { type RepairTicket } from './mock-data';
 import { saveManpowerSettings } from './api-client';
 import { McPageShell } from './components/mc-shell';
 import { useIsMobile } from './mobile/use-is-mobile';
 import { McDonutChart } from './components/mc-charts';
+import { toastError, toastWarning } from './toast-message';
 import { s, MobileFlag, MobilePageHead } from './mobile/mobile-ui';
 import { ImagePreviewDialog, type ImagePreviewTarget } from './components/image-preview';
 import { MonthlySummaryDocument } from './report-export/templates/monthly-summary-document';
@@ -100,7 +102,7 @@ export function RealtimeReportView({
   const [techCount, setTechCount] = useState(initialManpower.techCount);
   const [asrsCount, setAsrsCount] = useState(initialManpower.asrsCount);
   const [lineText, setLineText] = useState(initialLive.lineText);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [reportPeriod, setReportPeriod] = useState<'all' | 'monthly' | 'range'>('all');
   const [reportMonth, setReportMonth] = useState('2026-12');
@@ -139,7 +141,7 @@ export function RealtimeReportView({
 
   useEffect(() => {
     if (live.failed || jobs.failed) {
-      setToast('โหลดรายงานไม่สำเร็จ กำลังแสดงข้อมูลชุดก่อนหน้า');
+      setToast(toastError('โหลดรายงานไม่สำเร็จ กำลังแสดงข้อมูลชุดก่อนหน้า'));
     }
   }, [live.failed, jobs.failed]);
 
@@ -227,7 +229,7 @@ export function RealtimeReportView({
   const handleSaveManpower = async () => {
     const res = await saveManpowerSettings({ techCount, asrsCount });
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
     } else {
       router.refresh();
     }
@@ -240,7 +242,7 @@ export function RealtimeReportView({
       await task();
       setToast(successMessage);
     } catch (error) {
-      setToast(`ส่งออกไม่สำเร็จ: ${error instanceof Error ? error.message : 'เกิดข้อผิดพลาด'}`);
+      setToast(toastError(`ส่งออกไม่สำเร็จ: ${error instanceof Error ? error.message : 'เกิดข้อผิดพลาด'}`));
     } finally {
       setExporting(null);
     }
@@ -351,13 +353,13 @@ export function RealtimeReportView({
       return;
     }
 
-    setToast(`โหมด Mockup: ${label}`);
+    setToast(toastWarning(`โหมด Mockup: ${label}`));
   };
 
   // Until the new text arrives, the box still holds the one for the previous filters.
   const lineTextIsOld = () => {
-    if (live.loading) setToast('กำลังโหลดข้อความล่าสุด กรุณาลองอีกครั้ง');
-    if (live.failed) setToast('โหลดข้อความล่าสุดไม่สำเร็จ กรุณาเลือกตัวกรองใหม่');
+    if (live.loading) setToast(toastWarning('กำลังโหลดข้อความล่าสุด กรุณาลองอีกครั้ง'));
+    if (live.failed) setToast(toastError('โหลดข้อความล่าสุดไม่สำเร็จ กรุณาเลือกตัวกรองใหม่'));
     return live.loading || live.failed;
   };
 
@@ -993,12 +995,7 @@ export function RealtimeReportView({
           </section>
         </div>
         {photoPreviewDialog}
-        <Snackbar
-          open={Boolean(toast)}
-          autoHideDuration={2500}
-          onClose={() => setToast(null)}
-          message={toast}
-        />
+        <McToast message={toast} onClose={() => setToast(null)} />
       </McPageShell>
     );
   }
@@ -1848,7 +1845,7 @@ export function RealtimeReportView({
       </Box>
 
       {photoPreviewDialog}
-      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }

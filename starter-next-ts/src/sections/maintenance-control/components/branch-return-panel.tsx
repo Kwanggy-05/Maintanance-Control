@@ -1,6 +1,7 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
+import type { McToastMessage } from '../toast-message';
 import type { BranchTransferDocView, BranchTransferItemView } from '../types';
 import type { DraftQtyMap, BranchReturnAction } from '../branch-return-utils';
 
@@ -12,7 +13,6 @@ import Stack from '@mui/material/Stack';
 import Paper from '@mui/material/Paper';
 import Button from '@mui/material/Button';
 import { DataGrid } from '@mui/x-data-grid';
-import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -23,7 +23,9 @@ import InputAdornment from '@mui/material/InputAdornment';
 
 import { Iconify } from 'src/components/iconify';
 
+import { McToast } from './mc-toast';
 import { createStockReturn } from '../api-client';
+import { toastError, toastWarning } from '../toast-message';
 import { PhonePill, QtyStepper, PhoneSearch } from './phone-parts';
 import {
   mcCardSx,
@@ -159,7 +161,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
   const [draftQty, setDraftQty] = useState<DraftQtyMap>({});
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
 
   const comboRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -385,21 +387,21 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
     if (!selectedDoc || !action || !cfg || submitting) return;
 
     if (action !== 'cancel' && summary.invalid) {
-      setToast('มีจำนวนที่เกินยอดคงเหลือ กรุณาตรวจสอบอีกครั้ง');
+      setToast(toastWarning('มีจำนวนที่เกินยอดคงเหลือ กรุณาตรวจสอบอีกครั้ง'));
       return;
     }
     if (action !== 'cancel' && summary.total === 0) {
-      setToast('กรุณาระบุจำนวนอย่างน้อย 1 รายการ');
+      setToast(toastWarning('กรุณาระบุจำนวนอย่างน้อย 1 รายการ'));
       return;
     }
     if (action === 'cancel' && cancelRows.length === 0) {
-      setToast('ไม่มีรายการที่ต้องคืน');
+      setToast(toastWarning('ไม่มีรายการที่ต้องคืน'));
       return;
     }
 
     const items = buildReturnItems(selectedDoc, action, draftQty);
     if (items.length === 0) {
-      setToast('กรุณาระบุจำนวนอย่างน้อย 1 รายการ');
+      setToast(toastWarning('กรุณาระบุจำนวนอย่างน้อย 1 รายการ'));
       return;
     }
     const total = items.reduce((sum, line) => sum + line.qty, 0);
@@ -419,7 +421,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
 
       const res = await createStockReturn(formData);
       if (!res.ok) {
-        setToast(res.error || cfg.errorFallback);
+        setToast(toastError(res.error || cfg.errorFallback));
         return;
       }
 
@@ -451,7 +453,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
       );
       router.refresh();
     } catch (error) {
-      setToast(error instanceof Error ? error.message : cfg.errorFallback);
+      setToast(toastError(error instanceof Error ? error.message : cfg.errorFallback));
     } finally {
       setSubmitting(false);
     }
@@ -1787,13 +1789,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         {selectedDoc && !readOnly && action === 'cancel' && renderCancelView(selectedDoc)}
       </Box>
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={3200}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
-      />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </Box>
   );
 }

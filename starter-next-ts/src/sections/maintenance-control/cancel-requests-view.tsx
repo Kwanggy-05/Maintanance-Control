@@ -1,6 +1,7 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
+import type { McToastMessage } from './toast-message';
 import type { CancelRequestItem, CancelRequestStatus } from './mock-data';
 
 import { useState } from 'react';
@@ -10,13 +11,14 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import { DataGrid } from '@mui/x-data-grid';
-import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { paths } from 'src/routes/paths';
 
+import { toastError } from './toast-message';
+import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
 import { StatusPill } from './components/status-legend';
 import { canApproveCancelRequests } from './permissions';
@@ -48,7 +50,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
   const [requests, setRequests] = useState(initialRequests);
   const [filter, setFilter] = useState<Filter>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
 
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
   const shown = filter === 'pending' ? requests.filter((r) => r.status === 'pending') : requests;
@@ -62,7 +64,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
           ? await approveCancelRequest(row.id)
           : await rejectCancelRequest(row.id);
       if (!res.ok) {
-        setToast(res.error);
+        setToast(toastError(res.error));
         return;
       }
       setRequests((prev) =>
@@ -75,7 +77,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
       );
       router.refresh();
     } catch (err) {
-      setToast(err instanceof Error ? err.message : 'บันทึกผลการพิจารณาไม่สำเร็จ');
+      setToast(toastError(err instanceof Error ? err.message : 'บันทึกผลการพิจารณาไม่สำเร็จ'));
     } finally {
       setBusyId(null);
     }
@@ -277,12 +279,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
         />
       </Box>
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={3000}
-        onClose={() => setToast(null)}
-        message={toast}
-      />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }

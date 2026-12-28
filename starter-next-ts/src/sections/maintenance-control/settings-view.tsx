@@ -2,6 +2,7 @@
 
 import type { GridColDef } from '@mui/x-data-grid';
 import type { MasterDataItem } from './mock-data';
+import type { McToastMessage } from './toast-message';
 import type { AuditLogItem, SettingsAsset, SettingsPmPlan } from './types';
 
 import { useRouter } from 'next/navigation';
@@ -14,7 +15,6 @@ import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import { DataGrid } from '@mui/x-data-grid';
 import MenuItem from '@mui/material/MenuItem';
-import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -24,7 +24,9 @@ import { fThaiDate } from 'src/utils/format-time';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 import { Iconify, type IconifyName } from 'src/components/iconify';
 
+import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
+import { toastError, toastWarning } from './toast-message';
 import { createAsset, createPmPlan, createMasterData, generateDuePmTickets } from './api-client';
 import {
   mcCardSx,
@@ -146,7 +148,7 @@ export function SettingsView({
   const [pmNextDue, setPmNextDue] = useState('');
   const [pmChecklist, setPmChecklist] = useState('');
   const [pmPlans, setPmPlans] = useState<SettingsPmPlan[]>(initialPmPlans);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
   const [generatingPm, setGeneratingPm] = useState(false);
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -162,11 +164,11 @@ export function SettingsView({
     const res = await generateDuePmTickets();
     setGeneratingPm(false);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     if (res.count === 0) {
-      setToast('ไม่มีแผน PM ที่ถึงกำหนดในวันนี้');
+      setToast(toastWarning('ไม่มีแผน PM ที่ถึงกำหนดในวันนี้'));
       return;
     }
     setPmPlans((prev) =>
@@ -183,7 +185,7 @@ export function SettingsView({
 
   const handleSavePm = async () => {
     if (!pmAsset || !pmName.trim()) {
-      setToast('กรุณาเลือกอุปกรณ์และกรอกชื่อแผน');
+      setToast(toastWarning('กรุณาเลือกอุปกรณ์และกรอกชื่อแผน'));
       return;
     }
     const res = await createPmPlan({
@@ -194,7 +196,7 @@ export function SettingsView({
       checklist: pmChecklist,
     });
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setPmPlans((prev) => [res.item, ...prev]);
@@ -210,7 +212,7 @@ export function SettingsView({
 
   const handleSaveMachine = async () => {
     if (!assetCode.trim() || !assetName.trim()) {
-      setToast('กรุณากรอกรหัสทรัพย์สินและชื่ออุปกรณ์');
+      setToast(toastWarning('กรุณากรอกรหัสทรัพย์สินและชื่ออุปกรณ์'));
       return;
     }
     const res = await createAsset({
@@ -223,7 +225,7 @@ export function SettingsView({
       warrantyEnd,
     });
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setAssets((prev) => [res.item, ...prev]);
@@ -241,7 +243,7 @@ export function SettingsView({
 
   const handleSave = async () => {
     if (!code.trim() || !name.trim()) {
-      setToast('กรุณากรอกรหัสและชื่อข้อมูล');
+      setToast(toastWarning('กรุณากรอกรหัสและชื่อข้อมูล'));
       return;
     }
     const res = await createMasterData({
@@ -252,7 +254,7 @@ export function SettingsView({
       order,
     });
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setItems((prev) => [res.item, ...prev]);
@@ -918,13 +920,7 @@ export function SettingsView({
 
       {isPhone && renderPhoneList()}
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={2500}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
-      />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }

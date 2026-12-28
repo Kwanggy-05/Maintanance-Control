@@ -1,6 +1,7 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
+import type { McToastMessage } from './toast-message';
 import type { SparePartItem, StockMovement } from './mock-data';
 
 import { useRouter } from 'next/navigation';
@@ -15,7 +16,6 @@ import Select from '@mui/material/Select';
 import { DataGrid } from '@mui/x-data-grid';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
-import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
@@ -23,7 +23,9 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 
 import { Iconify } from 'src/components/iconify';
 
+import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
+import { toastError, toastWarning } from './toast-message';
 import { SparePartPrintPanel } from './spare-part-print-panel';
 import { ImagePreviewDialog } from './components/image-preview';
 import { BarcodeScanButton } from './components/barcode-scan-button';
@@ -145,7 +147,7 @@ export function SparePartsView({
   const [selectedPart, setSelectedPart] = useState<SparePartItem | null>(null);
   const [selectedDocNo, setSelectedDocNo] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [batchBarcode, setBatchBarcode] = useState('');
@@ -208,11 +210,11 @@ export function SparePartsView({
     if (busy) return;
     const qty = Math.floor(Number(batchQty));
     if (!batchBarcode.trim()) {
-      setToast('กรุณายิงหรือกรอกบาร์โค้ดสินค้า');
+      setToast(toastWarning('กรุณายิงหรือกรอกบาร์โค้ดสินค้า'));
       return;
     }
     if (!Number.isFinite(qty) || qty <= 0) {
-      setToast('จำนวนรับเข้าต้องมากกว่า 0');
+      setToast(toastWarning('จำนวนรับเข้าต้องมากกว่า 0'));
       return;
     }
     setBusy(true);
@@ -223,7 +225,7 @@ export function SparePartsView({
     });
     setBusy(false);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     applyPartUpdate(res.part, res.movement);
@@ -406,7 +408,7 @@ export function SparePartsView({
     // shortcut: ledger rows carry only the part name, match by code once the backend returns it.
     const matches = parts.filter((part) => part.name === row.partName);
     if (matches.length === 1) setSelectedPart(matches[0]);
-    else setToast('ระบุอะไหล่จากชื่อนี้ไม่ได้ กรุณาค้นหาในตารางสต๊อกคงเหลือ');
+    else setToast(toastWarning('ระบุอะไหล่จากชื่อนี้ไม่ได้ กรุณาค้นหาในตารางสต๊อกคงเหลือ'));
   };
 
   const stockColumns: GridColDef<SparePartItem & { seq: number }>[] = [
@@ -1681,13 +1683,7 @@ export function SparePartsView({
         onClose={() => setImageLightboxOpen(false)}
       />
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={2500}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
-      />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }

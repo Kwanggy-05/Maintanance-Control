@@ -1,6 +1,7 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
+import type { McToastMessage } from './toast-message';
 import type { RepairTicket, SparePartItem, MaterialRequestItem } from './mock-data';
 
 import { useState } from 'react';
@@ -11,7 +12,6 @@ import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import { DataGrid } from '@mui/x-data-grid';
-import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -19,8 +19,10 @@ import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 
 import { Iconify } from 'src/components/iconify';
 
+import { McToast } from './components/mc-toast';
 import { McSectionCard } from './components/mc-ui';
 import { McPageShell } from './components/mc-shell';
+import { toastError, toastWarning } from './toast-message';
 import { useMcCurrentUser } from './context/current-user-context';
 import { canCreateMaterialRequests, canApproveMaterialRequests } from './permissions';
 import { PhoneChips, PhoneEmpty, PhonePager, PhoneSheet, QtyStepper } from './components/phone-parts';
@@ -75,7 +77,7 @@ export function MaterialRequestView({
   const [partId, setPartId] = useState('');
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [sheetOpen, setSheetOpen] = useState(Boolean(preselectedTicket));
   const [statusFilter, setStatusFilter] = useState<MaterialRequestItem['status'] | null>(null);
@@ -92,25 +94,25 @@ export function MaterialRequestView({
 
   const handleCreate = async () => {
     if (!canCreate) {
-      setToast('บัญชีนี้ไม่มีสิทธิ์สร้างคำขอเบิกอะไหล่');
+      setToast(toastWarning('บัญชีนี้ไม่มีสิทธิ์สร้างคำขอเบิกอะไหล่'));
       return;
     }
     if (!mtTickets.length || !parts.length) {
-      setToast('ไม่มีข้อมูล Job MT หรืออะไหล่ในฐานข้อมูล');
+      setToast(toastWarning('ไม่มีข้อมูล Job MT หรืออะไหล่ในฐานข้อมูล'));
       return;
     }
     if (!jobId) {
-      setToast('กรุณาเลือก Job');
+      setToast(toastWarning('กรุณาเลือก Job'));
       return;
     }
     if (!partId) {
-      setToast('กรุณาเลือกอะไหล่');
+      setToast(toastWarning('กรุณาเลือกอะไหล่'));
       return;
     }
     const part = parts.find((p) => p.id === partId);
     const ticket = mtTickets.find((t) => t.id === jobId);
     if (!part || !ticket) {
-      setToast('ไม่พบ Job หรืออะไหล่ที่เลือก');
+      setToast(toastWarning('ไม่พบ Job หรืออะไหล่ที่เลือก'));
       return;
     }
     const res = await createMaterialRequest({
@@ -120,7 +122,7 @@ export function MaterialRequestView({
       note,
     });
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setRequests((prev) => [res.item, ...prev]);
@@ -136,7 +138,7 @@ export function MaterialRequestView({
   const handleApprove = async (requestNo: string) => {
     const res = await approveMaterialRequest(requestNo);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setRequests((prev) =>
@@ -149,7 +151,7 @@ export function MaterialRequestView({
   const handleIssue = async (requestNo: string) => {
     const res = await issueMaterialRequest(requestNo);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setRequests((prev) =>
@@ -169,7 +171,7 @@ export function MaterialRequestView({
   const handleReject = async (requestNo: string) => {
     const res = await rejectMaterialRequest(requestNo);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setRequests((prev) =>
@@ -605,13 +607,7 @@ export function MaterialRequestView({
         )}
 
         {/* At the top so it never covers the sheet's buttons. */}
-        <Snackbar
-          open={Boolean(toast)}
-          autoHideDuration={2500}
-          onClose={() => setToast(null)}
-          message={toast}
-          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        />
+        <McToast message={toast} onClose={() => setToast(null)} />
       </McPageShell>
     );
   }
@@ -705,7 +701,7 @@ export function MaterialRequestView({
         />
       </McSectionCard>
 
-      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }

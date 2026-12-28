@@ -2,6 +2,7 @@
 
 import type { BackupSummary } from './types';
 import type { NasTokenItem } from './mock-data';
+import type { McToastMessage } from './toast-message';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -12,7 +13,6 @@ import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
-import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -20,6 +20,8 @@ import DialogActions from '@mui/material/DialogActions';
 
 import { Iconify } from 'src/components/iconify';
 
+import { toastError } from './toast-message';
+import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
 import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
 import { createNasToken, revokeNasToken, refreshNasTokens } from './api-client';
@@ -51,7 +53,7 @@ export function BackupView({
 }) {
   const router = useRouter();
   const [tokens, setTokens] = useState<NasTokenItem[]>(initialTokens);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
   const [newToken, setNewToken] = useState<{ name: string; plaintext: string } | null>(null);
   const [downloading, setDownloading] = useState(false);
 
@@ -81,7 +83,7 @@ export function BackupView({
       setToast('ดาวน์โหลด Backup JSON เรียบร้อยแล้ว');
       router.refresh();
     } catch (err) {
-      setToast(err instanceof Error ? err.message : 'ดาวน์โหลด Backup ไม่สำเร็จ');
+      setToast(toastError(err instanceof Error ? err.message : 'ดาวน์โหลด Backup ไม่สำเร็จ'));
     } finally {
       setDownloading(false);
     }
@@ -90,7 +92,7 @@ export function BackupView({
   const handleCreateToken = async () => {
     const res = await createNasToken(`Synology NAS #${tokens.length + 1}`);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setTokens((prev) => [res.item, ...prev]);
@@ -102,7 +104,7 @@ export function BackupView({
   const handleRevokeToken = async (tokenId: string) => {
     const res = await revokeNasToken(tokenId);
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setTokens((prev) =>
@@ -115,7 +117,7 @@ export function BackupView({
   const handleRefreshTokens = async () => {
     const res = await refreshNasTokens();
     if (!res.ok) {
-      setToast(res.error);
+      setToast(toastError(res.error));
       return;
     }
     setTokens(res.items);
@@ -352,7 +354,7 @@ export function BackupView({
         </DialogActions>
       </Dialog>
 
-      <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }

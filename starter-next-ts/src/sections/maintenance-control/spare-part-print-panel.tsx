@@ -1,6 +1,7 @@
 'use client';
 
 import type { SparePartItem } from './mock-data';
+import type { McToastMessage } from './toast-message';
 
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 
@@ -21,6 +22,7 @@ import DialogActions from '@mui/material/DialogActions';
 import { Iconify } from 'src/components/iconify';
 
 import { mountHidden } from './report-export/render';
+import { toastError, toastWarning } from './toast-message';
 import { mcCardSx, MC_COLORS, mcPrimaryBtnSx, mcOutlinedBtnSx } from './theme';
 
 // ----------------------------------------------------------------------
@@ -390,7 +392,7 @@ export function SparePartPrintPanel({
   onToast,
 }: {
   parts: SparePartItem[];
-  onToast: (message: string) => void;
+  onToast: (message: McToastMessage) => void;
 }) {
   const [format, setFormat] = useState<LabelFormat>('code128');
   const [sizeId, setSizeId] = useState<LabelSizeId>('80x33');
@@ -511,11 +513,11 @@ export function SparePartPrintPanel({
   const handleShowPreview = async () => {
     if (generating) return;
     if (selectedParts.length === 0) {
-      onToast('กรุณาเลือกสินค้าที่ต้องการพิมพ์ฉลาก');
+      onToast(toastWarning('กรุณาเลือกสินค้าที่ต้องการพิมพ์ฉลาก'));
       return;
     }
     if (totalLabels > MAX_LABELS_PER_BATCH) {
-      onToast(`จำนวนฉลากรวมต้องไม่เกิน ${MAX_LABELS_PER_BATCH} ฉลากต่อครั้ง`);
+      onToast(toastWarning(`จำนวนฉลากรวมต้องไม่เกิน ${MAX_LABELS_PER_BATCH} ฉลากต่อครั้ง`));
       return;
     }
 
@@ -602,7 +604,7 @@ export function SparePartPrintPanel({
         count: totalLabels,
       });
     } catch (err) {
-      onToast(err instanceof Error ? `สร้าง PDF ไม่สำเร็จ: ${err.message}` : 'สร้าง PDF ไม่สำเร็จ');
+      onToast(toastError(err instanceof Error ? `สร้าง PDF ไม่สำเร็จ: ${err.message}` : 'สร้าง PDF ไม่สำเร็จ'));
     } finally {
       setGenerating(false);
     }

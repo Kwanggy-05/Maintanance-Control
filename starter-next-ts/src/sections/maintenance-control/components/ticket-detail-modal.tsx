@@ -27,6 +27,7 @@ import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
 import { s } from '../mobile/mobile-ui';
 import { StatusPill } from './status-legend';
+import { TicketPhotos } from './ticket-photos';
 import { SignaturePad } from './signature-pad';
 import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
@@ -4799,6 +4800,23 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 )}
               </Box>
             )}
+
+            {/* Before / after photos */}
+            <Box
+              sx={{
+                p: { xs: 2.25, md: 2.75 },
+                borderRadius: '16px',
+                bgcolor: '#f3f8f4',
+                border: `1px solid ${MC_COLORS.cardBorder}`,
+              }}
+            >
+              <Typography
+                sx={{ fontSize: 18, fontWeight: 700, color: MC_COLORS.textPrimary, mb: 2 }}
+              >
+                รูปก่อน–หลังซ่อม
+              </Typography>
+              <TicketPhotos key={ticket.id} photos={ticket.photos} />
+            </Box>
           </Stack>
         </Box>
       </Drawer>

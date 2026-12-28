@@ -5,12 +5,11 @@ import type { NavItemProps, NavSectionProps } from 'src/components/nav-section';
 import type { MainSectionProps, LayoutSectionProps, HeaderSectionProps } from '../core';
 
 import { merge } from 'es-toolkit';
-import { useMemo, useState } from 'react';
 import { useBoolean } from 'minimal-shared/hooks';
+import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
-import Snackbar from '@mui/material/Snackbar';
 import { useTheme } from '@mui/material/styles';
 import { iconButtonClasses } from '@mui/material/IconButton';
 
@@ -20,6 +19,7 @@ import { usePathname } from 'src/routes/hooks';
 import { Logo } from 'src/components/logo';
 import { useSettingsContext } from 'src/components/settings';
 
+import { McToast } from 'src/sections/maintenance-control/components/mc-toast';
 import { McBrandBadge } from 'src/sections/maintenance-control/components/mc-shell';
 import { useIsMobile } from 'src/sections/maintenance-control/mobile/use-is-mobile';
 import { isMcMobileReadyPath } from 'src/sections/maintenance-control/mobile/mobile-routes';
@@ -27,6 +27,10 @@ import { NewTicketModal } from 'src/sections/maintenance-control/components/new-
 import { hasFullAccess, canAccessMcPath } from 'src/sections/maintenance-control/permissions';
 import { useMcCurrentUser } from 'src/sections/maintenance-control/context/current-user-context';
 import { NotificationsBell } from 'src/sections/maintenance-control/components/notifications-bell';
+import {
+  reloadWithToast,
+  takeToastAfterReload,
+} from 'src/sections/maintenance-control/toast-after-reload';
 
 import { useMockedUser } from 'src/auth/hooks';
 
@@ -85,6 +89,11 @@ export function DashboardLayout({
     onTrue: onOpenNewTicket,
   } = useBoolean();
   const [ticketToast, setTicketToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const message = takeToastAfterReload();
+    if (message) setTicketToast(message);
+  }, []);
 
   const rawNavData = slotProps?.nav?.data ?? dashboardNavData;
   const navData = useMemo(() => {
@@ -309,18 +318,13 @@ export function DashboardLayout({
         open={newTicketOpen}
         onClose={onCloseNewTicket}
         onCreated={(ticketNo) => {
-          setTicketToast(`ส่งใบแจ้งซ่อม ${ticketNo} เรียบร้อยแล้ว`);
-          setTimeout(() => window.location.reload(), 1000);
+          const doneMessage = `ส่งใบแจ้งซ่อม ${ticketNo} เรียบร้อยแล้ว`;
+          setTicketToast(doneMessage);
+          setTimeout(() => reloadWithToast(doneMessage), 1000);
         }}
       />
 
-      <Snackbar
-        open={Boolean(ticketToast)}
-        autoHideDuration={3000}
-        onClose={() => setTicketToast(null)}
-        message={ticketToast}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      />
+      <McToast message={ticketToast} onClose={() => setTicketToast(null)} />
     </LayoutSection>
   );
 }

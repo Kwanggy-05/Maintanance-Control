@@ -1,6 +1,7 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
+import type { McToastMessage } from './toast-message';
 import type {
   StockReportRow,
   StockReportData,
@@ -18,7 +19,6 @@ import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import { DataGrid } from '@mui/x-data-grid';
 import MenuItem from '@mui/material/MenuItem';
-import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
@@ -31,8 +31,11 @@ import { fThaiDate } from 'src/utils/format-time';
 import { Iconify } from 'src/components/iconify';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
+import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
+import { reloadWithToast } from './toast-after-reload';
 import { SignaturePad } from './components/signature-pad';
+import { toastError, toastWarning } from './toast-message';
 import { MAX_PHOTOS, addPhotosWithinLimit } from './photo-limit';
 import { useMcCurrentUser } from './context/current-user-context';
 import { BarcodeScanButton } from './components/barcode-scan-button';
@@ -159,7 +162,7 @@ export function BranchIssueView({
   const [docSearch, setDocSearch] = useState('');
   const [selectedDocNo, setSelectedDocNo] = useState<string | null>(null);
   const [selectedPartCode, setSelectedPartCode] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
 
   const evidenceInputRef = useRef<HTMLInputElement>(null);
 
@@ -251,7 +254,7 @@ export function BranchIssueView({
         if (!cancelled) setReport(res);
       })
       .catch(() => {
-        if (!cancelled) setToast('โหลดรายงานสต๊อกไม่สำเร็จ');
+        if (!cancelled) setToast(toastError('โหลดรายงานสต๊อกไม่สำเร็จ'));
       })
       .finally(() => {
         if (!cancelled) setReportLoading(false);
@@ -284,7 +287,7 @@ export function BranchIssueView({
         p.name.toLowerCase().includes(code)
     );
     if (!found) {
-      setToast('ไม่พบอะไหล่ที่ค้นหา');
+      setToast(toastWarning('ไม่พบอะไหล่ที่ค้นหา'));
       return;
     }
     addPart(found.id, 1);
@@ -296,7 +299,7 @@ export function BranchIssueView({
     const code = scanned.toLowerCase();
     const found = parts.find((p) => p.barcode.toLowerCase() === code || p.code.toLowerCase() === code);
     if (!found) {
-      setToast(`ไม่พบอะไหล่ที่มีบาร์โค้ด ${scanned}`);
+      setToast(toastWarning(`ไม่พบอะไหล่ที่มีบาร์โค้ด ${scanned}`));
       return;
     }
     addPart(found.id, 1);
@@ -319,7 +322,7 @@ export function BranchIssueView({
     if (!picked || picked.length === 0) return;
     const result = addPhotosWithinLimit(evidenceFiles, picked);
     setEvidenceFiles(result.files);
-    if (result.exceeded) setToast(`แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`);
+    if (result.exceeded) setToast(toastWarning(`แนบรูปหลักฐานได้สูงสุด ${MAX_PHOTOS} รูป`));
   };
 
   const stepError = (value: number) => {
@@ -346,7 +349,8 @@ export function BranchIssueView({
 
   const goToStep = (target: number) => {
     const blocked = [1, 2, 3].find((value) => value < target && stepError(value));
-    if (blocked) setToast(stepError(blocked));
+    const blockedReason = blocked && stepError(blocked);
+    if (blockedReason) setToast(toastWarning(blockedReason));
     setStep(blocked ?? target);
     window.scrollTo({ top: 0 });
   };
@@ -355,7 +359,7 @@ export function BranchIssueView({
     if (submitting) return;
     const error = stepError(1) ?? stepError(2) ?? stepError(3);
     if (error) {
-      setToast(error);
+      setToast(toastWarning(error));
       return;
     }
 
@@ -396,7 +400,7 @@ export function BranchIssueView({
 
       const res = await createStockTransfer(formData);
       if (!res.ok) {
-        setToast(res.error);
+        setToast(toastError(res.error));
         return;
       }
       setItems([]);
@@ -407,11 +411,12 @@ export function BranchIssueView({
       if (senderName) setSenderName('');
       if (receiverName) setReceiverName('');
       setNote('');
-      setToast(`ยืนยันเอกสาร ${res.docNo} และตัดสต๊อกเรียบร้อยแล้ว`);
+      const doneMessage = `ยืนยันเอกสาร ${res.docNo} และตัดสต๊อกเรียบร้อยแล้ว`;
+      setToast(doneMessage);
       router.refresh();
-      setTimeout(() => window.location.reload(), 900);
+      setTimeout(() => reloadWithToast(doneMessage), 900);
     } catch (err) {
-      setToast(err instanceof Error ? err.message : 'ยืนยันเบิกจ่ายไม่สำเร็จ');
+      setToast(toastError(err instanceof Error ? err.message : 'ยืนยันเบิกจ่ายไม่สำเร็จ'));
     } finally {
       setSubmitting(false);
     }
@@ -1679,13 +1684,7 @@ export function BranchIssueView({
       )}
       <BranchTransferDetailDialog docNo={selectedDocNo} onClose={() => setSelectedDocNo(null)} />
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={2500}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={isPhone ? { vertical: 'top', horizontal: 'center' } : undefined}
-      />
+      <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
 }
