@@ -19,6 +19,7 @@ import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 
 import { Iconify } from 'src/components/iconify';
 
+import { McSectionCard } from './components/mc-ui';
 import { McPageShell } from './components/mc-shell';
 import { useMcCurrentUser } from './context/current-user-context';
 import { canCreateMaterialRequests, canApproveMaterialRequests } from './permissions';
@@ -626,55 +627,52 @@ export function MaterialRequestView({
     >
       {/* Create request form matching 19.png — technicians/admin only */}
       {canCreate && (
-        <Box sx={{ ...mcCardSx, p: 3, mb: 2.5 }}>
-          <Grid container spacing={2} alignItems="flex-end">
-          <Grid size={{ xs: 12, lg: 2.6 }}>
-            <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText, letterSpacing: '0.06em' }}>
-              MATERIAL REQUEST
-            </Typography>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, mt: 0.25 }}>
+        <Box sx={{ ...mcCardSx, p: { xs: 2, md: 2.5 }, mb: 2.5 }}>
+          <Box sx={{ mb: 1.5 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
               ขอเบิกอะไหล่ผ่าน ERP
             </Typography>
             <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ผูกเลข Job กับรหัสวัสดุและเอกสารเบิก เพื่อ Audit ย้อนหลัง
+              ผูกเลข Job กับรหัสวัสดุและเอกสารเบิกเพื่อ Audit ย้อนหลัง
             </Typography>
-          </Grid>
+          </Box>
 
-          <Grid size={{ xs: 12, sm: 6, lg: 2.2 }}>
-            <Typography component="label" htmlFor="mr-job" variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>Job</Typography>
-            {jobPicker}
-          </Grid>
+          <Grid container spacing={1.5} alignItems="flex-end">
+            <Grid size={{ xs: 12, sm: 6, lg: 2.8 }}>
+              <Typography component="label" htmlFor="mr-job" variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>Job</Typography>
+              {jobPicker}
+            </Grid>
 
-          <Grid size={{ xs: 12, sm: 6, lg: 2.2 }}>
-            <Typography component="label" htmlFor="mr-part" variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>อะไหล่</Typography>
-            {partPicker}
-          </Grid>
+            <Grid size={{ xs: 12, sm: 6, lg: 2.8 }}>
+              <Typography component="label" htmlFor="mr-part" variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>อะไหล่</Typography>
+              {partPicker}
+            </Grid>
 
-          <Grid size={{ xs: 6, lg: 1.1 }}>
-            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>จำนวน</Typography>
-            <TextField
-              fullWidth
-              size="small"
-              type="number"
-              value={qty}
-              onChange={(e) => setQty(Number(e.target.value) || 1)}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-            />
-          </Grid>
+            <Grid size={{ xs: 6, lg: 1.2 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>จำนวน</Typography>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                value={qty}
+                onChange={(e) => setQty(Number(e.target.value) || 1)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+              />
+            </Grid>
 
-          <Grid size={{ xs: 6, lg: 1.9 }}>
-            <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>หมายเหตุ</Typography>
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="เหตุผลหรือรายละเอียด"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-            />
-          </Grid>
+            <Grid size={{ xs: 6, lg: 2.4 }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>หมายเหตุ</Typography>
+              <TextField
+                fullWidth
+                size="small"
+                placeholder="เหตุผลหรือรายละเอียด"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+              />
+            </Grid>
 
-            <Grid size={{ xs: 12, lg: 2 }}>
+            <Grid size={{ xs: 12, lg: 2.8 }}>
               <Button fullWidth variant="contained" onClick={handleCreate} sx={{ ...mcPrimaryBtnSx, py: 1.1 }}>
                 สร้างรายการขอเบิก
               </Button>
@@ -683,19 +681,14 @@ export function MaterialRequestView({
         </Box>
       )}
 
-      {/* Request table matching 19.png */}
-      <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
-        <Box sx={{ p: 2.5 }}>
-          <Typography variant="h6" sx={{ fontWeight: 800 }}>
-            {canApprove ? 'รายการขอเบิกและอนุมัติ' : 'รายการขอเบิก'}
-          </Typography>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-            {canApprove
-              ? 'Request → Approval → ERP Issue → บันทึกกลับเข้า Job'
-              : 'ติดตามสถานะรายการขอเบิก'}
-          </Typography>
-        </Box>
-
+      <McSectionCard
+        title={canApprove ? 'รายการขอเบิกและอนุมัติ' : 'รายการขอเบิก'}
+        subtitle={
+          canApprove
+            ? 'Request → Approval → ERP Issue → บันทึกกลับเข้า Job'
+            : 'ติดตามสถานะรายการขอเบิก'
+        }
+      >
         <DataGrid
           rows={sortedRequests}
           columns={visibleColumns}
@@ -710,7 +703,7 @@ export function MaterialRequestView({
           sx={mcDataGridSx}
           localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีรายการขอเบิก' }}
         />
-      </Box>
+      </McSectionCard>
 
       <Snackbar open={Boolean(toast)} autoHideDuration={2500} onClose={() => setToast(null)} message={toast} />
     </McPageShell>

@@ -10,8 +10,8 @@ import Typography from '@mui/material/Typography';
 
 import { Iconify } from 'src/components/iconify';
 
-import { MC_COLORS } from '../../../../theme';
-import { isOpen, isCritical } from '../../../shared/utils';
+import { isCritical, prioritizePendingTickets } from '../../../shared/utils';
+import { mcCardSx, MC_COLORS, mcPanelSx, mcOutlinedBtnSx } from '../../../../theme';
 
 // ----------------------------------------------------------------------
 
@@ -53,49 +53,50 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
     };
   }, []);
 
-  const pendingTickets = tickets
-    .filter(isOpen)
-    .sort(
-      (a, b) => Number(isCritical(b)) - Number(isCritical(a)) || b.durationHours - a.durationHours
-    );
+  const pendingTickets = prioritizePendingTickets(tickets);
   const visiblePendingTickets = showAllPending ? pendingTickets : pendingTickets.slice(0, 5);
   const nextTicket = pendingTickets[0];
 
+  const stats = [
+    {
+      label: 'งานวิกฤต',
+      value: pendingTickets.filter(isCritical).length,
+      sub: 'เกิน SLA หรือเร่งด่วน',
+    },
+    {
+      label: 'รอรับงาน',
+      value: pendingTickets.filter((t) => t.status === 'waiting').length,
+      sub: 'ต้องมอบหมายช่าง',
+    },
+    {
+      label: 'รออะไหล่',
+      value: pendingTickets.filter((t) => t.status === 'waiting_parts').length,
+      sub: 'ต้องติดตามสต๊อก',
+    },
+    {
+      label: 'สต๊อกต่ำ/หมด',
+      value: lowStockCount,
+      sub: 'ถึงเกณฑ์ขั้นต่ำ',
+    },
+  ];
+
   return (
-    <Box
-      sx={{
-        borderRadius: '20px',
-        p: { xs: 2.5, md: 3.5 },
-        mb: 3,
-        background: `linear-gradient(135deg, ${MC_COLORS.greenDark} 0%, #0d4b2d 65%, #165e3a 100%)`,
-        color: '#ffffff',
-        boxShadow: '0 10px 28px rgba(6, 61, 34, 0.2)',
-      }}
-    >
+    <Box sx={{ ...mcCardSx, p: { xs: 2, md: 2.5 }, mb: 3 }}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         justifyContent="space-between"
-        spacing={1.5}
-        sx={{ mb: 2 }}
+        spacing={1.25}
+        sx={{ mb: 1.75 }}
       >
         <Box>
-          <Typography
-            sx={{
-              fontSize: 11,
-              fontWeight: 700,
-              color: MC_COLORS.yellowPrimary,
-              letterSpacing: '0.08em',
-            }}
-          >
-            SMART OPERATIONS · RULE-BASED PRIORITY
-          </Typography>
-          <Typography variant="h4" sx={{ fontWeight: 800, mt: 0.25, fontSize: { xs: 20, md: 28 } }}>
+          <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
             ศูนย์ช่วยตัดสินใจงานซ่อม
           </Typography>
-          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.75)', mt: 0.5 }}>
-            วิเคราะห์ SLA ความเร่งด่วน สถานะงาน และสต๊อก เพื่อแนะนำสิ่งที่ควรทำถัดไป
+          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+            จัดลำดับงานที่ควรทำต่อจาก SLA ความเร่งด่วน และสต๊อก
           </Typography>
         </Box>
+
         <Box
           role="status"
           aria-live="polite"
@@ -104,16 +105,13 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
             display: 'inline-flex',
             alignItems: 'center',
             gap: 0.75,
-            px: 1.75,
-            py: 0.75,
+            px: 1.25,
+            py: 0.5,
             borderRadius: 99,
-            bgcolor: isDbConnected ? 'rgba(255,255,255,0.1)' : 'rgba(239,68,68,0.22)',
-            border: `1px solid ${
-              isDbConnected ? 'rgba(255,255,255,0.18)' : 'rgba(248,113,113,0.65)'
-            }`,
-            color: isDbConnected ? '#ffffff' : '#fecaca',
+            bgcolor: isDbConnected ? MC_COLORS.greenSoft : '#fee2e2',
+            color: isDbConnected ? MC_COLORS.greenText : '#b42318',
             fontSize: 12,
-            fontWeight: 600,
+            fontWeight: 700,
             whiteSpace: 'nowrap',
           }}
         >
@@ -121,20 +119,14 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
             component="span"
             aria-hidden
             sx={{
-              width: 8,
-              height: 8,
+              width: 7,
+              height: 7,
               borderRadius: '50%',
-              bgcolor: isDbConnected ? '#4ade80' : '#f87171',
-              boxShadow: `0 0 0 3px ${
-                isDbConnected ? 'rgba(74,222,128,0.18)' : 'rgba(248,113,113,0.2)'
-              }`,
+              bgcolor: isDbConnected ? '#16a34a' : '#dc2626',
               flexShrink: 0,
             }}
           />
-          {!isDbConnected && (
-            <Iconify icon="solar:danger-triangle-bold" width={15} sx={{ color: '#f87171' }} />
-          )}
-          <Box component="span">{isDbConnected ? 'ข้อมูลเชื่อมต่อปกติ' : 'ข้อมูลไม่เชื่อมต่อ'}</Box>
+          {isDbConnected ? 'ข้อมูลเชื่อมต่อปกติ' : 'ข้อมูลไม่เชื่อมต่อ'}
         </Box>
       </Stack>
 
@@ -142,274 +134,189 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
       <Box
         onClick={() => nextTicket && onSelect(nextTicket)}
         sx={{
-          p: 2,
-          mb: 2.5,
-          borderRadius: '14px',
-          bgcolor: 'rgba(247, 190, 22, 0.14)',
-          border: '1px solid rgba(247, 190, 22, 0.38)',
+          ...mcPanelSx,
+          bgcolor: MC_COLORS.yellowSoft,
+          borderColor: MC_COLORS.yellowBorder,
+          p: 1.5,
+          mb: 2,
           display: 'flex',
           alignItems: 'center',
-          gap: 1.75,
+          gap: 1.5,
           cursor: nextTicket ? 'pointer' : 'default',
         }}
       >
         <Box
           sx={{
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             borderRadius: '10px',
             bgcolor: MC_COLORS.yellowPrimary,
-            color: MC_COLORS.greenDark,
+            color: '#1b1600',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
           }}
         >
-          <Iconify icon="eva:star-fill" width={20} />
+          <Iconify icon="eva:star-fill" width={18} />
         </Box>
-        <Box>
-          <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.yellowPrimary }}>
-            NEXT BEST ACTION
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.yellowText }}>
+            ควรดำเนินการก่อน
           </Typography>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#ffffff' }}>
+          <Typography variant="body2" noWrap sx={{ fontWeight: 700, color: MC_COLORS.textPrimary }}>
             {nextTicket
-              ? `${nextTicket.id} ควรดำเนินการก่อน: ${nextTicket.issue}`
+              ? `${nextTicket.id} · ${nextTicket.issue}`
               : 'ไม่มีใบงานที่ต้องดำเนินการ'}
           </Typography>
         </Box>
       </Box>
 
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, lg: 5 }}>
-          <Grid container spacing={1.5}>
-            {[
-              {
-                label: 'งานวิกฤต',
-                value: pendingTickets.filter(isCritical).length,
-                sub: 'เกิน SLA หรือเร่งด่วน',
-                color: '#ffffff',
-              },
-              {
-                label: 'รอรับงาน',
-                value: pendingTickets.filter((t) => t.status === 'waiting').length,
-                sub: 'ต้องมอบหมายช่าง',
-                color: '#fb923c',
-              },
-              {
-                label: 'รออะไหล่',
-                value: pendingTickets.filter((t) => t.status === 'waiting_parts').length,
-                sub: 'ต้องติดตามสต๊อก',
-                color: '#ffffff',
-              },
-              {
-                label: 'สต๊อกต่ำ/หมด',
-                value: lowStockCount,
-                sub: 'ถึงเกณฑ์ขั้นต่ำ',
-                color: '#fde047',
-              },
-            ].map((card) => (
-              <Grid key={card.label} size={{ xs: 6 }}>
-                <Box
-                  sx={{
-                    p: 2,
-                    borderRadius: '14px',
-                    bgcolor: 'rgba(255,255,255,0.08)',
-                    border: '1px solid rgba(255,255,255,0.14)',
-                  }}
-                >
-                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
-                    {card.label}
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: card.color, my: 0.5 }}>
-                    {card.value}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.65)' }}>
-                    {card.sub}
-                  </Typography>
-                </Box>
-              </Grid>
-            ))}
-            <Grid size={{ xs: 12 }} sx={{ display: { xs: 'none', md: 'block' } }}>
-              <Box
-                sx={{
-                  p: 2,
-                  borderRadius: '14px',
-                  bgcolor: 'rgba(0,0,0,0.22)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Stack direction="row" spacing={1.25} alignItems="center">
-                  <Iconify
-                    icon="solar:danger-triangle-bold"
-                    width={22}
-                    sx={{ color: MC_COLORS.yellowPrimary }}
-                  />
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    คุณภาพข้อมูล
-                  </Typography>
-                </Stack>
-                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
-                  ข้อมูลจริงจากฐานข้อมูล
-                </Typography>
-              </Box>
-            </Grid>
-          </Grid>
-        </Grid>
-
-        <Grid size={{ xs: 12, lg: 7 }}>
-          <Box
-            sx={{
-              p: 2.5,
-              borderRadius: '16px',
-              bgcolor: 'rgba(0,0,0,0.2)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              height: '100%',
-            }}
-          >
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="center"
-              sx={{ mb: 1.5 }}
-            >
-              <Box>
-                <Typography
-                  sx={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: '#86efac',
-                    letterSpacing: '0.06em',
-                  }}
-                >
-                  LIVE PRIORITY
-                </Typography>
-                <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                  ลำดับงานที่ควรดำเนินการ
-                </Typography>
-              </Box>
-              <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.75)' }}>
-                {pendingTickets.length} งานคงค้าง
+      <Grid container spacing={1.5} sx={{ mb: 2 }}>
+        {stats.map((card) => (
+          <Grid key={card.label} size={{ xs: 6, md: 3 }}>
+            <Box sx={{ ...mcPanelSx, p: { xs: 1.25, md: 1.75 }, height: 1 }}>
+              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 600 }}>
+                {card.label}
               </Typography>
-            </Stack>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary, my: 0.25 }}>
+                {card.value}
+              </Typography>
+              <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>
+                {card.sub}
+              </Typography>
+            </Box>
+          </Grid>
+        ))}
+      </Grid>
 
-            <Stack
-              spacing={1.25}
-              sx={
-                showAllPending
-                  ? {
-                      maxHeight: 460,
-                      overflowY: 'auto',
-                      pr: 1,
-                      scrollbarWidth: 'thin',
-                      scrollbarColor: 'rgba(255,255,255,0.35) rgba(255,255,255,0.08)',
-                    }
-                  : undefined
-              }
-            >
-              {visiblePendingTickets.map((t, index) => {
-                const severity = t.critical ? 'วิกฤต' : (t.urgency ?? 'ปกติ');
-                const severityColor =
-                  severity === 'วิกฤต'
-                    ? '#b91c1c'
-                    : severity === 'เร่งด่วน'
-                      ? '#c2410c'
-                      : 'rgba(255,255,255,0.16)';
+      <Box sx={{ ...mcPanelSx, p: { xs: 1.5, md: 2 } }}>
+        <Stack
+          direction="row"
+          justifyContent="space-between"
+          alignItems="center"
+          sx={{ mb: 1.25 }}
+        >
+          <Typography variant="subtitle2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
+            ลำดับงานที่ควรดำเนินการ
+          </Typography>
+          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+            {pendingTickets.length} งานคงค้าง
+          </Typography>
+        </Stack>
 
-                return (
-                  <Stack
-                    key={t.id}
-                    direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                    spacing={1.5}
-                    onClick={() => onSelect(t)}
-                    sx={{
-                      p: 1.5,
-                      borderRadius: '12px',
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                      bgcolor: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
-                    }}
-                  >
-                    <Stack direction="row" spacing={1.5} alignItems="center" sx={{ minWidth: 0 }}>
-                      <Box
-                        sx={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: '8px',
-                          bgcolor: 'rgba(255,255,255,0.14)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: 12,
-                          fontWeight: 800,
-                          flexShrink: 0,
-                        }}
-                      >
-                        {index + 1}
-                      </Box>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography
-                          variant="body2"
-                          noWrap
-                          sx={{ fontWeight: 700, color: '#ffffff' }}
-                        >
-                          {t.id} · {t.issue}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.68)' }}>
-                          ตรวจสอบสต๊อกหรือมอบหมายช่างผู้รับผิดชอบ
-                        </Typography>
-                      </Box>
-                    </Stack>
+        {pendingTickets.length === 0 ? (
+          <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary, py: 1 }}>
+            ไม่มีใบงานที่ต้องดำเนินการ
+          </Typography>
+        ) : (
+          <Stack
+            spacing={1}
+            sx={
+              showAllPending
+                ? {
+                    maxHeight: 380,
+                    overflowY: 'auto',
+                    pr: 0.5,
+                    scrollbarWidth: 'thin',
+                  }
+                : undefined
+            }
+          >
+            {visiblePendingTickets.map((t, index) => {
+              const severity = t.critical ? 'วิกฤต' : (t.urgency ?? 'ปกติ');
+              const severityBg =
+                severity === 'วิกฤต' ? '#fee2e2' : severity === 'เร่งด่วน' ? '#ffedd5' : '#eef2f0';
+              const severityColor =
+                severity === 'วิกฤต' ? '#b91c1c' : severity === 'เร่งด่วน' ? '#c2410c' : MC_COLORS.textSecondary;
 
+              return (
+                <Stack
+                  key={t.id}
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  spacing={1.5}
+                  onClick={() => onSelect(t)}
+                  sx={{
+                    p: 1.25,
+                    borderRadius: '10px',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    bgcolor: '#ffffff',
+                    border: `1px solid ${MC_COLORS.cardBorder}`,
+                    '&:hover': { bgcolor: '#f8fbf9' },
+                  }}
+                >
+                  <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
                     <Box
                       sx={{
-                        px: 1.25,
-                        py: 0.5,
+                        width: 26,
+                        height: 26,
                         borderRadius: '8px',
-                        bgcolor: severityColor,
-                        color: '#ffffff',
-                        textAlign: 'center',
-                        minWidth: 72,
+                        bgcolor: MC_COLORS.greenSoft,
+                        color: MC_COLORS.greenText,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 12,
+                        fontWeight: 800,
                         flexShrink: 0,
                       }}
                     >
-                      <Typography sx={{ fontSize: 10.5, fontWeight: 800, lineHeight: 1.1 }}>
-                        {severity}
+                      {index + 1}
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography
+                        variant="body2"
+                        noWrap
+                        title={`${t.id} · ${t.issue}`}
+                        sx={{ fontWeight: 700, color: MC_COLORS.textPrimary }}
+                      >
+                        {t.id} · {t.issue}
                       </Typography>
-                      <Typography sx={{ fontSize: 10, opacity: 0.9 }}>
-                        {t.durationHours} ชม.
+                      <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+                        ตรวจสอบสต๊อกหรือมอบหมายช่างผู้รับผิดชอบ
                       </Typography>
                     </Box>
                   </Stack>
-                );
-              })}
-            </Stack>
 
-            {pendingTickets.length > 5 && (
-              <Button
-                variant="contained"
-                onClick={() => setShowAllPending((prev) => !prev)}
-                sx={{
-                  mt: 2,
-                  bgcolor: '#ffffff',
-                  color: MC_COLORS.greenDark,
-                  fontWeight: 700,
-                  borderRadius: '10px',
-                  '&:hover': { bgcolor: '#edf6f0' },
-                }}
-              >
-                {showAllPending ? 'กลับไปแสดง 5 งานแรก' : 'แสดงงานคงค้างทั้งหมด'}
-              </Button>
-            )}
-          </Box>
-        </Grid>
-      </Grid>
+                  <Box
+                    sx={{
+                      px: 1.25,
+                      py: 0.5,
+                      borderRadius: '8px',
+                      bgcolor: severityBg,
+                      color: severityColor,
+                      textAlign: 'center',
+                      minWidth: 72,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Typography sx={{ fontSize: 10.5, fontWeight: 800, lineHeight: 1.15 }}>
+                      {severity}
+                    </Typography>
+                    <Typography sx={{ fontSize: 10, fontWeight: 600 }}>
+                      {t.durationHours} ชม.
+                    </Typography>
+                  </Box>
+                </Stack>
+              );
+            })}
+          </Stack>
+        )}
+
+        {pendingTickets.length > 5 && (
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setShowAllPending((prev) => !prev)}
+            sx={{ ...mcOutlinedBtnSx, mt: 1.5 }}
+          >
+            {showAllPending ? 'กลับไปแสดง 5 งานแรก' : 'แสดงงานคงค้างทั้งหมด'}
+          </Button>
+        )}
+      </Box>
     </Box>
   );
 }

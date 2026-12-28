@@ -50,6 +50,15 @@ export function RepairTicketsView({
     setTickets(initialTickets);
   }, [initialTickets]);
 
+  // Keep an open ticket in step with polled/refreshed data, so the duration steps stay current.
+  useEffect(() => {
+    setSelected((current) => {
+      if (!current) return current;
+      const fresh = tickets.find((item) => item.id === current.id);
+      return fresh && fresh !== current ? fresh : current;
+    });
+  }, [tickets]);
+
   useEffect(() => {
     if (!ticketId) {
       openedTicketRef.current = null;

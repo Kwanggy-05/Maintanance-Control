@@ -11,7 +11,6 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Select from '@mui/material/Select';
-import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
@@ -29,7 +28,7 @@ import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { FileImage, ImagePreviewDialog } from './image-preview';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { createTicket, getTicketFormOptions } from '../api-client';
-import { MC_COLORS, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
+import { MC_COLORS, mcPanelSx, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
 
 // ----------------------------------------------------------------------
 
@@ -49,29 +48,6 @@ const EMPTY_OPTIONS: TicketFormOptions = {
 
 const ADD_ZONE_OPTION = '__add_zone_option__';
 const MAX_TICKET_PHOTOS = 4;
-
-function StepBadge({ number }: { number: number }) {
-  return (
-    <Box
-      sx={{
-        width: 24,
-        height: 24,
-        borderRadius: '7px',
-        bgcolor: MC_COLORS.greenSoft,
-        color: MC_COLORS.greenText,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: 12,
-        fontWeight: 800,
-        mr: 1,
-        flexShrink: 0,
-      }}
-    >
-      {number}
-    </Box>
-  );
-}
 
 export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps) {
   const user = useMcCurrentUser();
@@ -640,18 +616,18 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
       fullWidth
       PaperProps={{
         sx: {
-          borderRadius: '20px',
+          borderRadius: '18px',
           overflow: 'hidden',
         },
       }}
     >
       <Box
         sx={{
-          px: 3,
-          py: 2.25,
+          px: { xs: 2, sm: 2.5 },
+          py: 1.75,
           borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
           display: 'flex',
-          alignItems: 'flex-start',
+          alignItems: 'center',
           justifyContent: 'space-between',
           gap: 2,
         }}
@@ -660,25 +636,16 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
           <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
             แจ้งซ่อมใหม่
           </Typography>
-          <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary, mt: 0.25 }}>
-            แนบรูปและระบุปัญหาที่พบก่อนส่งใบแจ้งซ่อม
+          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
+            แนบรูปและระบุปัญหาที่พบ แล้วส่งใบแจ้งซ่อม
           </Typography>
         </Box>
-        <IconButton size="small" onClick={onClose}>
+        <IconButton size="small" onClick={onClose} aria-label="ปิด">
           <Iconify icon="mingcute:close-line" width={20} />
         </IconButton>
       </Box>
 
-      <DialogContent sx={{ p: 3, bgcolor: '#fafbfa' }}>
-        <Stack direction="row" spacing={1.25} justifyContent="flex-end" sx={{ mb: 2.5 }}>
-          <Button variant="outlined" onClick={onClose} sx={mcOutlinedBtnSx}>
-            ยกเลิก
-          </Button>
-          <Button variant="contained" onClick={handleSend} disabled={submitting} sx={mcPrimaryBtnSx}>
-            {submitting ? 'กำลังส่ง...' : 'ส่งใบแจ้งซ่อม'}
-          </Button>
-        </Stack>
-
+      <DialogContent sx={{ p: { xs: 2, sm: 2.5 }, bgcolor: '#fafbfa' }}>
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -686,60 +653,30 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
         )}
 
         <Stack spacing={2}>
-          {/* Step 1: Attach image */}
-          <Box
-            sx={{
-              p: 2,
-              bgcolor: '#ffffff',
-              borderRadius: '14px',
-              border: `1px solid ${MC_COLORS.cardBorder}`,
-            }}
-          >
-            <Stack direction="row" alignItems="center" sx={{ mb: 1.5 }}>
-              <StepBadge number={1} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                แนบรูปงานที่แจ้งซ่อม (บังคับ)
-              </Typography>
-            </Stack>
-
-            <Box
-              sx={{
-                p: 1.75,
-                borderRadius: '12px',
-                border: `1px dashed ${MC_COLORS.greenBorder}`,
-                bgcolor: '#f8fbf9',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-                mb: 1.5,
-              }}
+          {/* Photo (required) */}
+          <Box sx={{ ...mcPanelSx, p: 2 }}>
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              spacing={1}
+              sx={{ mb: 1.25 }}
             >
-              <Box
+              <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
+                รูปงานที่แจ้งซ่อม <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+              </Typography>
+              <Typography
+                variant="caption"
                 sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: '12px',
-                  bgcolor: MC_COLORS.greenSoft,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: MC_COLORS.greenPrimary,
-                  flexShrink: 0,
+                  color: files.length > 0 ? MC_COLORS.greenText : MC_COLORS.textSecondary,
+                  fontWeight: 700,
                 }}
               >
-                <Iconify icon="solar:gallery-wide-bold" width={24} />
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {files.length > 0
-                    ? `แนบรูปแล้ว ${files.length}/${MAX_TICKET_PHOTOS} รูป`
-                    : 'ยังไม่ได้แนบรูป'}
-                </Typography>
-                <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-                  ถ่ายรูปใหม่หรือเลือกภาพที่มีอยู่ (สูงสุด {MAX_TICKET_PHOTOS} รูป รูปละไม่เกิน 10 MB)
-                </Typography>
-              </Box>
-            </Box>
+                {files.length > 0
+                  ? `แนบแล้ว ${files.length}/${MAX_TICKET_PHOTOS} รูป`
+                  : `ยังไม่ได้แนบรูป · สูงสุด ${MAX_TICKET_PHOTOS} รูป`}
+              </Typography>
+            </Stack>
 
             <input
               ref={galleryInputRef}
@@ -750,58 +687,39 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               onChange={(e) => handleFilesPicked(e.target.files)}
             />
 
-            <Grid container spacing={1.5}>
+            <Grid container spacing={1.25}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Button
                   fullWidth
                   variant="contained"
-                  startIcon={<Iconify icon="solar:camera-add-bold" width={20} />}
+                  startIcon={<Iconify icon="solar:camera-add-bold" width={19} />}
                   onClick={() => setCameraOpen(true)}
                   disabled={files.length >= MAX_TICKET_PHOTOS}
-                  sx={{
-                    ...mcDarkBtnSx,
-                    justifyContent: 'flex-start',
-                    textAlign: 'left',
-                    py: 1.25,
-                    px: 2,
-                  }}
+                  sx={{ ...mcDarkBtnSx, py: 1 }}
                 >
-                  <Box>
-                    <Typography sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.2 }}>
-                      เปิดกล้องถ่ายรูป
-                    </Typography>
-                    <Typography sx={{ fontSize: 10.5, opacity: 0.85, fontWeight: 400 }}>
-                      ถ่ายภาพด้วยกล้องอุปกรณ์
-                    </Typography>
-                  </Box>
+                  เปิดกล้องถ่ายรูป
                 </Button>
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Button
                   fullWidth
                   variant="outlined"
-                  startIcon={<Iconify icon="solar:gallery-add-bold" width={20} />}
+                  startIcon={<Iconify icon="solar:gallery-add-bold" width={19} />}
                   onClick={() => galleryInputRef.current?.click()}
                   disabled={files.length >= MAX_TICKET_PHOTOS}
-                  sx={{
-                    ...mcOutlinedBtnSx,
-                    justifyContent: 'flex-start',
-                    textAlign: 'left',
-                    py: 1.25,
-                    px: 2,
-                  }}
+                  sx={{ ...mcOutlinedBtnSx, py: 1 }}
                 >
-                  <Box>
-                    <Typography sx={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.2 }}>
-                      เลือกจากเครื่อง
-                    </Typography>
-                    <Typography sx={{ fontSize: 10.5, color: MC_COLORS.textSecondary, fontWeight: 400 }}>
-                      เลือกรูปที่บันทึกไว้ได้หลายรูป
-                    </Typography>
-                  </Box>
+                  เลือกจากเครื่อง
                 </Button>
               </Grid>
             </Grid>
+
+            <Typography
+              variant="caption"
+              sx={{ color: MC_COLORS.textMuted, display: 'block', mt: 0.75 }}
+            >
+              ถ่ายให้เห็นจุดที่เสียหายชัดเจน · รูปละไม่เกิน 10 MB
+            </Typography>
 
             <PhotoAttachmentGrid
               files={files}
@@ -811,82 +729,42 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
             />
           </Box>
 
-          {/* Steps 2-5 */}
-          <Grid container spacing={2}>
+          {/* Reporter info (read-only) */}
+          <Box sx={{ ...mcPanelSx, bgcolor: '#ffffff', px: 2, py: 1.5 }}>
+            <Grid container spacing={1.5}>
+              {[
+                {
+                  label: 'ผู้แจ้ง / แผนก',
+                  value: `${user?.fullName ?? '-'}${user?.department ? ` · ${user.department}` : ''}`,
+                },
+                { label: 'เบอร์โทร', value: user?.phone || '089-123-4567' },
+                { label: 'วันที่แจ้ง (อัตโนมัติ)', value: nowText },
+              ].map((item) => (
+                <Grid key={item.label} size={{ xs: 12, sm: 4 }}>
+                  <Typography
+                    variant="caption"
+                    sx={{ color: MC_COLORS.textMuted, display: 'block' }}
+                  >
+                    {item.label}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    title={item.value}
+                    sx={{ fontWeight: 700 }}
+                  >
+                    {item.value}
+                  </Typography>
+                </Grid>
+              ))}
+            </Grid>
+          </Box>
+
+          <Grid container spacing={1.75}>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-                <StepBadge number={2} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  วันที่แจ้ง
-                </Typography>
-              </Stack>
-              <TextField
-                fullWidth
-                size="small"
-                value={nowText}
-                InputProps={{ readOnly: true }}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f1f4f2' } }}
-              />
-              <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, mt: 0.5, display: 'block' }}>
-                บันทึกวันที่และเวลาอัตโนมัติ
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                ประเภทงาน <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
               </Typography>
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-                <StepBadge number={3} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  ชื่อ-นามสกุลผู้แจ้ง / แผนก
-                </Typography>
-              </Stack>
-              <Box
-                sx={{
-                  px: 1.5,
-                  py: 1,
-                  borderRadius: '10px',
-                  bgcolor: '#eef3ef',
-                  border: `1px solid ${MC_COLORS.cardBorder}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  minHeight: 40,
-                }}
-              >
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                  {user?.fullName ?? '-'}
-                </Typography>
-                <Typography variant="caption" sx={{ color: MC_COLORS.greenText, fontWeight: 600 }}>
-                  {user?.department ?? '-'}
-                </Typography>
-              </Box>
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-                <StepBadge number={4} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  เบอร์โทร
-                </Typography>
-              </Stack>
-              <TextField
-                fullWidth
-                size="small"
-                value={user?.phone || '089-123-4567'}
-                InputProps={{ readOnly: true }}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f1f4f2' } }}
-              />
-              <Typography variant="caption" sx={{ color: MC_COLORS.textMuted, mt: 0.5, display: 'block' }}>
-                ดึงจากบัญชีผู้ใช้งาน
-              </Typography>
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-                <StepBadge number={5} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  ประเภทงาน
-                </Typography>
-              </Stack>
               <Select
                 fullWidth
                 size="small"
@@ -907,12 +785,9 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
             </Grid>
 
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-                <StepBadge number={6} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  สถานที่ (สาขา)
-                </Typography>
-              </Stack>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                สถานที่ (สาขา) <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+              </Typography>
               <Autocomplete
                 fullWidth
                 size="small"
@@ -932,12 +807,9 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
             </Grid>
 
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-                <StepBadge number={7} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  โซน
-                </Typography>
-              </Stack>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                โซน <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+              </Typography>
               <Autocomplete
                 fullWidth
                 freeSolo
@@ -997,12 +869,9 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
             </Grid>
 
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-                <StepBadge number={8} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  ระดับความเร่งด่วน
-                </Typography>
-              </Stack>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                ระดับความเร่งด่วน
+              </Typography>
               <Select
                 fullWidth
                 size="small"
@@ -1017,12 +886,9 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
           </Grid>
 
           <Box>
-            <Stack direction="row" alignItems="center" sx={{ mb: 0.75 }}>
-              <StepBadge number={9} />
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                ปัญหาที่พบ (ระบุ)
-              </Typography>
-            </Stack>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+              ปัญหาที่พบ <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+            </Typography>
             <TextField
               fullWidth
               multiline
@@ -1033,10 +899,29 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px', bgcolor: '#ffffff' } }}
             />
           </Box>
-
-          <Divider />
         </Stack>
       </DialogContent>
+
+      <Box
+        sx={{
+          px: { xs: 2, sm: 2.5 },
+          py: 1.75,
+          borderTop: `1px solid ${MC_COLORS.cardBorder}`,
+          bgcolor: '#ffffff',
+          display: 'flex',
+          flexDirection: { xs: 'column-reverse', sm: 'row' },
+          justifyContent: 'flex-end',
+          gap: 1,
+          '& > button': { width: { xs: 1, sm: 'auto' } },
+        }}
+      >
+        <Button variant="outlined" onClick={onClose} sx={mcOutlinedBtnSx}>
+          ยกเลิก
+        </Button>
+        <Button variant="contained" onClick={handleSend} disabled={submitting} sx={mcPrimaryBtnSx}>
+          {submitting ? 'กำลังส่ง...' : 'ส่งใบแจ้งซ่อม'}
+        </Button>
+      </Box>
     </Dialog>
     <CameraCaptureModal
       open={cameraOpen}

@@ -51,73 +51,65 @@ export function McPageShell({
       sx={{
         bgcolor: MC_COLORS.pageBg,
         minHeight: 'calc(100vh - 64px)',
-        px: { xs: 2, md: 3.5 },
+        px: { xs: 1.5, md: 3.5 },
         py: { xs: 2, md: 3 },
       }}
     >
       {!hideHeader && (
-        <Box sx={{ mb: 2.5 }}>
+        <Box
+          sx={{
+            mb: { xs: 1.75, md: 2.5 },
+            pb: { xs: 1.5, md: 2 },
+            borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
+          }}
+        >
           <Stack
-            direction={{ xs: 'column', lg: 'row' }}
-            spacing={2}
-            alignItems={{ xs: 'flex-start', lg: 'center' }}
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.25}
+            alignItems={{ xs: 'flex-start', sm: 'center' }}
             justifyContent="space-between"
           >
-            <Box>
-              <Box sx={{ mb: 1 }}>
-                <McBrandBadge />
-              </Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography
+                component="h1"
                 variant="h4"
                 sx={{
                   fontWeight: 800,
                   color: MC_COLORS.textPrimary,
                   letterSpacing: '-0.02em',
                   lineHeight: 1.25,
+                  fontSize: { xs: 20, md: 26 },
                 }}
               >
                 {title}
               </Typography>
               {subtitle && (
-                <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary, mt: 0.4 }}>
+                <Typography
+                  variant="body2"
+                  sx={{ color: MC_COLORS.textSecondary, mt: 0.25, lineHeight: 1.45 }}
+                >
                   {subtitle}
                 </Typography>
               )}
             </Box>
 
-            <Stack
-              direction="row"
-              spacing={1.25}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
+            <Box
+              sx={{
+                bgcolor: MC_COLORS.yellowSoft,
+                border: `1px solid ${MC_COLORS.yellowBorder}`,
+                color: MC_COLORS.yellowText,
+                px: 1.5,
+                py: 0.5,
+                borderRadius: 99,
+                fontSize: 12,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
             >
-              <Box
-                sx={{
-                  bgcolor: MC_COLORS.yellowSoft,
-                  border: `1px solid ${MC_COLORS.yellowBorder}`,
-                  color: MC_COLORS.yellowText,
-                  px: 1.75,
-                  py: 0.9,
-                  borderRadius: '12px',
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {mcUserRoleLabel(currentUser)}
-              </Box>
-            </Stack>
+              {mcUserRoleLabel(currentUser)}
+            </Box>
           </Stack>
-
-          <Box
-            sx={{
-              height: 4,
-              bgcolor: MC_COLORS.yellowPrimary,
-              borderRadius: 99,
-              mt: 2.25,
-            }}
-          />
         </Box>
       )}
 

@@ -144,11 +144,29 @@ export const TICKET_STATUS_META: Record<
   },
 };
 
+// Status-group colors shared by overview summaries and charts.
+export const MC_SEGMENT_COLORS = {
+  waiting: '#fbbf24',
+  repairing: '#60a5fa',
+  waiting_parts: '#fb923c',
+  waiting_inspect: '#2dd4bf',
+  pending_cancel: '#f87171',
+  closed: '#4ade80',
+  cancelled: '#94a3b8',
+} as const;
+
 export const mcCardSx: SxProps<Theme> = {
   bgcolor: MC_COLORS.cardBg,
-  borderRadius: '18px',
+  borderRadius: '16px',
   border: `1px solid ${MC_COLORS.cardBorder}`,
   boxShadow: '0 4px 16px rgba(10, 48, 28, 0.04)',
+};
+
+// Lighter surface nested inside a card (form groups, read-only info, sub-panels).
+export const mcPanelSx: SxProps<Theme> = {
+  bgcolor: '#f8fbf9',
+  borderRadius: '12px',
+  border: `1px solid ${MC_COLORS.cardBorder}`,
 };
 
 export const mcPrimaryBtnSx: SxProps<Theme> = {

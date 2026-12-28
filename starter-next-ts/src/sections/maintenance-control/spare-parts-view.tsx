@@ -41,6 +41,7 @@ import {
 } from './spare-part-pricing';
 import {
   mcCardSx,
+  mcPanelSx,
   MC_COLORS,
   mcDataGridSx,
   mcPrimaryBtnSx,
@@ -602,57 +603,54 @@ export function SparePartsView({
           />
         </>
       ) : (
-      <Grid container spacing={2} sx={{ mb: 2.5 }}>
+      <Box
+        sx={{
+          ...mcPanelSx,
+          p: 0.75,
+          mb: 2.5,
+          display: 'inline-flex',
+          flexWrap: 'wrap',
+          gap: 0.75,
+        }}
+      >
         {[
-          { key: 'in', title: 'สต๊อกรับเข้า', sub: 'ยิงบาร์โค้ดและเพิ่มยอดสินค้าเดิม', icon: 'solar:box-minimalistic-bold' as const },
-          { key: 'add', title: 'เพิ่มสินค้าใหม่', sub: 'สร้างรหัสสินค้า บาร์โค้ด และรูปภาพ', icon: 'mingcute:add-line' as const },
-          { key: 'qr', title: 'พิมพ์บาร์โค้ด / QR Code', sub: 'เลือกสินค้าและพิมพ์ฉลากติดสินค้า', icon: 'solar:printer-minimalistic-bold' as const },
+          { key: 'in', title: 'สต๊อกและรับเข้า', icon: 'solar:box-minimalistic-bold' as const },
+          { key: 'add', title: 'เพิ่มสินค้าใหม่', icon: 'mingcute:add-line' as const },
+          { key: 'qr', title: 'พิมพ์บาร์โค้ด / QR Code', icon: 'solar:printer-minimalistic-bold' as const },
         ].map((item) => {
           const active = mode === item.key;
           return (
-            <Grid key={item.key} size={{ xs: 12, md: 4 }}>
-              <Box
-                onClick={() => {
-                  if (item.key === 'add') {
-                    openAddForm();
-                  } else {
-                    setMode(item.key as 'in' | 'qr');
-                  }
-                }}
-                sx={{
-                  ...mcCardSx,
-                  p: 2.25,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.75,
-                  border: active ? `1.5px solid ${MC_COLORS.yellowPrimary}` : `1px solid ${MC_COLORS.cardBorder}`,
-                  bgcolor: active ? '#fffdf5' : '#ffffff',
-                }}
-              >
-                <Box
-                  sx={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: '12px',
-                    bgcolor: active ? MC_COLORS.yellowSoft : MC_COLORS.greenSoft,
-                    color: active ? '#b47f00' : MC_COLORS.greenPrimary,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Iconify icon={item.icon} width={22} />
-                </Box>
-                <Box>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{item.title}</Typography>
-                  <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{item.sub}</Typography>
-                </Box>
-              </Box>
-            </Grid>
+            <ButtonBase
+              key={item.key}
+              onClick={() => {
+                if (item.key === 'add') {
+                  openAddForm();
+                } else {
+                  setMode(item.key as 'in' | 'qr');
+                }
+              }}
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.75,
+                px: 1.75,
+                py: 1,
+                borderRadius: '10px',
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: active ? '#1b1600' : MC_COLORS.textSecondary,
+                bgcolor: active ? MC_COLORS.yellowPrimary : 'transparent',
+                '&:hover': {
+                  bgcolor: active ? MC_COLORS.yellowHover : MC_COLORS.greenSoft,
+                },
+              }}
+            >
+              <Iconify icon={item.icon} width={18} />
+              {item.title}
+            </ButtonBase>
           );
         })}
-      </Grid>
+      </Box>
       )}
 
       {mode === 'add' || mode === 'edit' ? (

@@ -21,6 +21,7 @@ import { fThaiDate } from 'src/utils/format-time';
 import { Iconify } from 'src/components/iconify';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
+import { McKpiTile } from './components/mc-ui';
 import { type RepairTicket } from './mock-data';
 import { saveManpowerSettings } from './api-client';
 import { McPageShell } from './components/mc-shell';
@@ -79,7 +80,7 @@ export function RealtimeReportView({
 }) {
   const router = useRouter();
   const isMobile = useIsMobile();
-  const [tickets, setTickets] = useState<RepairTicket[]>(initialTickets);
+  const [tickets] = useState<RepairTicket[]>(initialTickets);
   const [periodType, setPeriodType] = useState('monthly');
   const [month, setMonth] = useState('2026-12');
   const [section, setSection] = useState('all');
@@ -216,6 +217,8 @@ export function RealtimeReportView({
   const reportSectionLabel =
     REPORT_SECTION_OPTIONS.find((opt) => opt.value === reportSection)?.label ??
     'รวมทั้งแผนกเทคนิค';
+  const currentSectionLabel =
+    REPORT_SECTION_OPTIONS.find((opt) => opt.value === section)?.label ?? 'รวมทั้งแผนกเทคนิค';
   const reportStatusLabel =
     reportStatus === 'all' ? 'ทั้งหมด' : TICKET_STATUS_META[reportStatus].label;
 
@@ -1036,8 +1039,11 @@ export function RealtimeReportView({
       title="รายงาน Real-time แยกประเภทงาน"
       subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
     >
-      {/* Top Filter & Manpower Strip matching 09.png */}
-      <Stack spacing={1.5} sx={{ mb: 2.5 }}>
+      {/* Filter, manpower and export controls */}
+      <Stack
+        spacing={1.5}
+        sx={{ ...mcCardSx, p: { xs: 2, md: 2.5 }, mb: 2.5 }}
+      >
         <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap alignItems="center">
           <Select
             size="small"
@@ -1059,7 +1065,7 @@ export function RealtimeReportView({
           />
 
           <Typography variant="subtitle1" sx={{ fontWeight: 800, px: 1 }}>
-            ธันวาคม 2569
+            {formatThaiMonth(month)}
           </Typography>
 
           <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 600 }}>
@@ -1176,47 +1182,15 @@ export function RealtimeReportView({
         </Grid>
       </Stack>
 
-      {/* Dark Green REAL-TIME REPORT Bar matching 13.png */}
-      <Box
-        sx={{
-          bgcolor: MC_COLORS.greenDark,
-          color: '#ffffff',
-          borderRadius: '16px',
-          px: 2.5,
-          py: 1.5,
-          mb: 2,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1.5,
-        }}
-      >
-        <Typography sx={{ fontWeight: 800, fontSize: 13, letterSpacing: '0.06em' }}>
-          <Box component="span" sx={{ color: '#4ade80', mr: 1 }}>●</Box>
-          REAL-TIME REPORT
-        </Typography>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Box sx={{ px: 2, py: 0.75, borderRadius: '10px', bgcolor: '#ffffff', color: MC_COLORS.textPrimary, fontSize: 13, fontWeight: 700 }}>
-            ธันวาคม 2569 · รวมทั้งแผนกเทคนิค
-          </Box>
-          <Typography variant="caption" sx={{ opacity: 0.8 }}>อัปเดตอัตโนมัติทุก 30 วินาที</Typography>
-        </Stack>
-      </Box>
-
-      {/* 3 White KPIs + 3 Colored % Cards matching 13.png */}
+      {/* KPI cards + section percentage cards */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
-          { label: 'งานทั้งหมด', value: tickets.length, sub: 'รายการ' },
-          { label: 'กำลังดำเนินการ', value: inProgressCount, sub: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของงานทั้งหมด` },
-          { label: 'ปิดงานสำเร็จ', value: closedJobsCount, sub: `ประสิทธิภาพ ${closedPercent}%` },
+          { label: 'งานทั้งหมด', value: tickets.length, hint: 'รายการ', icon: 'solar:file-text-bold' as const },
+          { label: 'กำลังดำเนินการ', value: inProgressCount, hint: `${tickets.length ? Math.round((inProgressCount / tickets.length) * 100) : 0}% ของงานทั้งหมด`, icon: 'solar:clock-circle-bold' as const },
+          { label: 'ปิดงานสำเร็จ', value: closedJobsCount, hint: `ประสิทธิภาพ ${closedPercent}%`, icon: 'solar:check-circle-bold' as const },
         ].map((k) => (
           <Grid key={k.label} size={{ xs: 12, md: 4 }}>
-            <Box sx={{ ...mcCardSx, p: 2.5 }}>
-              <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary, fontWeight: 600 }}>{k.label}</Typography>
-              <Typography variant="h3" sx={{ fontWeight: 800, my: 0.5 }}>{k.value}</Typography>
-              <Typography variant="caption" sx={{ color: MC_COLORS.greenMid, fontWeight: 600 }}>{k.sub}</Typography>
-            </Box>
+            <McKpiTile label={k.label} value={k.value} hint={k.hint} icon={k.icon} />
           </Grid>
         ))}
 
@@ -1244,7 +1218,7 @@ export function RealtimeReportView({
           <Box sx={{ ...mcCardSx, p: 2.5, height: '100%' }}>
             <Typography variant="h6" sx={{ fontWeight: 800 }}>ปริมาณงานแยกตามประเภท</Typography>
             <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-              ข้อมูลแบบ Real-time · ธันวาคม 2569 · รวมทั้งแผนกเทคนิค
+              ข้อมูลแบบ Real-time · {formatThaiMonth(month)} · {currentSectionLabel}
             </Typography>
             <Stack spacing={2} sx={{ mt: 2.5 }}>
               {CATEGORY_SUMMARY.map((cat) => (

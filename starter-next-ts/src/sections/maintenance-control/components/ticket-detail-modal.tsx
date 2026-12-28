@@ -35,6 +35,7 @@ import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { parseDraftPartQty, clampDraftPartQtyOnBlur } from '../draft-part-qty';
+import { durationStepValue, DURATION_STEP_LABELS, formatDurationSeconds } from '../ticket-duration';
 import {
   MC_COLORS,
   mcDarkBtnSx,
@@ -406,11 +407,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     }
     const isSameTicket = prevTicketIdRef.current === ticket.id;
     prevTicketIdRef.current = ticket.id;
-    setStepsAnchor(null);
-    setActionBusy(null);
 
     if (isSameTicket) return;
 
+    setStepsAnchor(null);
+    setActionBusy(null);
     setSavedNotice(false);
     setError(null);
     setRepairStep(1);
@@ -3823,37 +3824,195 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
             )}
 
             {/* Duration highlight */}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'stretch',
-                borderRadius: '16px',
-                bgcolor: '#eef5f0',
-                overflow: 'hidden',
-              }}
-            >
-              <Box sx={{ width: 5, bgcolor: MC_COLORS.greenPrimary, flexShrink: 0 }} />
-              <Box sx={{ px: 2.5, py: 2.25 }}>
-                <Typography
-                  sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, fontWeight: 600 }}
-                >
-                  ระยะเวลาดำเนินการ
-                </Typography>
-                <Typography
+            {ticket.durationSteps && ticket.durationSteps.length > 0 ? (
+              <Box>
+                <Box
                   sx={{
-                    fontSize: 28,
-                    fontWeight: 800,
-                    color: MC_COLORS.greenDark,
-                    lineHeight: 1.25,
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: 'repeat(2, minmax(0, 1fr))',
+                      sm: 'repeat(4, minmax(0, 1fr))',
+                    },
+                    gap: 1.25,
+                    mb: 1.25,
                   }}
                 >
-                  {ticket.durationText}
-                </Typography>
-                <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, mt: 0.25 }}>
-                  เริ่มแจ้ง {ticket.createdAt}
-                </Typography>
+                  {ticket.durationSteps.map((step, index) => {
+                    const isDone = step.state === 'done';
+                    const isActive = step.state === 'active';
+                    const isPending = step.state === 'pending';
+                    return (
+                      <Box
+                        key={step.key}
+                        sx={{
+                          minWidth: 0,
+                          px: 1.5,
+                          py: 1.35,
+                          borderRadius: '12px',
+                          border: `1px solid ${
+                            isActive
+                              ? MC_COLORS.greenPrimary
+                              : isDone
+                                ? MC_COLORS.greenBorder
+                                : MC_COLORS.cardBorder
+                          }`,
+                          bgcolor: isActive ? '#eef5f0' : isDone ? '#f6faf7' : '#fbfcfb',
+                          boxShadow: isActive ? '0 2px 10px rgba(11, 79, 45, 0.10)' : 'none',
+                        }}
+                      >
+                        <Stack
+                          direction="row"
+                          spacing={0.75}
+                          alignItems="center"
+                          sx={{ minWidth: 0 }}
+                        >
+                          <Box
+                            sx={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              display: 'grid',
+                              placeItems: 'center',
+                              fontSize: 11.5,
+                              fontWeight: 800,
+                              bgcolor: isPending ? '#e8eeea' : MC_COLORS.greenPrimary,
+                              color: isPending ? MC_COLORS.textMuted : '#ffffff',
+                            }}
+                          >
+                            {index + 1}
+                          </Box>
+                          <Typography
+                            component="span"
+                            sx={{
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              color: isPending ? MC_COLORS.textMuted : MC_COLORS.textPrimary,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                          >
+                            {DURATION_STEP_LABELS[step.key]}
+                          </Typography>
+                        </Stack>
+                        <Typography
+                          sx={{
+                            mt: 0.9,
+                            fontSize: 17,
+                            fontWeight: 800,
+                            lineHeight: 1.3,
+                            color: isPending ? MC_COLORS.textMuted : MC_COLORS.greenDark,
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {durationStepValue(step)}
+                        </Typography>
+                        <Typography
+                          sx={{
+                            mt: 0.15,
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            color: isActive ? MC_COLORS.greenPrimary : MC_COLORS.textMuted,
+                          }}
+                        >
+                          {isActive
+                            ? 'กำลังดำเนินการ'
+                            : isDone
+                              ? step.key === 'closed'
+                                ? 'ปิดงานแล้ว'
+                                : 'เสร็จแล้ว'
+                              : 'ยังไม่ถึงขั้นนี้'}
+                        </Typography>
+                      </Box>
+                    );
+                  })}
+                </Box>
+
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'stretch',
+                    borderRadius: '16px',
+                    bgcolor: '#eef5f0',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <Box sx={{ width: 5, bgcolor: MC_COLORS.greenPrimary, flexShrink: 0 }} />
+                  <Box
+                    sx={{
+                      px: 2.5,
+                      py: 2,
+                      flex: 1,
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      columnGap: 2,
+                      rowGap: 0.5,
+                    }}
+                  >
+                    <Box>
+                      <Typography
+                        sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, fontWeight: 600 }}
+                      >
+                        ระยะเวลาดำเนินการ (รวม 4 ขั้นตอน)
+                      </Typography>
+                      <Typography
+                        sx={{
+                          fontSize: 28,
+                          fontWeight: 800,
+                          color: MC_COLORS.greenDark,
+                          lineHeight: 1.25,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {formatDurationSeconds(
+                          ticket.totalDurationSeconds ??
+                            ticket.durationSteps.reduce((sum, step) => sum + step.seconds, 0)
+                        )}
+                      </Typography>
+                    </Box>
+                    <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
+                      เริ่มแจ้ง {ticket.createdAt}
+                    </Typography>
+                  </Box>
+                </Box>
               </Box>
-            </Box>
+            ) : (
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'stretch',
+                  borderRadius: '16px',
+                  bgcolor: '#eef5f0',
+                  overflow: 'hidden',
+                }}
+              >
+                <Box sx={{ width: 5, bgcolor: MC_COLORS.greenPrimary, flexShrink: 0 }} />
+                <Box sx={{ px: 2.5, py: 2.25 }}>
+                  <Typography
+                    sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, fontWeight: 600 }}
+                  >
+                    ระยะเวลาดำเนินการ
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: 28,
+                      fontWeight: 800,
+                      color: MC_COLORS.greenDark,
+                      lineHeight: 1.25,
+                    }}
+                  >
+                    {ticket.durationText}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary, mt: 0.25 }}>
+                    เริ่มแจ้ง {ticket.createdAt}
+                  </Typography>
+                </Box>
+              </Box>
+            )}
 
             {/* Detail grid */}
             <Grid container spacing={{ xs: 2, md: 2.5 }} rowSpacing={2.25}>

@@ -4,17 +4,17 @@ import type { IconifyProps } from 'src/components/iconify';
 
 import { useState } from 'react';
 
-import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { Iconify } from 'src/components/iconify';
 
+import { TICKET_STATUS_META } from '../../../theme';
 import { TrackingKpis } from './components/tracking-kpis';
 import { StatusFilter } from './components/status-filter';
+import { McSectionCard } from '../../../components/mc-ui';
 import { useIsMobile } from '../../../mobile/use-is-mobile';
-import { mcCardSx , TICKET_STATUS_META } from '../../../theme';
 import { McTicketTable } from '../../../components/ticket-table';
 import { TicketToolbar } from '../../shared/components/ticket-toolbar';
 import { useMcCurrentUser } from '../../../context/current-user-context';
@@ -410,8 +410,8 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
     <>
       <TrackingKpis tickets={tickets} />
 
-      <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
-        <Stack spacing={1.5} alignItems="flex-start" sx={{ p: 2.25, pb: 0 }}>
+      <McSectionCard>
+        <Stack spacing={1.5} alignItems="flex-start" sx={{ p: { xs: 2, md: 2.25 }, pb: 0 }}>
           <ToggleButtonGroup
             exclusive
             size="small"
@@ -438,7 +438,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
           tickets={searched.filter((t) => inGroup(t, shownStatus))}
           onAction={onSelect}
         />
-      </Box>
+      </McSectionCard>
     </>
   );
 }

@@ -12,6 +12,7 @@ import {
   parseStatusGroup,
   hasCancelRequestBy,
   latestCancelRequest,
+  prioritizePendingTickets,
 } from '../src/sections/maintenance-control/repair-tickets/shared/utils.ts';
 
 const STATUSES = [
@@ -86,4 +87,19 @@ test('search and section filters combine', () => {
   assert.equal(filterTickets(tickets, EMPTY_FILTERS).length, 10);
   assert.equal(filterTickets(tickets, { ...EMPTY_FILTERS, search: ' SOMCHAI ', section }).length, 5);
   assert.equal(filterTickets(tickets, { ...EMPTY_FILTERS, search: 'ไฟดับ' }).length, 1);
+});
+
+test('pending tickets are prioritized: critical first, then longest waiting', () => {
+  const list = [
+    { id: 'a', status: 'accepted', durationHours: 10, urgency: 'ปกติ' },
+    { id: 'b', status: 'repairing', durationHours: 50, urgency: 'ปกติ' },
+    { id: 'c', status: 'waiting', durationHours: 20, urgency: 'เร่งด่วน' },
+    { id: 'd', status: 'closed', durationHours: 99, urgency: 'ปกติ' },
+    { id: 'e', status: 'cancelled', durationHours: 99, urgency: 'ปกติ' },
+    { id: 'f', status: 'waiting_vendor', durationHours: 30, urgency: 'ปกติ' },
+  ] as any[];
+  assert.deepEqual(
+    prioritizePendingTickets(list).map((t) => t.id),
+    ['b', 'c', 'f', 'a']
+  );
 });

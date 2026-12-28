@@ -49,6 +49,16 @@ export type CancelRequestItem = TicketCancelRequest & {
   technicianName: string;
 };
 
+export type TicketDurationStepKey = 'waiting' | 'working' | 'inspecting' | 'closed';
+
+export type TicketDurationStepState = 'done' | 'active' | 'pending';
+
+export type TicketDurationStep = {
+  key: TicketDurationStepKey;
+  seconds: number;
+  state: TicketDurationStepState;
+};
+
 export type RepairTicket = {
   id: string;
   queueNo: number | null;
@@ -82,6 +92,8 @@ export type RepairTicket = {
   location: string;
   durationText: string;
   durationHours: number;
+  durationSteps?: TicketDurationStep[];
+  totalDurationSeconds?: number;
   status: TicketStatus;
   carriedOver?: boolean;
   critical?: boolean;

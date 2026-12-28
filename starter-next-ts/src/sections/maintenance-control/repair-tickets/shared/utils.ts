@@ -81,6 +81,15 @@ export const isCritical = (ticket: RepairTicket) =>
     ticket.urgency === 'เร่งด่วน' ||
     ticket.urgency === 'วิกฤต');
 
+/** Open tickets ordered for action: critical first, then waiting the longest. */
+export function prioritizePendingTickets(tickets: RepairTicket[]) {
+  return tickets
+    .filter(isOpen)
+    .sort(
+      (a, b) => Number(isCritical(b)) - Number(isCritical(a)) || b.durationHours - a.durationHours
+    );
+}
+
 // ----------------------------------------------------------------------
 
 export type TicketFilters = { search: string; section: string; category: string };

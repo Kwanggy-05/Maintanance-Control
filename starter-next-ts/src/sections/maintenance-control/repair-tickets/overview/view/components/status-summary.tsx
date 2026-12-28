@@ -10,7 +10,12 @@ import { Iconify } from 'src/components/iconify';
 
 import { McDonutChart } from '../../../../components/mc-charts';
 import { isOpen, countByGroup, STATUS_GROUPS } from '../../../shared/utils';
-import { mcCardSx, MC_COLORS, TICKET_STATUS_META } from '../../../../theme';
+import {
+  mcCardSx,
+  MC_COLORS,
+  MC_SEGMENT_COLORS,
+  TICKET_STATUS_META,
+} from '../../../../theme';
 
 // ----------------------------------------------------------------------
 
@@ -19,17 +24,6 @@ const STATUS_ROW_GRID = {
   gridTemplateColumns: 'minmax(0, 1fr) 56px 64px 16px',
   columnGap: 1.5,
   alignItems: 'center',
-};
-
-// Lighter than the status dots: these sit on the dark green banner.
-const SEGMENT_COLORS: Record<StatusGroup, string> = {
-  waiting: '#fbbf24',
-  repairing: '#60a5fa',
-  waiting_parts: '#fb923c',
-  waiting_inspect: '#2dd4bf',
-  pending_cancel: '#f87171',
-  closed: '#4ade80',
-  cancelled: '#94a3b8',
 };
 
 type Props = {
@@ -99,7 +93,7 @@ export function StatusSummary({ tickets, onStatusClick }: Props) {
           centerSublabel="ปิดงานแล้ว"
           segments={STATUS_GROUPS.map((g) => ({
             value: counts[g.key],
-            color: SEGMENT_COLORS[g.key],
+            color: MC_SEGMENT_COLORS[g.key],
             label: g.label,
           }))}
         />

@@ -17,8 +17,6 @@ import { iconButtonClasses } from '@mui/material/IconButton';
 import { paths } from 'src/routes/paths';
 import { usePathname } from 'src/routes/hooks';
 
-import { _contacts } from 'src/_mock';
-
 import { Logo } from 'src/components/logo';
 import { useSettingsContext } from 'src/components/settings';
 
@@ -38,13 +36,9 @@ import { NavVertical } from './nav-vertical';
 import { NavHorizontal } from './nav-horizontal';
 import { _account } from '../nav-config-account';
 import { Searchbar } from '../components/searchbar';
-import { _workspaces } from '../nav-config-workspace';
 import { MenuButton } from '../components/menu-button';
 import { AccountDrawer } from '../components/account-drawer';
 import { SettingsButton } from '../components/settings-button';
-import { LanguagePopover } from '../components/language-popover';
-import { ContactsPopover } from '../components/contacts-popover';
-import { WorkspacesPopover } from '../components/workspaces-popover';
 import { navData as dashboardNavData } from '../nav-config-dashboard';
 import { dashboardLayoutVars, dashboardNavColorVars } from './css-vars';
 import { MainSection, layoutClasses, HeaderSection, LayoutSection } from '../core';
@@ -176,6 +170,13 @@ export function DashboardLayout({
             onClose={onClose}
             cssVars={navVars.section}
             checkPermissions={canDisplayItemByRole}
+            slots={{
+              topArea: (
+                <Box sx={{ px: 2.5, py: 2.25 }}>
+                  <McBrandBadge />
+                </Box>
+              ),
+            }}
           />
 
           {compactMobileHeader && (
@@ -198,14 +199,6 @@ export function DashboardLayout({
           {isNavHorizontal && (
             <VerticalDivider sx={{ [theme.breakpoints.up(layoutQuery)]: { display: 'flex' } }} />
           )}
-
-          {/** @slot Workspace popover */}
-          {!compactMobileHeader && (
-            <WorkspacesPopover
-              data={_workspaces}
-              sx={{ ...(isNavHorizontal && { color: 'var(--layout-nav-text-primary-color)' }) }}
-            />
-          )}
         </>
       ),
       rightArea: (
@@ -219,24 +212,8 @@ export function DashboardLayout({
           {/** @slot Searchbar */}
           <Searchbar data={navData} sx={compactMobileHeader ? { display: 'none' } : undefined} />
 
-          {/** @slot Language popover */}
-          {!compactMobileHeader && (
-            <LanguagePopover
-              data={[
-                { value: 'en', label: 'English', countryCode: 'GB' },
-                { value: 'fr', label: 'French', countryCode: 'FR' },
-                { value: 'vi', label: 'Vietnamese', countryCode: 'VN' },
-                { value: 'cn', label: 'Chinese', countryCode: 'CN' },
-                { value: 'ar', label: 'Arabic', countryCode: 'SA' },
-              ]}
-            />
-          )}
-
           {/** @slot Notifications popover */}
           <NotificationsBell />
-
-          {/** @slot Contacts popover */}
-          {!compactMobileHeader && <ContactsPopover data={_contacts} />}
 
           {/** @slot Settings button */}
           {!compactMobileHeader && <SettingsButton />}
@@ -273,6 +250,13 @@ export function DashboardLayout({
       layoutQuery={layoutQuery}
       cssVars={navVars.section}
       checkPermissions={canDisplayItemByRole}
+      slots={{
+        topArea: (
+          <Box sx={{ px: 2, pt: 2.25, pb: 1 }}>
+            <McBrandBadge />
+          </Box>
+        ),
+      }}
       onToggleNav={() =>
         settings.setField(
           'navLayout',
