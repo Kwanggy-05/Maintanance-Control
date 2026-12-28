@@ -68,13 +68,24 @@ type McKpiTileProps = {
   hint?: string;
   icon: IconifyProps['icon'];
   highlight?: boolean;
+  /** Makes the whole tile a button. */
+  onClick?: () => void;
   sx?: SxProps<Theme>;
 };
 
 /** Compact KPI tile shared by dashboard/tracking/report summary rows. */
-export function McKpiTile({ label, value, hint, icon, highlight = false, sx }: McKpiTileProps) {
+export function McKpiTile({
+  label,
+  value,
+  hint,
+  icon,
+  highlight = false,
+  onClick,
+  sx,
+}: McKpiTileProps) {
   return (
     <Box
+      {...(onClick && { component: 'button', type: 'button', onClick })}
       sx={[
         {
           ...mcCardSx,
@@ -86,6 +97,21 @@ export function McKpiTile({ label, value, hint, icon, highlight = false, sx }: M
           ...(highlight && {
             border: `1.5px solid ${MC_COLORS.yellowPrimary}`,
             bgcolor: '#fffdf5',
+          }),
+          ...(onClick && {
+            width: 1,
+            font: 'inherit',
+            textAlign: 'left',
+            cursor: 'pointer',
+            transition: 'border-color 0.15s, box-shadow 0.15s',
+            '&:hover': {
+              borderColor: highlight ? '#b88200' : MC_COLORS.greenPrimary,
+              boxShadow: '0 6px 18px rgba(16, 60, 40, 0.12)',
+            },
+            '&:focus-visible': {
+              outline: `2px solid ${MC_COLORS.greenPrimary}`,
+              outlineOffset: 2,
+            },
           }),
         },
         ...(Array.isArray(sx) ? sx : [sx]),

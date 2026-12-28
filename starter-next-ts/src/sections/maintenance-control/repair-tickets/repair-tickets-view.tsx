@@ -1,7 +1,7 @@
 'use client';
 
 import type { RepairTicket } from '../mock-data';
-import type { StatusGroup } from './shared/utils';
+import type { StatusFilterValue } from './shared/utils';
 import type { SlaSummary, OverviewReport } from '../types';
 
 import { useRef, useState, useEffect, useCallback } from 'react';
@@ -109,7 +109,7 @@ export function RepairTicketsView({
   }, [loadLatest]);
 
   // The URL holds the status, so links, refresh and the Back button work.
-  const openTracking = (nextStatus: StatusGroup | 'all' = 'all') => {
+  const openTracking = (nextStatus: StatusFilterValue = 'all') => {
     const params = new URLSearchParams();
     if (nextStatus !== 'all') params.set('status', nextStatus);
     const query = params.toString();

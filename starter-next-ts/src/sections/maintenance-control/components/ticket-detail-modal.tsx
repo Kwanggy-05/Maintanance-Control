@@ -33,6 +33,7 @@ import { CameraCaptureModal } from './camera-capture-modal';
 import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
+import { AssignedTechnicianCard } from './assigned-technician-card';
 import { parseDraftPartQty, clampDraftPartQtyOnBlur } from '../draft-part-qty';
 import { readDraft, applyDraft, writeDraft, unsavedValues, ticketDraftKey } from '../ticket-draft';
 import { durationStepValue, DURATION_STEP_LABELS, formatDurationSeconds } from '../ticket-duration';
@@ -708,10 +709,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const isReporter = Boolean(
     currentUser && ticket.reporterId && ticket.reporterId === String(currentUser.id)
   );
-  const technicianDisplay =
-    ticket.technicianName && ticket.technicianName !== '-'
-      ? ticket.technicianName
-      : 'ยังไม่มีผู้รับงาน';
+  const hasTechnician = Boolean(ticket.technicianName && ticket.technicianName !== '-');
+  const technicianDisplay = hasTechnician ? ticket.technicianName : 'ยังไม่มีผู้รับงาน';
   const closerName =
     ticket.closerName || (ticket.technicianName !== '-' ? ticket.technicianName : '') || '-';
   const lastUpdatedBy =
@@ -3863,8 +3862,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               </Box>
             )}
 
-            {/* Supervisor assignment */}
-            {isOpenTicket && !isOnHold && canAssign && (
+            {/* Supervisor assignment: once a technician has the job it is not handed to anyone else */}
+            {isOpenTicket && !isOnHold && canAssign && hasTechnician && (
+              <AssignedTechnicianCard ticket={ticket} />
+            )}
+            {isOpenTicket && !isOnHold && canAssign && !hasTechnician && (
               <Box
                 sx={{
                   p: { xs: 2.25, md: 2.75 },

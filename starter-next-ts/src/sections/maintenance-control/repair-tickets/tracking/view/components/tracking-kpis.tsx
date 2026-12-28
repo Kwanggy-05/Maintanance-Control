@@ -8,7 +8,13 @@ import { useMcCurrentUser } from '../../../../context/current-user-context';
 
 // ----------------------------------------------------------------------
 
-export function TrackingKpis({ tickets }: { tickets: RepairTicket[] }) {
+type Props = {
+  tickets: RepairTicket[];
+  /** Shows the open tickets a card counts. */
+  onCardClick: (scope: 'all' | 'repairing' | 'reported') => void;
+};
+
+export function TrackingKpis({ tickets, onCardClick }: Props) {
   const user = useMcCurrentUser();
   const userId = user && String(user.id);
   const open = tickets.filter(isOpen);
@@ -16,12 +22,14 @@ export function TrackingKpis({ tickets }: { tickets: RepairTicket[] }) {
 
   const cards = [
     {
+      scope: 'all' as const,
       label: 'คิวงานคงเหลือทั้งหมด',
       value: open.length,
       hint: 'งาน',
       icon: 'solar:bill-list-bold-duotone' as const,
     },
     {
+      scope: 'repairing' as const,
       label: 'คิวใบงานของคุณ',
       value: myQueue || 'ไม่มีงานค้าง',
       hint: myQueue ? 'งาน' : 'งานของคุณปิดครบแล้ว',
@@ -29,6 +37,7 @@ export function TrackingKpis({ tickets }: { tickets: RepairTicket[] }) {
       highlight: true,
     },
     {
+      scope: 'reported' as const,
       label: 'ใบงานของคุณที่ยังเปิด',
       value: open.filter((t) => userId && t.reporterId === userId).length,
       hint: 'งาน',
@@ -46,6 +55,7 @@ export function TrackingKpis({ tickets }: { tickets: RepairTicket[] }) {
             hint={card.hint}
             icon={card.icon}
             highlight={card.highlight}
+            onClick={() => onCardClick(card.scope)}
           />
         </Grid>
       ))}

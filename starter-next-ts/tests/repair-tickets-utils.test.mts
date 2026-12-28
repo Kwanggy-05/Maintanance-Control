@@ -66,6 +66,8 @@ test('?status= accepts old status links and ignores junk', () => {
 
 test('closed and cancelled tickets are not open', () => {
   assert.equal(tickets.filter(isOpen).length, 8);
+  assert.equal(parseStatusGroup('open'), 'open');
+  assert.deepEqual(tickets.filter((t) => inGroup(t, 'open')), tickets.filter(isOpen));
 });
 
 test('critical follows the backend, except for a ticket closed just now', () => {

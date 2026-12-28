@@ -12,6 +12,9 @@ export type StatusGroup =
   | 'closed'
   | 'cancelled';
 
+/** 'open' is every group except closed and cancelled. */
+export type StatusFilterValue = StatusGroup | 'open' | 'all';
+
 export const STATUS_GROUPS: { key: StatusGroup; label: string }[] = [
   { key: 'waiting', label: 'รอช่างรับ' },
   { key: 'repairing', label: 'กำลังซ่อม' },
@@ -36,15 +39,16 @@ const GROUP_BY_STATUS: Record<TicketStatus, StatusGroup> = {
   cancelled: 'cancelled',
 };
 
-/** Reads ?status=, which may hold any ticket status (old links) or a group. */
-export function parseStatusGroup(value: string | null): StatusGroup | 'all' {
+/** Reads ?status=, which may hold 'open', any ticket status (old links) or a group. */
+export function parseStatusGroup(value: string | null): StatusFilterValue {
+  if (value === 'open') return 'open';
   return value && Object.hasOwn(GROUP_BY_STATUS, value)
     ? GROUP_BY_STATUS[value as TicketStatus]
     : 'all';
 }
 
-export const inGroup = (ticket: RepairTicket, group: StatusGroup | 'all') =>
-  group === 'all' || GROUP_BY_STATUS[ticket.status] === group;
+export const inGroup = (ticket: RepairTicket, group: StatusFilterValue) =>
+  group === 'all' || (group === 'open' ? isOpen(ticket) : GROUP_BY_STATUS[ticket.status] === group);
 
 export function countByGroup(tickets: RepairTicket[]): Record<StatusGroup, number> {
   const counts: Record<StatusGroup, number> = {

@@ -1,8 +1,8 @@
-import type { StatusGroup } from '../../shared/utils';
 import type { RepairTicket } from '../../../mock-data';
 import type { IconifyProps } from 'src/components/iconify';
+import type { StatusFilterValue } from '../../shared/utils';
 
-import { useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -48,10 +48,19 @@ const REPAIRING_GROUPS = STATUS_GROUPS.filter(
   (g) => !['waiting', 'closed', 'cancelled'].includes(g.key)
 );
 
+// "My repairs" holds open jobs only, so it needs no separate "open" button.
+const ALL_GROUPS: { key: StatusFilterValue; label: string }[] = [
+  { key: 'open', label: 'ยังไม่ปิด' },
+  ...STATUS_GROUPS,
+];
+
+/** Part of the previous status that stays in view on mobile, so the user can go back to it. */
+const CHIP_PEEK_PX = 48;
+
 type Props = {
   tickets: RepairTicket[];
-  status: StatusGroup | 'all';
-  onStatusChange: (status: StatusGroup | 'all') => void;
+  status: StatusFilterValue;
+  onStatusChange: (status: StatusFilterValue) => void;
   onSelect: (ticket: RepairTicket) => void;
 };
 
@@ -64,10 +73,20 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
   const [scope, setScope] = useState<Scope>('all');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
+  const chipRowRef = useRef<HTMLDivElement>(null);
 
-  const groups = scope === 'repairing' ? REPAIRING_GROUPS : STATUS_GROUPS;
+  const groups = scope === 'repairing' ? REPAIRING_GROUPS : ALL_GROUPS;
   // A status picked earlier may have no button here; show everything instead of an empty table.
   const shownStatus = groups.some((g) => g.key === status) ? status : 'all';
+
+  // Mobile: bring the picked status to the left, so the ones after it come into view.
+  useEffect(() => {
+    const row = chipRowRef.current;
+    const chip = row?.querySelector('[aria-pressed="true"]');
+    if (!row || !chip) return;
+    const offset = chip.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    row.scrollTo({ left: row.scrollLeft + offset - CHIP_PEEK_PX });
+  }, [shownStatus, scope, isMobile]);
 
   const scoped = tickets.filter((t) => {
     if (scope === 'repairing') {
@@ -79,10 +98,14 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
   });
   const searched = filterTickets(scoped, filters);
 
+  // The KPI cards ignore search and filters, so clear them to list exactly what a card counts.
+  const showOpenTickets = (nextScope: Scope) => {
+    setScope(nextScope);
+    setFilters(EMPTY_FILTERS);
+    onStatusChange('open');
+  };
+
   if (isMobile) {
-    const counts = Object.fromEntries(
-      STATUS_GROUPS.map((g) => [g.key, searched.filter((t) => inGroup(t, g.key)).length])
-    ) as Record<StatusGroup, number>;
     const visible = searched.filter((t) => inGroup(t, shownStatus));
     const openTickets = tickets.filter(isOpen);
     const myQueue = openTickets.filter((t) => userId && t.technicianId === userId).length;
@@ -92,6 +115,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
     const categories = [...new Set(tickets.map((t) => t.category))].sort();
 
     const kpis: {
+      scope: Scope;
       label: string;
       value: number;
       sub: string;
@@ -99,6 +123,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
       highlight: boolean;
     }[] = [
       {
+        scope: 'all',
         label: 'คิวงานคงเหลือทั้งหมด',
         value: openTickets.length,
         sub: 'งาน',
@@ -106,6 +131,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
         highlight: false,
       },
       {
+        scope: 'repairing',
         label: 'คิวงานของคุณ',
         value: myQueue,
         sub: myQueue ? 'งานในมือคุณ' : 'ปิดครบแล้ว',
@@ -113,6 +139,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
         highlight: true,
       },
       {
+        scope: 'reported',
         label: 'ใบแจ้งของคุณที่ยังเปิด',
         value: myOpenCount,
         sub: 'งาน',
@@ -139,9 +166,11 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
 
         <div className={s.kpiRow}>
           {kpis.map((kpi) => (
-            <div
+            <button
               key={kpi.label}
+              type="button"
               className={`${s.kpiCard} ${kpi.highlight ? s.kpiHighlight : ''}`}
+              onClick={() => showOpenTickets(kpi.scope)}
             >
               <div className={s.kpiHead}>
                 <span className={s.kpiIc}>
@@ -153,7 +182,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
                 {kpi.value}
               </div>
               <div className={s.kpiSub}>{kpi.sub}</div>
-            </div>
+            </button>
           ))}
         </div>
 
@@ -178,7 +207,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
           ))}
         </div>
 
-        <div className={s.chips} role="group" aria-label="กรองตามสถานะ">
+        <div ref={chipRowRef} className={s.chips} role="group" aria-label="กรองตามสถานะ">
           <button
             type="button"
             className={`${s.chip} ${s.chipAll} ${shownStatus === 'all' ? s.chipActive : ''}`}
@@ -188,17 +217,18 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
             ทุกสถานะ <b>{searched.length}</b>
           </button>
           {groups.map((group) => {
-            const meta = TICKET_STATUS_META[group.key];
+            const meta =
+              group.key === 'open' || group.key === 'all' ? null : TICKET_STATUS_META[group.key];
             return (
               <button
                 key={group.key}
                 type="button"
-                className={`${s.chip} ${shownStatus === group.key ? s.chipActive : ''}`}
-                style={{ background: meta.bgColor, color: meta.textColor }}
+                className={`${s.chip} ${meta ? '' : s.chipAll} ${shownStatus === group.key ? s.chipActive : ''}`}
+                style={meta ? { background: meta.bgColor, color: meta.textColor } : undefined}
                 aria-pressed={shownStatus === group.key}
                 onClick={() => onStatusChange(group.key)}
               >
-                {group.label} <b>{counts[group.key]}</b>
+                {group.label} <b>{searched.filter((t) => inGroup(t, group.key)).length}</b>
               </button>
             );
           })}
@@ -408,7 +438,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
 
   return (
     <>
-      <TrackingKpis tickets={tickets} />
+      <TrackingKpis tickets={tickets} onCardClick={showOpenTickets} />
 
       <McSectionCard>
         <Stack spacing={1.5} alignItems="flex-start" sx={{ p: { xs: 2, md: 2.25 }, pb: 0 }}>
