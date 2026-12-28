@@ -1,16 +1,15 @@
 import type { RepairTicket } from '../../../mock-data';
-import type { IconifyProps } from 'src/components/iconify';
 import type { StatusFilterValue } from '../../shared/utils';
+import type { IconifyName, IconifyProps } from 'src/components/iconify';
 
 import { useRef, useState, useEffect } from 'react';
 
 import Stack from '@mui/material/Stack';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { Iconify } from 'src/components/iconify';
 
 import { TICKET_STATUS_META } from '../../../theme';
+import { PillTabs } from '../../../components/pill-tabs';
 import { TrackingKpis } from './components/tracking-kpis';
 import { StatusFilter } from './components/status-filter';
 import { McSectionCard } from '../../../components/mc-ui';
@@ -42,6 +41,13 @@ import {
 // ----------------------------------------------------------------------
 
 type Scope = 'all' | 'repairing' | 'reported' | 'cancelRequests';
+
+const SCOPES: { key: Scope; label: string; icon: IconifyName }[] = [
+  { key: 'all', label: 'ใบงานทั้งหมด', icon: 'mc:list' },
+  { key: 'repairing', label: 'งานซ่อมของฉัน', icon: 'mc:wrench' },
+  { key: 'reported', label: 'ใบแจ้งของฉัน', icon: 'mc:megaphone' },
+  { key: 'cancelRequests', label: 'คำขอยกเลิกใบงานของฉัน', icon: 'mc:close-circle' },
+];
 
 // Jobs a technician has accepted and not finished; the other statuses can never match.
 const REPAIRING_GROUPS = STATUS_GROUPS.filter(
@@ -186,26 +192,13 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
           ))}
         </div>
 
-        <div className={`${s.seg} ${s.segWrap} ${s.mb12}`} role="group" aria-label="เลือกขอบเขตใบงาน">
-          {(
-            [
-              { key: 'all' as const, label: 'ใบงานทั้งหมด' },
-              { key: 'repairing' as const, label: 'งานซ่อมของฉัน' },
-              { key: 'reported' as const, label: 'ใบแจ้งของฉัน' },
-              { key: 'cancelRequests' as const, label: 'คำขอยกเลิกใบงานของฉัน' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className={`${s.segBtn} ${scope === item.key ? s.segActive : ''}`}
-              aria-pressed={scope === item.key}
-              onClick={() => setScope(item.key)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <PillTabs
+          aria-label="เลือกขอบเขตใบงาน"
+          value={scope}
+          options={SCOPES}
+          onChange={setScope}
+          sx={{ mb: 1.5 }}
+        />
 
         <div ref={chipRowRef} className={s.chips} role="group" aria-label="กรองตามสถานะ">
           <button
@@ -442,18 +435,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
 
       <McSectionCard>
         <Stack spacing={1.5} alignItems="flex-start" sx={{ p: { xs: 2, md: 2.25 }, pb: 0 }}>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            aria-label="เลือกใบงาน"
-            value={scope}
-            onChange={(_, next: Scope | null) => next && setScope(next)}
-          >
-            <ToggleButton value="all">ใบงานทั้งหมด</ToggleButton>
-            <ToggleButton value="repairing">งานซ่อมของฉัน</ToggleButton>
-            <ToggleButton value="reported">ใบแจ้งของฉัน</ToggleButton>
-            <ToggleButton value="cancelRequests">คำขอยกเลิกใบงานของฉัน</ToggleButton>
-          </ToggleButtonGroup>
+          <PillTabs aria-label="เลือกใบงาน" value={scope} options={SCOPES} onChange={setScope} />
           <StatusFilter
             tickets={searched}
             groups={groups}

@@ -25,6 +25,7 @@ import { ThaiDatePicker } from 'src/components/thai-date-picker';
 import { Iconify, type IconifyName } from 'src/components/iconify';
 
 import { McToast } from './components/mc-toast';
+import { PillTabs } from './components/pill-tabs';
 import { McPageShell } from './components/mc-shell';
 import { toastError, toastWarning } from './toast-message';
 import { auditGroupOf, auditGroupsIn, auditActionLabel } from './audit-utils';
@@ -45,7 +46,6 @@ import {
   PhonePager,
   PhoneSheet,
   PhoneSearch,
-  PhoneSegments,
   type PhoneTone,
 } from './components/phone-parts';
 
@@ -53,11 +53,11 @@ import {
 
 type SettingsTab = 'master' | 'machine' | 'pm' | 'audit';
 
-const TABS: { key: SettingsTab; label: string }[] = [
-  { key: 'master', label: 'ข้อมูลกลาง' },
-  { key: 'machine', label: 'ทะเบียนอุปกรณ์' },
-  { key: 'pm', label: 'แผน PM' },
-  { key: 'audit', label: 'Audit Log' },
+const TABS: { key: SettingsTab; label: string; icon: IconifyName }[] = [
+  { key: 'master', label: 'ข้อมูลกลาง', icon: 'mc:database' },
+  { key: 'machine', label: 'ทะเบียนอุปกรณ์', icon: 'mc:monitor' },
+  { key: 'pm', label: 'แผน PM', icon: 'mc:calendar' },
+  { key: 'audit', label: 'Audit Log', icon: 'mc:history' },
 ];
 
 const MASTER_GROUPS: MasterDataItem['group'][] = [
@@ -615,9 +615,11 @@ export function SettingsView({
       }
     >
       {isPhone ? (
-        <PhoneSegments
+        <PillTabs
+          aria-label="เลือกหมวดตั้งค่า"
           value={tab}
           options={TABS}
+          sx={{ mb: 1.5 }}
           onChange={(key) => {
             setTab(key);
             setSearch('');
@@ -626,31 +628,13 @@ export function SettingsView({
           }}
         />
       ) : (
-      <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
-        {TABS.map((t) => {
-          const active = tab === t.key;
-          return (
-            <Grid key={t.key} size={{ xs: 6, md: 4 }}>
-              <Box
-                onClick={() => setTab(t.key)}
-                sx={{
-                  px: 2.5,
-                  py: 1.75,
-                  borderRadius: '14px',
-                  cursor: 'pointer',
-                  fontWeight: 700,
-                  fontSize: 14,
-                  bgcolor: active ? '#fffdf5' : '#ffffff',
-                  border: active ? `1.5px solid ${MC_COLORS.yellowPrimary}` : `1px solid ${MC_COLORS.cardBorder}`,
-                  color: MC_COLORS.textPrimary,
-                }}
-              >
-                {t.label}
-              </Box>
-            </Grid>
-          );
-        })}
-      </Grid>
+        <PillTabs
+          aria-label="เลือกหมวดตั้งค่า"
+          value={tab}
+          options={TABS}
+          onChange={setTab}
+          sx={{ mb: 2.5 }}
+        />
       )}
 
       {tab === 'master' && (

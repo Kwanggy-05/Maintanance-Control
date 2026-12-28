@@ -32,6 +32,7 @@ import { SignaturePad } from './signature-pad';
 import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
 import { PhotoAttachmentGrid } from './photo-attachment-grid';
+import { useMcConfirm, cancelReviewConfirm } from './mc-confirm';
 import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { AssignedTechnicianCard } from './assigned-technician-card';
@@ -418,6 +419,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [actionBusy, setActionBusy] = useState<ActionBusy>(null);
+  const { askConfirm, confirmDialog } = useMcConfirm();
   const [options, setOptions] = useState<TicketFormOptions>(EMPTY_OPTIONS);
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [stepsAnchor, setStepsAnchor] = useState<HTMLElement | null>(null);
@@ -795,7 +797,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     setDraftPartLines((prev) => prev.filter((line) => line.partId !== partId));
   };
 
-  const handleDirectIssue = async () => {
+  const handleDirectIssue = () => {
     if (partsBusy) return;
     if (!canWorkRepair) {
       setError('ไม่มีสิทธิ์บันทึกงานซ่อม');
@@ -815,6 +817,22 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         return;
       }
     }
+    setError(null);
+    askConfirm({
+      title: 'เบิกอะไหล่และตัดสต๊อก?',
+      subject: `ใบงาน ${ticket.id}`,
+      details: [
+        ...draftPartDetails.map((line) => `${line.part.name} × ${line.qty} ${line.part.unit}`),
+        `รวม ฿${formatBaht(draftPartsTotal)}`,
+      ],
+      note: 'ระบบจะตัดสต๊อกและเพิ่มค่าอะไหล่ในใบงานทันที เปลี่ยนกลับไม่ได้',
+      noteIsWarning: true,
+      confirmLabel: 'ยืนยันเบิกอะไหล่',
+      onConfirm: submitDirectIssue,
+    });
+  };
+
+  const submitDirectIssue = async () => {
     setPartsBusy(true);
     setError(null);
     setSavedNotice(false);
@@ -1232,12 +1250,28 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     }
   };
 
-  const handleAccept = async () => {
+  const handleAccept = () => {
     if (actionBusy) return;
     if (!canAccept) {
       setError('ไม่มีสิทธิ์รับงาน (ต้องเป็นช่างผู้ซ่อมหรือ Admin)');
       return;
     }
+    setError(null);
+    askConfirm({
+      title: 'รับงานนี้?',
+      subject: ticket.issue,
+      details: [
+        `ใบงาน ${ticket.id}`,
+        `สถานที่ ${ticket.location || '-'}`,
+        `ผู้รับงาน ${currentUser?.fullName ?? '-'}`,
+      ],
+      note: 'รับแล้วคุณจะเป็นช่างผู้รับผิดชอบงานนี้',
+      confirmLabel: 'ยืนยันรับงาน',
+      onConfirm: submitAccept,
+    });
+  };
+
+  const submitAccept = async () => {
     setActionBusy('accept');
     setError(null);
     setSavedNotice(false);
@@ -1263,7 +1297,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     }
   };
 
-  const handleAssign = async () => {
+  const handleAssign = () => {
     if (actionBusy) return;
     if (!canAssign) {
       setError('ไม่มีสิทธิ์มอบหมายงาน (ต้องเป็น Supervisor หรือ Admin)');
@@ -1273,6 +1307,18 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       setError('กรุณาเลือกช่างผู้รับผิดชอบ');
       return;
     }
+    setError(null);
+    askConfirm({
+      title: 'มอบหมายงานนี้?',
+      subject: `ช่าง ${options.technicians.find((tech) => tech.id === technicianId)?.name ?? '-'}`,
+      details: [`ใบงาน ${ticket.id} · ${ticket.issue}`, `ความเร่งด่วน ${assignUrgency}`],
+      note: 'มอบหมายแล้วจะเปลี่ยนช่างจากหน้านี้ไม่ได้',
+      confirmLabel: 'ยืนยันมอบหมาย',
+      onConfirm: submitAssign,
+    });
+  };
+
+  const submitAssign = async () => {
     setActionBusy('assign');
     setError(null);
     setSavedNotice(false);
@@ -1298,7 +1344,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     }
   };
 
-  const handleCancel = async () => {
+  const handleCancel = () => {
     if (actionBusy) return;
     if (!canCancelDirect && !canRequestCancel) {
       setError('ไม่มีสิทธิ์ยกเลิกใบงาน');
@@ -1308,6 +1354,22 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       setError('กรุณาระบุเหตุผลการยกเลิก');
       return;
     }
+    setError(null);
+    askConfirm({
+      title: canCancelDirect ? 'ยกเลิกใบงานนี้?' : 'ส่งคำขอยกเลิกใบงานนี้?',
+      subject: `ใบงาน ${ticket.id}`,
+      details: [ticket.issue, `เหตุผล: ${cancelReason.trim()}`],
+      note: canCancelDirect
+        ? 'ยกเลิกแล้วเปลี่ยนกลับไม่ได้'
+        : 'ใบงานจะถูกพักไว้จนกว่า Admin จะพิจารณา',
+      noteIsWarning: canCancelDirect,
+      confirmLabel: canCancelDirect ? 'ยืนยันยกเลิกใบงาน' : 'ยืนยันส่งคำขอ',
+      danger: true,
+      onConfirm: submitCancel,
+    });
+  };
+
+  const submitCancel = async () => {
     setActionBusy('cancel');
     setError(null);
     setSavedNotice(false);
@@ -1347,20 +1409,33 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     }
   };
 
-  const handleReviewCancel = async (decision: 'approve' | 'reject') => {
+  const handleReviewCancel = (decision: 'approve' | 'reject') => {
     if (actionBusy || !pendingCancelRequest) return;
     if (!canReviewCancel) {
       setError('เฉพาะ Admin เท่านั้นที่อนุมัติหรือไม่อนุมัติคำขอยกเลิกได้');
       return;
     }
+    setError(null);
+    askConfirm({
+      ...cancelReviewConfirm(decision, {
+        ticketNo: ticket.id,
+        issue: ticket.issue,
+        reason: pendingCancelRequest.reason,
+        requestedByName: pendingCancelRequest.requestedByName,
+      }),
+      onConfirm: () => submitReviewCancel(decision, pendingCancelRequest.id),
+    });
+  };
+
+  const submitReviewCancel = async (decision: 'approve' | 'reject', requestId: string) => {
     setActionBusy('review');
     setError(null);
     setSavedNotice(false);
     try {
       const res =
         decision === 'approve'
-          ? await approveCancelRequest(pendingCancelRequest.id)
-          : await rejectCancelRequest(pendingCancelRequest.id);
+          ? await approveCancelRequest(requestId)
+          : await rejectCancelRequest(requestId);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -1371,7 +1446,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         status: res.status,
         queueNo: decision === 'approve' ? null : ticket.queueNo,
         cancelRequests: (ticket.cancelRequests ?? []).map((r) =>
-          r.id === pendingCancelRequest.id ? res.request : r
+          r.id === requestId ? res.request : r
         ),
       });
     } catch (err) {
@@ -2777,7 +2852,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
 
                               <Button
                                 fullWidth
-                                onClick={() => void handleDirectIssue()}
+                                onClick={handleDirectIssue}
                                 disabled={
                                   !canWorkRepair || partsBusy || draftPartDetails.length === 0
                                 }
@@ -2789,7 +2864,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                   fontSize: { xs: 14.5, md: 15.5 },
                                 }}
                               >
-                                {partsBusy ? 'กำลังเบิกอะไหล่...' : 'ยืนยันเบิกอะไหล่ทันที'}
+                                {partsBusy ? 'กำลังเบิกอะไหล่...' : 'เบิกอะไหล่ทันที'}
                               </Button>
                             </Box>
                           </>
@@ -4138,44 +4213,49 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
             )}
 
             {/* Detail grid */}
-            <Grid container spacing={{ xs: 2, md: 2.5 }} rowSpacing={2.25}>
-              <Grid size={{ xs: 12, sm: 6 }}>
+            <Grid
+              container
+              spacing={{ xs: 2, md: 2.5 }}
+              rowSpacing={2.25}
+              sx={{ overflowWrap: 'anywhere' }}
+            >
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>ประเภทงาน</Typography>
                 <Typography sx={fieldValueSx}>{ticket.category}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>ส่วนงานรับผิดชอบ</Typography>
                 <Typography sx={fieldValueSx}>{ticket.section}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>สถานที่ (สาขา)</Typography>
                 <Typography sx={fieldValueSx}>{ticket.location || '-'}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>โซน</Typography>
                 <Typography sx={fieldValueSx}>{ticket.zone || '-'}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>ผู้แจ้ง</Typography>
                 <Typography sx={fieldValueSx}>{ticket.reporterName}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>แผนก</Typography>
                 <Typography sx={fieldValueSx}>{ticket.reporterDept || '-'}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>เบอร์โทรผู้แจ้ง</Typography>
                 <Typography sx={fieldValueSx}>{ticket.reporterPhone ?? '-'}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>ช่างผู้รับงาน</Typography>
                 <Typography sx={fieldValueSx}>{technicianDisplay}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>เบอร์โทรช่าง</Typography>
                 <Typography sx={fieldValueSx}>{ticket.technicianPhone ?? '-'}</Typography>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid size={6}>
                 <Typography sx={fieldLabelSx}>ระดับ</Typography>
                 <Typography sx={fieldValueSx}>{ticket.urgency ?? 'ปกติ'}</Typography>
               </Grid>
@@ -4488,9 +4568,9 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             borderRadius: '10px',
                             fontSize: 15,
                             fontWeight: 700,
-                            bgcolor: '#b42318',
+                            bgcolor: MC_COLORS.greenMid,
                             color: '#ffffff',
-                            '&:hover': { bgcolor: '#971b12' },
+                            '&:hover': { bgcolor: MC_COLORS.greenPrimary },
                             '&.Mui-disabled': { bgcolor: '#e3efe7', color: '#2f5543' },
                           }}
                         >
@@ -4500,7 +4580,16 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           fullWidth
                           onClick={() => handleReviewCancel('reject')}
                           disabled={!pendingCancelRequest || actionBusy === 'review'}
-                          sx={{ ...mcOutlinedBtnSx, py: 1.25, fontSize: 15 }}
+                          sx={{
+                            py: 1.25,
+                            borderRadius: '10px',
+                            fontSize: 15,
+                            fontWeight: 700,
+                            bgcolor: '#b42318',
+                            color: '#ffffff',
+                            '&:hover': { bgcolor: '#971b12' },
+                            '&.Mui-disabled': { bgcolor: '#e3efe7', color: '#2f5543' },
+                          }}
                         >
                           ไม่อนุมัติ
                         </Button>
@@ -4573,7 +4662,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           ? 'กำลังยกเลิก...'
                           : 'กำลังส่งคำขอ...'
                         : canCancelDirect
-                          ? 'ยืนยันยกเลิกงาน'
+                          ? 'ยกเลิกใบงาน'
                           : 'ส่งคำขอยกเลิกใบงาน'}
                     </Button>
                   </>
@@ -4825,6 +4914,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
         onClose={() => setClosingCameraOpen(false)}
         onCapture={handleClosingCameraCapture}
       />
+      {confirmDialog}
     </>
   );
 }

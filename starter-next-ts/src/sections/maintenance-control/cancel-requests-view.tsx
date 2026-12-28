@@ -12,23 +12,22 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import { DataGrid } from '@mui/x-data-grid';
 import Typography from '@mui/material/Typography';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { paths } from 'src/routes/paths';
 
 import { toastError } from './toast-message';
 import { McToast } from './components/mc-toast';
+import { PillTabs } from './components/pill-tabs';
 import { McPageShell } from './components/mc-shell';
 import { StatusPill } from './components/status-legend';
 import { canApproveCancelRequests } from './permissions';
 import { useMcCurrentUser } from './context/current-user-context';
 import { rejectCancelRequest, approveCancelRequest } from './api-client';
+import { useMcConfirm, cancelReviewConfirm } from './components/mc-confirm';
 import {
   mcCardSx,
   MC_COLORS,
   mcDataGridSx,
-  mcOutlinedBtnSx,
   TICKET_STATUS_META,
   mcDataGridLocaleText,
 } from './theme';
@@ -51,9 +50,16 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
   const [filter, setFilter] = useState<Filter>('pending');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<McToastMessage | null>(null);
+  const { askConfirm, confirmDialog } = useMcConfirm();
 
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
   const shown = filter === 'pending' ? requests.filter((r) => r.status === 'pending') : requests;
+
+  const askReview = (row: CancelRequestItem, decision: 'approve' | 'reject') =>
+    askConfirm({
+      ...cancelReviewConfirm(decision, { ...row, issue: row.ticketIssue }),
+      onConfirm: () => review(row, decision),
+    });
 
   const review = async (row: CancelRequestItem, decision: 'approve' | 'reject') => {
     if (busyId) return;
@@ -196,13 +202,14 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
                   <Button
                     size="small"
                     disabled={Boolean(busyId)}
-                    onClick={() => review(row, 'approve')}
+                    onClick={() => askReview(row, 'approve')}
                     sx={{
                       borderRadius: '10px',
                       fontWeight: 700,
-                      bgcolor: '#b42318',
+                      px: 2,
+                      bgcolor: MC_COLORS.greenMid,
                       color: '#ffffff',
-                      '&:hover': { bgcolor: '#971b12' },
+                      '&:hover': { bgcolor: MC_COLORS.greenPrimary },
                     }}
                   >
                     อนุมัติ
@@ -210,8 +217,15 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
                   <Button
                     size="small"
                     disabled={Boolean(busyId)}
-                    onClick={() => review(row, 'reject')}
-                    sx={mcOutlinedBtnSx}
+                    onClick={() => askReview(row, 'reject')}
+                    sx={{
+                      borderRadius: '10px',
+                      fontWeight: 700,
+                      px: 2,
+                      bgcolor: '#b42318',
+                      color: '#ffffff',
+                      '&:hover': { bgcolor: '#971b12' },
+                    }}
                   >
                     ไม่อนุมัติ
                   </Button>
@@ -243,16 +257,15 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
           justifyContent="space-between"
           sx={{ p: 2.25 }}
         >
-          <ToggleButtonGroup
-            exclusive
-            size="small"
+          <PillTabs<Filter>
             aria-label="เลือกคำขอ"
             value={filter}
-            onChange={(_, next: Filter | null) => next && setFilter(next)}
-          >
-            <ToggleButton value="pending">รอพิจารณา ({pendingCount})</ToggleButton>
-            <ToggleButton value="all">ทั้งหมด ({requests.length})</ToggleButton>
-          </ToggleButtonGroup>
+            onChange={setFilter}
+            options={[
+              { key: 'pending', label: `รอพิจารณา (${pendingCount})`, icon: 'mc:clock' },
+              { key: 'all', label: `ทั้งหมด (${requests.length})`, icon: 'mc:list' },
+            ]}
+          />
           {!canApprove && (
             <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>
               บัญชีนี้ดูได้อย่างเดียว
@@ -279,6 +292,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
         />
       </Box>
 
+      {confirmDialog}
       <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );

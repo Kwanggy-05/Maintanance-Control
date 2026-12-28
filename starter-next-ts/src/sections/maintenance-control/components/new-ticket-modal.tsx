@@ -21,6 +21,7 @@ import DialogContent from '@mui/material/DialogContent';
 import { Iconify } from 'src/components/iconify';
 
 import { s } from '../mobile/mobile-ui';
+import { useMcConfirm } from './mc-confirm';
 import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
 import { PhotoAttachmentGrid } from './photo-attachment-grid';
@@ -68,6 +69,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   const [nowText, setNowText] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const { askConfirm, confirmDialog } = useMcConfirm();
 
   useEffect(() => {
     if (!open) {
@@ -142,7 +144,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSend = async () => {
+  const handleSend = () => {
     if (submitting) return;
     if (!categoryId) {
       setError('กรุณาเลือกประเภทงาน');
@@ -169,6 +171,22 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
       return;
     }
 
+    setError(null);
+    askConfirm({
+      title: 'ส่งใบแจ้งซ่อมนี้?',
+      subject: issue.trim(),
+      details: [
+        `ประเภทงาน ${options.categories.find((c) => c.id === categoryId)?.name ?? '-'}`,
+        `สถานที่ ${location} · โซน ${zoneName.trim()}`,
+        `ความเร่งด่วน ${urgency} · แนบรูป ${files.length} รูป`,
+      ],
+      note: 'ส่งแล้วระบบจะออกเลขที่ใบแจ้งซ่อมและคิวให้ทันที',
+      confirmLabel: 'ยืนยันส่งใบแจ้งซ่อม',
+      onConfirm: submitTicket,
+    });
+  };
+
+  const submitTicket = async () => {
     setSubmitting(true);
     setError(null);
     try {
@@ -238,7 +256,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
       setMobileStep(3);
       return;
     }
-    void handleSend();
+    handleSend();
   };
 
   const previewFile = previewIndex !== null ? files[previewIndex] : undefined;
@@ -603,6 +621,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
           onClose={() => setCameraOpen(false)}
           onCapture={handleCameraCapture}
         />
+        {confirmDialog}
       </>
     );
   }
@@ -928,6 +947,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
       onClose={() => setCameraOpen(false)}
       onCapture={handleCameraCapture}
     />
+    {confirmDialog}
     </>
   );
 }

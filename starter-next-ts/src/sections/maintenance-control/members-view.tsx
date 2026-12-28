@@ -1,6 +1,7 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
+import type { MemberFormInput } from './types';
 import type { MemberAccount } from './mock-data';
 import type { McToastMessage } from './toast-message';
 
@@ -31,6 +32,7 @@ import { Iconify } from 'src/components/iconify';
 import { toastError } from './toast-message';
 import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
+import { useMcConfirm } from './components/mc-confirm';
 import { PhonePill, PhoneEmpty, PhonePager, PhoneSheet, PhoneSearch } from './components/phone-parts';
 import {
   mcCardSx,
@@ -192,6 +194,30 @@ function formFromMember(member: MemberAccount, sections: MemberSectionOption[]):
   };
 }
 
+const FORM_FIELD_LABELS: [Exclude<keyof MemberFormState, 'accountType' | 'password'>, string][] = [
+  ['employeeCode', 'รหัสพนักงาน'],
+  ['firstName', 'ชื่อ'],
+  ['lastName', 'นามสกุล'],
+  ['nickname', 'ชื่อเล่น'],
+  ['department', 'แผนก'],
+  ['sectionId', 'ส่วนงาน'],
+  ['position', 'ตำแหน่ง'],
+  ['phone', 'เบอร์โทร'],
+];
+
+/** One "label: old → new" line per field that differs. */
+function describeChanges(
+  before: MemberFormState,
+  after: MemberFormState,
+  sections: MemberSectionOption[]
+) {
+  const show = (key: keyof MemberFormState, value: string) =>
+    (key === 'sectionId' ? sections.find((item) => item.id === value)?.name : value) || '-';
+  return FORM_FIELD_LABELS.filter(([key]) => before[key].trim() !== after[key].trim()).map(
+    ([key, label]) => `${label}: ${show(key, before[key].trim())} → ${show(key, after[key].trim())}`
+  );
+}
+
 function validatePassword(password: string) {
   if (password.length < 8) return 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร';
   if (
@@ -242,6 +268,7 @@ export function MembersView({
   const [form, setForm] = useState<MemberFormState>(emptyMemberForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { askConfirm, confirmDialog } = useMcConfirm();
 
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [cardPage, setCardPage] = useState(0);
@@ -297,10 +324,28 @@ export function MembersView({
     };
   }, []);
 
-  const toggleRole = async (id: string, role: keyof MemberAccount['roles']) => {
-    const current = members.find((m) => m.id === id);
-    if (!current) return;
-    const nextValue = !current.roles[role];
+  const withConnectionError = async (run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch {
+      // The server may have saved it before the connection dropped.
+      setToast(toastError('เชื่อมต่อไม่สำเร็จ กรุณารีเฟรชและตรวจสอบข้อมูลก่อนลองใหม่'));
+    }
+  };
+
+  const askToggleRole = (member: MemberAccount, role: (typeof ROLE_OPTIONS)[number]) => {
+    const nextValue = !member.roles[role.key];
+    askConfirm({
+      title: nextValue ? `ให้สิทธิ์ ${role.label}?` : `ถอนสิทธิ์ ${role.label}?`,
+      subject: member.fullName,
+      details: [`รหัสพนักงาน ${member.employeeCode}`],
+      confirmLabel: nextValue ? 'ยืนยันให้สิทธิ์' : 'ยืนยันถอนสิทธิ์',
+      danger: !nextValue,
+      onConfirm: () => withConnectionError(() => saveRole(member.id, role.key, nextValue)),
+    });
+  };
+
+  const saveRole = async (id: string, role: keyof MemberAccount['roles'], nextValue: boolean) => {
     const res = await updateMemberRole(id, role, nextValue);
     if (!res.ok) {
       setToast(toastError(res.error));
@@ -325,7 +370,7 @@ export function MembersView({
     setResetError(null);
   };
 
-  const handleResetPassword = async () => {
+  const handleResetPassword = () => {
     if (!resetTarget) return;
     setResetError(null);
     const password = resetPassword.trim();
@@ -334,23 +379,51 @@ export function MembersView({
       setResetError(passwordError);
       return;
     }
+    askConfirm({
+      title: 'เปลี่ยนรหัสผ่านของบัญชีนี้?',
+      subject: resetTarget.fullName,
+      details: [`รหัสพนักงาน ${resetTarget.employeeCode}`],
+      note: 'บัญชีนี้จะออกจากระบบทุกอุปกรณ์ และรหัสผ่านเดิมจะใช้ไม่ได้อีก',
+      noteIsWarning: true,
+      confirmLabel: 'ยืนยันเปลี่ยนรหัสผ่าน',
+      onConfirm: () => withConnectionError(() => savePassword(resetTarget, password)),
+    });
+  };
+
+  const savePassword = async (member: MemberAccount, password: string) => {
     setResetting(true);
     try {
-      const res = await resetMemberPassword(resetTarget.id, password);
+      const res = await resetMemberPassword(member.id, password);
       if (!res.ok) {
         setResetError(res.error);
         return;
       }
       setResetTarget(null);
       setResetPassword('');
-      setToast(`เปลี่ยนรหัสผ่านของ ${resetTarget.fullName} เรียบร้อยแล้ว`);
+      setToast(`เปลี่ยนรหัสผ่านของ ${member.fullName} เรียบร้อยแล้ว`);
       router.refresh();
     } finally {
       setResetting(false);
     }
   };
 
-  const handleStatusChange = async (id: string, status: MemberAccount['accountStatus']) => {
+  const askStatusChange = (member: MemberAccount, status: MemberAccount['accountStatus']) => {
+    const suspend = status === 'ระงับชั่วคราว';
+    askConfirm({
+      title: suspend ? 'ระงับบัญชีนี้ชั่วคราว?' : 'เปิดใช้งานบัญชีนี้อีกครั้ง?',
+      subject: member.fullName,
+      details: [`รหัสพนักงาน ${member.employeeCode}`],
+      note: suspend
+        ? 'บัญชีนี้จะออกจากระบบทุกอุปกรณ์ และเข้าใช้งานไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง'
+        : 'บัญชีนี้จะกลับมาเข้าสู่ระบบได้ตามสิทธิ์เดิม',
+      noteIsWarning: suspend,
+      confirmLabel: suspend ? 'ยืนยันระงับบัญชี' : 'ยืนยันเปิดใช้งาน',
+      danger: suspend,
+      onConfirm: () => withConnectionError(() => saveStatus(member.id, status)),
+    });
+  };
+
+  const saveStatus = async (id: string, status: MemberAccount['accountStatus']) => {
     const res = await updateMemberAccountStatus(id, status);
     if (!res.ok) {
       setToast(toastError(res.error));
@@ -384,7 +457,7 @@ export function MembersView({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     setFormError(null);
     const firstName = form.firstName.trim();
     const lastName = form.lastName.trim();
@@ -409,7 +482,7 @@ export function MembersView({
       }
     }
 
-    const payload = {
+    const payload: MemberFormInput = {
       employeeCode: form.employeeCode,
       fullName: [firstName, lastName].filter(Boolean).join(' '),
       nickname: form.nickname,
@@ -421,6 +494,32 @@ export function MembersView({
       roles: form.accountType === 'technician' ? { technician: true } : { reporter: true },
     };
 
+    const editing = members.find((m) => m.id === editingId);
+    if (editing) {
+      const changes = describeChanges(formFromMember(editing, sections), form, sections);
+      askConfirm({
+        title: 'บันทึกการแก้ไขบัญชีนี้?',
+        subject: `${editing.fullName} · ${editing.employeeCode}`,
+        details: changes.length ? changes : ['ไม่มีข้อมูลที่เปลี่ยนแปลง'],
+        confirmLabel: 'ยืนยันบันทึก',
+        onConfirm: () => withConnectionError(() => saveMember(payload)),
+      });
+      return;
+    }
+    askConfirm({
+      title: 'เพิ่มบัญชีนี้?',
+      subject: `${firstName} ${lastName}`,
+      details: [
+        `รหัสพนักงาน ${form.employeeCode.trim()}`,
+        ACCOUNT_TYPE_OPTIONS.find((option) => option.key === form.accountType)?.title ?? '-',
+      ],
+      note: 'บัญชีจะเปิดใช้งานทันที',
+      confirmLabel: 'ยืนยันเพิ่มบัญชี',
+      onConfirm: () => withConnectionError(() => saveMember(payload)),
+    });
+  };
+
+  const saveMember = async (payload: MemberFormInput) => {
     setSaving(true);
     try {
       if (editingId) {
@@ -491,7 +590,7 @@ export function MembersView({
         <Select
           size="small"
           value={row.accountStatus}
-          onChange={(e) => handleStatusChange(row.id, e.target.value as MemberAccount['accountStatus'])}
+          onChange={(e) => askStatusChange(row, e.target.value as MemberAccount['accountStatus'])}
           sx={{ borderRadius: '10px', minWidth: 112, fontSize: 13 }}
         >
           <MenuItem value="ใช้งาน">ใช้งาน</MenuItem>
@@ -563,7 +662,7 @@ export function MembersView({
                 <Checkbox
                   size="small"
                   checked={row.roles[role.key]}
-                  onChange={() => toggleRole(row.id, role.key)}
+                  onChange={() => askToggleRole(row, role)}
                   sx={{ p: 0.5, mr: 0.5, '&.Mui-checked': { color: MC_COLORS.greenPrimary } }}
                 />
               }
@@ -750,7 +849,7 @@ export function MembersView({
             <Box>
               <Typography sx={{ fontSize: 14, fontWeight: 800 }}>สิทธิ์การใช้งาน</Typography>
               <Typography sx={{ mb: 0.5, fontSize: 12.5, color: MC_COLORS.textSecondary }}>
-                เลือกได้หลายสิทธิ์ · แตะแล้วมีผลทันที
+                เลือกได้หลายสิทธิ์ · มีผลทันทีหลังยืนยัน
               </Typography>
               {ROLE_OPTIONS.map((role) => (
                 <FormControlLabel
@@ -760,7 +859,7 @@ export function MembersView({
                   control={
                     <Checkbox
                       checked={managed.roles[role.key]}
-                      onChange={() => toggleRole(managed.id, role.key)}
+                      onChange={() => askToggleRole(managed, role)}
                       sx={{ '&.Mui-checked': { color: MC_COLORS.greenPrimary } }}
                     />
                   }
@@ -774,7 +873,7 @@ export function MembersView({
               {managed.accountStatus === 'ใช้งาน' ? (
                 <Button
                   fullWidth
-                  onClick={() => handleStatusChange(managed.id, 'ระงับชั่วคราว')}
+                  onClick={() => askStatusChange(managed, 'ระงับชั่วคราว')}
                   sx={{ ...mcOutlinedBtnSx, minHeight: 46, color: MC_COLORS.overdueBadge, borderColor: MC_COLORS.overdueBorder }}
                 >
                   ระงับบัญชีชั่วคราว
@@ -783,7 +882,7 @@ export function MembersView({
                 <Button
                   fullWidth
                   variant="contained"
-                  onClick={() => handleStatusChange(managed.id, 'ใช้งาน')}
+                  onClick={() => askStatusChange(managed, 'ใช้งาน')}
                   sx={{ ...mcPrimaryBtnSx, minHeight: 46 }}
                 >
                   เปิดใช้งานบัญชีอีกครั้ง
@@ -1163,7 +1262,10 @@ export function MembersView({
                 value={resetPassword}
                 onChange={(e) => setResetPassword(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleResetPassword();
+                  if (e.key !== 'Enter') return;
+                  // Without this, the same key press also hits the button the dialog focuses.
+                  e.preventDefault();
+                  handleResetPassword();
                 }}
                 sx={{
                   '& .MuiOutlinedInput-root': {
@@ -1227,11 +1329,12 @@ export function MembersView({
             disabled={resetting}
             sx={{ ...mcPrimaryBtnSx, width: '100%', py: 1.5, fontSize: 15 }}
           >
-            {resetting ? 'กำลังบันทึก...' : 'ยืนยันเปลี่ยนรหัสผ่าน'}
+            {resetting ? 'กำลังบันทึก...' : 'เปลี่ยนรหัสผ่าน'}
           </Button>
         </DialogActions>
       </Dialog>
 
+      {confirmDialog}
       <McToast message={toast} onClose={() => setToast(null)} />
     </McPageShell>
   );
