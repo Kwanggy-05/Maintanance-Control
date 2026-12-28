@@ -27,7 +27,7 @@ import { useMcConfirm } from './components/mc-confirm';
 import { toastError, toastWarning } from './toast-message';
 import { useMcCurrentUser } from './context/current-user-context';
 import { canCreateMaterialRequests, canApproveMaterialRequests } from './permissions';
-import { PhoneChips, PhoneEmpty, PhonePager, PhoneSheet, QtyStepper } from './components/phone-parts';
+import { PhoneEmpty, PhonePager, PhoneSheet, QtyStepper, FilterChips } from './components/phone-parts';
 import {
   issueMaterialRequest,
   createMaterialRequest,
@@ -109,7 +109,9 @@ export function MaterialRequestView({
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [sheetOpen, setSheetOpen] = useState(Boolean(preselectedTicket));
   const [statusFilter, setStatusFilter] = useState<MaterialRequestItem['status'] | null>(null);
-  const [cardPage, setCardPage] = useState(0);
+  // Shared by the phone cards and the desktop table
+  const [listPage, setListPage] = useState(0);
+  const [tablePageSize, setTablePageSize] = useState(10);
   const { askConfirm, confirmDialog } = useMcConfirm();
 
   const ticketOptions = [...mtTickets].sort((a, b) => {
@@ -170,7 +172,7 @@ export function MaterialRequestView({
     setQty(1);
     setSheetOpen(false);
     setStatusFilter(null);
-    setCardPage(0);
+    setListPage(0);
     setToast(`สร้างรายการขอเบิก ${res.item.id} เรียบร้อยแล้ว`);
     router.refresh();
   };
@@ -419,12 +421,32 @@ export function MaterialRequestView({
     ? columns
     : columns.filter((column) => column.field !== 'actions');
 
+  const countOf = (status: MaterialRequestItem['status']) =>
+    requests.filter((r) => r.status === status).length;
+  const filteredRequests = sortedRequests.filter((r) => !statusFilter || r.status === statusFilter);
+
+  const statusChips = (
+    <FilterChips
+      value={statusFilter}
+      options={[
+        { key: null, label: 'ทั้งหมด', count: requests.length },
+        ...STATUSES.map((status) => ({
+          key: status,
+          label: status,
+          count: countOf(status),
+          colors: STATUS_COLORS[status],
+        })),
+      ]}
+      onChange={(status) => {
+        setStatusFilter(status);
+        setListPage(0);
+      }}
+    />
+  );
+
   if (isPhone) {
-    const countOf = (status: MaterialRequestItem['status']) =>
-      requests.filter((r) => r.status === status).length;
-    const cards = sortedRequests.filter((r) => !statusFilter || r.status === statusFilter);
     // Approving the last card of a filtered page can leave that page empty.
-    const page = Math.min(cardPage, Math.max(0, Math.ceil(cards.length / CARDS_PER_PAGE) - 1));
+    const page = Math.min(listPage, Math.max(0, Math.ceil(filteredRequests.length / CARDS_PER_PAGE) - 1));
     const selectedPart = parts.find((p) => p.id === partId);
     const labelSx = { display: 'block', mb: 0.75, fontSize: 13, fontWeight: 700 };
     const inputSx = { borderRadius: '11px', '& .MuiOutlinedInput-root': { borderRadius: '11px' } };
@@ -510,30 +532,15 @@ export function MaterialRequestView({
           )}
         </Box>
 
-        <PhoneChips
-          value={statusFilter}
-          options={[
-            { key: null, label: 'ทั้งหมด', count: requests.length },
-            ...STATUSES.map((status) => ({
-              key: status,
-              label: status,
-              count: countOf(status),
-              colors: STATUS_COLORS[status],
-            })),
-          ]}
-          onChange={(status) => {
-            setStatusFilter(status);
-            setCardPage(0);
-          }}
-        />
+        {statusChips}
 
-        {cards.length === 0 && (
+        {filteredRequests.length === 0 && (
           <PhoneEmpty icon="mc:box">
             {statusFilter ? 'ไม่มีรายการในสถานะนี้' : 'ยังไม่มีรายการขอเบิก'}
           </PhoneEmpty>
         )}
         <Stack spacing={1.25}>
-          {cards.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE).map((row) => (
+          {filteredRequests.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE).map((row) => (
             <Box key={row.id} sx={{ ...mcCardSx, p: 1.75 }}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
                 <Typography sx={{ fontSize: 13, fontWeight: 800, color: MC_COLORS.greenText }}>{row.id}</Typography>
@@ -611,7 +618,7 @@ export function MaterialRequestView({
             </Box>
           ))}
         </Stack>
-        <PhonePager count={cards.length} page={page} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
+        <PhonePager count={filteredRequests.length} page={page} perPage={CARDS_PER_PAGE} onChange={setListPage} />
 
         {canCreate && (
           <PhoneSheet
@@ -744,8 +751,9 @@ export function MaterialRequestView({
             : 'ติดตามสถานะรายการขอเบิก'
         }
       >
+        <Box sx={{ px: 2.5 }}>{statusChips}</Box>
         <DataGrid
-          rows={sortedRequests}
+          rows={filteredRequests}
           columns={visibleColumns}
           getRowId={(row) => row.id}
           autoHeight
@@ -754,9 +762,16 @@ export function MaterialRequestView({
           rowHeight={64}
           columnHeaderHeight={44}
           pageSizeOptions={[10, 25, 50]}
-          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          paginationModel={{ page: listPage, pageSize: tablePageSize }}
+          onPaginationModelChange={(model) => {
+            setListPage(model.page);
+            setTablePageSize(model.pageSize);
+          }}
           sx={mcDataGridSx}
-          localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีรายการขอเบิก' }}
+          localeText={{
+            ...mcDataGridLocaleText,
+            noRowsLabel: statusFilter ? 'ไม่มีรายการในสถานะนี้' : 'ยังไม่มีรายการขอเบิก',
+          }}
         />
       </McSectionCard>
 

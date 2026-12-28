@@ -1,6 +1,6 @@
 'use client';
 
-import type { GridColDef } from '@mui/x-data-grid';
+import type { GridColDef, GridPaginationModel } from '@mui/x-data-grid';
 import type { MasterDataItem } from './mock-data';
 import type { McToastMessage } from './toast-message';
 import type { AuditLogItem, SettingsAsset, SettingsPmPlan } from './types';
@@ -41,11 +41,11 @@ import {
 import {
   PhoneIcon,
   PhonePill,
-  PhoneChips,
   PhoneEmpty,
   PhonePager,
   PhoneSheet,
   PhoneSearch,
+  FilterChips,
   PhoneSegments,
   type PhoneTone,
 } from './components/phone-parts';
@@ -167,7 +167,9 @@ export function SettingsView({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<string | null>(null);
-  const [cardPage, setCardPage] = useState(0);
+  // Shared by the phone cards and the desktop tables
+  const [listPage, setListPage] = useState(0);
+  const [tablePageSize, setTablePageSize] = useState(10);
   // Bangkok date, to compare with the YYYY-MM-DD values from the API
   const [today] = useState(() => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
 
@@ -276,6 +278,9 @@ export function SettingsView({
     setParentCode('');
     setOrder(0);
     setSheetOpen(false);
+    // So the new item is not hidden by a filter on another group
+    setFilter(null);
+    setListPage(0);
     setToast('บันทึกข้อมูลกลางเรียบร้อย');
     router.refresh();
   };
@@ -433,16 +438,57 @@ export function SettingsView({
     },
   ];
 
+  const changeTab = (key: SettingsTab) => {
+    setTab(key);
+    setSearch('');
+    setFilter(null);
+    setListPage(0);
+  };
+
+  const filters: string[] =
+    tab === 'master'
+      ? MASTER_GROUPS
+      : tab === 'audit'
+        ? auditGroupsIn(auditLogs.map((log) => log.action))
+        : [];
+  const filteredItems = items.filter((item) => !filter || item.group === filter);
+  const filteredAuditRows = auditRows.filter((log) => !filter || auditGroupOf(log.action) === filter);
+
+  const filterChips = filters.length > 0 && (
+    <FilterChips
+      key={tab}
+      value={filter}
+      options={[
+        { key: null, label: 'ทั้งหมด' },
+        ...filters.map((key, index) => ({
+          key,
+          label: key,
+          colors: CHIP_COLORS[index % CHIP_COLORS.length],
+        })),
+      ]}
+      onChange={(key) => {
+        setFilter(key);
+        setListPage(0);
+      }}
+    />
+  );
+
+  const tablePagination = {
+    paginationModel: { page: listPage, pageSize: tablePageSize },
+    onPaginationModelChange: (model: GridPaginationModel) => {
+      setListPage(model.page);
+      setTablePageSize(model.pageSize);
+    },
+  };
+
   const getPhoneCards = (): PhoneCard[] => {
     if (tab === 'master')
-      return items
-        .filter((item) => !filter || item.group === filter)
-        .map((item) => ({
-          id: item.id,
-          badge: item.code,
-          title: item.name,
-          lines: [{ text: `${item.group} · รหัสแม่ ${item.parentCode || '-'} · ลำดับ ${item.order}` }],
-        }));
+      return filteredItems.map((item) => ({
+        id: item.id,
+        badge: item.code,
+        title: item.name,
+        lines: [{ text: `${item.group} · รหัสแม่ ${item.parentCode || '-'} · ลำดับ ${item.order}` }],
+      }));
     if (tab === 'machine')
       return assets.map((asset) => ({
         id: asset.id,
@@ -469,15 +515,13 @@ export function SettingsView({
         ],
         status: plan.nextDue && plan.nextDue <= today ? { label: 'ถึงกำหนดแล้ว', tone: 'red' } : undefined,
       }));
-    return auditRows
-      .filter((log) => !filter || auditGroupOf(log.action) === filter)
-      .map((log) => ({
-        id: log.id,
-        badge: auditActionLabel(log.action),
-        aside: `${log.date} ${log.time}`,
-        title: log.actor,
-        lines: [{ text: log.data }, { text: log.detail }],
-      }));
+    return filteredAuditRows.map((log) => ({
+      id: log.id,
+      badge: auditActionLabel(log.action),
+      aside: `${log.date} ${log.time}`,
+      title: log.actor,
+      lines: [{ text: log.data }, { text: log.detail }],
+    }));
   };
 
   const renderPhoneList = () => {
@@ -485,13 +529,7 @@ export function SettingsView({
     const cards = getPhoneCards().filter((card) =>
       [card.badge, card.title, ...card.lines.map((line) => line.text)].join(' ').toLowerCase().includes(query)
     );
-    const page = Math.min(cardPage, Math.max(0, Math.ceil(cards.length / CARDS_PER_PAGE) - 1));
-    const filters: string[] =
-      tab === 'master'
-        ? MASTER_GROUPS
-        : tab === 'audit'
-          ? auditGroupsIn(auditLogs.map((log) => log.action))
-          : [];
+    const page = Math.min(listPage, Math.max(0, Math.ceil(cards.length / CARDS_PER_PAGE) - 1));
     const text = PHONE_TEXT[tab];
 
     return (
@@ -501,7 +539,7 @@ export function SettingsView({
           value={search}
           onChange={(value) => {
             setSearch(value);
-            setCardPage(0);
+            setListPage(0);
           }}
         />
         {text.add && (
@@ -515,25 +553,7 @@ export function SettingsView({
             {text.add}
           </Button>
         )}
-        {filters.length > 0 && (
-          <PhoneChips
-            key={tab}
-            dropdown
-            value={filter}
-            options={[
-              { key: null, label: 'ทั้งหมด' },
-              ...filters.map((key, index) => ({
-                key,
-                label: key,
-                colors: CHIP_COLORS[index % CHIP_COLORS.length],
-              })),
-            ]}
-            onChange={(key) => {
-              setFilter(key);
-              setCardPage(0);
-            }}
-          />
-        )}
+        {filterChips}
         <Typography sx={{ mb: 1, fontSize: 12.5, color: MC_COLORS.textSecondary }}>{cards.length} รายการ</Typography>
         {cards.length === 0 && (
           <PhoneEmpty icon={query || filter ? 'mc:search' : 'mc:file'}>
@@ -601,7 +621,7 @@ export function SettingsView({
             </Box>
           ))}
         </Stack>
-        <PhonePager count={cards.length} page={page} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
+        <PhonePager count={cards.length} page={page} perPage={CARDS_PER_PAGE} onChange={setListPage} />
       </>
     );
   };
@@ -616,22 +636,13 @@ export function SettingsView({
       }
     >
       {isPhone ? (
-        <PhoneSegments
-          value={tab}
-          options={TABS}
-          onChange={(key) => {
-            setTab(key);
-            setSearch('');
-            setFilter(null);
-            setCardPage(0);
-          }}
-        />
+        <PhoneSegments value={tab} options={TABS} onChange={changeTab} />
       ) : (
         <PillTabs
           aria-label="เลือกหมวดตั้งค่า"
           value={tab}
           options={TABS}
-          onChange={setTab}
+          onChange={changeTab}
           sx={{ mb: 2.5 }}
         />
       )}
@@ -689,8 +700,9 @@ export function SettingsView({
 
           {!isPhone && (
           <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
+            <Box sx={{ px: 2.5, pt: 2 }}>{filterChips}</Box>
             <DataGrid
-              rows={items}
+              rows={filteredItems}
               columns={masterColumns}
               getRowId={(row) => row.id}
               autoHeight
@@ -699,9 +711,9 @@ export function SettingsView({
               rowHeight={52}
               columnHeaderHeight={44}
               pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+              {...tablePagination}
               sx={mcDataGridSx}
-              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีข้อมูล' }}
+              localeText={{ ...mcDataGridLocaleText, noRowsLabel: filter ? 'ไม่มีข้อมูลในหมวดนี้' : 'ยังไม่มีข้อมูล' }}
             />
           </Box>
           )}
@@ -906,8 +918,9 @@ export function SettingsView({
 
       {tab === 'audit' && !isPhone && (
         <Box sx={{ ...mcCardSx, overflow: 'hidden' }}>
+          <Box sx={{ px: 2.5, pt: 2 }}>{filterChips}</Box>
           <DataGrid
-            rows={auditRows}
+            rows={filteredAuditRows}
             columns={auditColumns}
             autoHeight
             disableRowSelectionOnClick
@@ -915,9 +928,9 @@ export function SettingsView({
             rowHeight={62}
             columnHeaderHeight={44}
             pageSizeOptions={[10, 25, 50]}
-            initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+            {...tablePagination}
             sx={mcDataGridSx}
-            localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีบันทึก Audit Log' }}
+            localeText={{ ...mcDataGridLocaleText, noRowsLabel: filter ? 'ไม่มีข้อมูลในหมวดนี้' : 'ยังไม่มีบันทึก Audit Log' }}
           />
         </Box>
       )}
