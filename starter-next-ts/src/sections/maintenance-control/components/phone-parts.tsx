@@ -3,13 +3,15 @@
 import type { TextFieldProps } from '@mui/material/TextField';
 import type { IconifyName } from 'src/components/iconify';
 
-import { useId } from 'react';
+import { useId, useRef, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
+import Menu from '@mui/material/Menu';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
+import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
@@ -161,41 +163,131 @@ export function PhonePager({
 
 // ----------------------------------------------------------------------
 
+/** Part of the previous chip that stays in view, so the user can go back to it. */
+const CHIP_PEEK_PX = 48;
+
 export function PhoneChips<T extends string>({
   value,
   options,
+  dropdown = false,
   onChange,
 }: {
   value: T | null;
   /** The null key is the "show everything" chip. */
-  options: { key: T | null; label: string }[];
+  options: { key: T | null; label: string; count?: number; colors?: { color: string; bgcolor: string } }[];
+  /** Adds a button at the right that lists every option. */
+  dropdown?: boolean;
   onChange: (key: T | null) => void;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+
+  // Bring the picked chip to the left, so the ones after it come into view.
+  useEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector('[aria-pressed="true"]');
+    if (!row || !chip) return;
+    const offset = chip.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    row.scrollTo({ left: row.scrollLeft + offset - CHIP_PEEK_PX });
+  }, [value]);
+
   return (
-    <Stack direction="row" spacing={0.75} sx={{ mb: 1.25, overflowX: 'auto', scrollbarWidth: 'none' }}>
-      {options.map(({ key, label }) => {
-        const active = key === value;
-        return (
-          <Chip
-            key={key ?? 'all'}
-            aria-pressed={active}
-            variant={active ? 'filled' : 'outlined'}
-            label={label}
-            onClick={() => onChange(key)}
+    <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.25, ml: -1.5, mr: dropdown ? 0 : -1.5 }}>
+      <Stack
+        ref={rowRef}
+        direction="row"
+        spacing={0.75}
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          py: 0.25,
+          pl: 1.5,
+          pr: dropdown ? 0 : 1.5,
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
+          scrollBehavior: 'smooth',
+        }}
+      >
+        {options.map(({ key, label, count, colors }) => {
+          const active = key === value;
+          const chipColors = colors ?? { color: MC_COLORS.textPrimary, bgcolor: '#eef2f0' };
+          return (
+            <Chip
+              key={key ?? 'all'}
+              aria-pressed={active}
+              label={
+                <>
+                  {label}
+                  {count !== undefined && (
+                    <Box component="span" sx={{ ml: 0.6, fontSize: 11.5 }}>
+                      {count}
+                    </Box>
+                  )}
+                </>
+              }
+              onClick={() => onChange(key)}
+              sx={{
+                height: 40,
+                flexShrink: 0,
+                fontWeight: 700,
+                borderRadius: 99,
+                // && outranks the theme's own chip colors
+                '&&, &&:hover': {
+                  ...(active && key === null ? { color: '#ffffff', bgcolor: MC_COLORS.greenDark } : chipColors),
+                  ...(active && { boxShadow: `inset 0 0 0 2px ${MC_COLORS.greenDark}` }),
+                },
+              }}
+            />
+          );
+        })}
+      </Stack>
+
+      {dropdown && (
+        <>
+          <IconButton
+            aria-label="ดูตัวเลือกทั้งหมด"
+            aria-haspopup="menu"
+            aria-expanded={!!anchorEl}
+            aria-controls={anchorEl ? menuId : undefined}
+            onClick={(e) => setAnchorEl(e.currentTarget)}
             sx={{
-              height: 40,
+              width: 44,
+              height: 44,
               flexShrink: 0,
-              fontWeight: 700,
-              borderRadius: 99,
+              borderRadius: '12px',
+              color: MC_COLORS.greenDark,
               bgcolor: MC_COLORS.cardBg,
-              // && outranks the theme's own chip colors
-              ...(active && {
-                '&&, &&:hover': { color: '#ffffff', bgcolor: MC_COLORS.greenDark },
-              }),
+              border: `1px solid ${MC_COLORS.greenDark}`,
             }}
-          />
-        );
-      })}
+          >
+            <Iconify icon="eva:arrow-ios-downward-fill" />
+          </IconButton>
+          <Menu
+            id={menuId}
+            open={!!anchorEl}
+            anchorEl={anchorEl}
+            onClose={() => setAnchorEl(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            {options.map(({ key, label }) => (
+              <MenuItem
+                key={key ?? 'all'}
+                selected={key === value}
+                onClick={() => {
+                  setAnchorEl(null);
+                  onChange(key);
+                }}
+                sx={{ gap: 3, minHeight: 44, justifyContent: 'space-between' }}
+              >
+                {label}
+                {key === value && <Iconify icon="eva:checkmark-fill" width={18} />}
+              </MenuItem>
+            ))}
+          </Menu>
+        </>
+      )}
     </Stack>
   );
 }
