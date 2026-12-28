@@ -2,6 +2,7 @@
 
 import type { GridColDef } from '@mui/x-data-grid';
 import type { McToastMessage } from './toast-message';
+import type { IconifyName } from 'src/components/iconify';
 import type {
   StockReportRow,
   StockReportData,
@@ -32,6 +33,7 @@ import { Iconify } from 'src/components/iconify';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
 import { McToast } from './components/mc-toast';
+import { PillTabs } from './components/pill-tabs';
 import { McPageShell } from './components/mc-shell';
 import { reloadWithToast } from './toast-after-reload';
 import { SignaturePad } from './components/signature-pad';
@@ -58,6 +60,7 @@ import {
 // ----------------------------------------------------------------------
 
 type IssueMode = 'branch' | 'loan' | 'assembly';
+type PageTab = 'issue' | 'return' | 'report';
 type ReportTab = 'stock' | 'in' | 'out' | 'move';
 type ReportPeriod = 'day' | 'monthly' | 'years' | 'custom';
 
@@ -89,11 +92,17 @@ const DOC_STATUS_META: Record<
   draft: { label: 'ฉบับร่าง', color: MC_COLORS.textSecondary, tone: 'neutral' },
 };
 
-const REPORT_TABS: { key: ReportTab; label: string }[] = [
-  { key: 'stock', label: 'สต๊อกคงเหลือ' },
-  { key: 'in', label: 'รับเข้า' },
-  { key: 'out', label: 'จ่ายออก' },
-  { key: 'move', label: 'ความเคลื่อนไหว' },
+const PAGE_TABS: { key: PageTab; label: string; icon: IconifyName }[] = [
+  { key: 'issue', label: 'เบิกจ่าย', icon: 'mc:send' },
+  { key: 'return', label: 'คืน · รับกลับ', icon: 'mc:refresh' },
+  { key: 'report', label: 'รายงาน', icon: 'mc:file' },
+];
+
+const REPORT_TABS: { key: ReportTab; label: string; icon: IconifyName }[] = [
+  { key: 'stock', label: 'สต๊อกคงเหลือ', icon: 'mc:box' },
+  { key: 'in', label: 'รับเข้า', icon: 'mc:download' },
+  { key: 'out', label: 'จ่ายออก', icon: 'mc:upload' },
+  { key: 'move', label: 'ความเคลื่อนไหว', icon: 'mc:refresh' },
 ];
 
 const EMPTY_REPORT: StockReportData = {
@@ -166,16 +175,17 @@ export function BranchIssueView({
 
   const evidenceInputRef = useRef<HTMLInputElement>(null);
 
-  // On a phone the page is split into tabs, and the issue form into steps.
+  // The page is split into tabs; on a phone the issue form is also split into steps.
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
-  const [phoneTab, setPhoneTab] = useState<'issue' | 'return' | 'report'>('issue');
+  const [pageTab, setPageTab] = useState<PageTab>('issue');
   const [step, setStep] = useState(1);
   const [docPage, setDocPage] = useState(0);
   const [reportPage, setReportPage] = useState(0);
   const [evidenceUrls, setEvidenceUrls] = useState<string[]>([]);
   const showStep = (value: number) => !isPhone || step === value;
   // Hidden, not unmounted, so half-filled forms and signatures survive a tab change.
-  const tabSx = (tab: typeof phoneTab) => (isPhone && phoneTab !== tab ? { display: 'none' } : {});
+  // The document and report tables do mount with their tab: a DataGrid first drawn while hidden has no width.
+  const tabSx = (tab: PageTab) => (pageTab !== tab ? { display: 'none' } : {});
 
   useEffect(() => {
     const urls = evidenceFiles.map((file) => URL.createObjectURL(file));
@@ -227,7 +237,7 @@ export function BranchIssueView({
     if (!doc) return;
     setDocSearch(doc.docNo);
     setSelectedDocNo(doc.docNo);
-    setPhoneTab('return');
+    setPageTab('return');
   }, [focusDocId, data.docs]);
 
   const reportRange = useMemo(
@@ -725,19 +735,19 @@ export function BranchIssueView({
           : 'ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time'
       }
     >
-      {isPhone && (
-        <PhoneSegments
-          value={phoneTab}
-          options={[
-            { key: 'issue', label: 'เบิกจ่าย' },
-            { key: 'return', label: 'คืน · รับกลับ' },
-            { key: 'report', label: 'รายงาน' },
-          ]}
-          onChange={setPhoneTab}
+      {isPhone ? (
+        <PhoneSegments value={pageTab} options={PAGE_TABS} onChange={setPageTab} />
+      ) : (
+        <PillTabs
+          aria-label="เลือกงานเบิกจ่ายและคืน"
+          value={pageTab}
+          options={PAGE_TABS}
+          onChange={setPageTab}
+          sx={{ mb: 2.5 }}
         />
       )}
 
-      {isPhone && phoneTab === 'issue' && (
+      {isPhone && pageTab === 'issue' && (
         <Box sx={{ mb: 1.5, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }}>
           {ISSUE_STEPS.map((label, index) => {
             const value = index + 1;
@@ -1294,7 +1304,7 @@ export function BranchIssueView({
 
       </Box>
 
-      {isPhone && phoneTab === 'issue' && (
+      {isPhone && pageTab === 'issue' && (
         <Stack
           direction="row"
           spacing={1}
@@ -1410,21 +1420,23 @@ export function BranchIssueView({
           </Box>
         ) : (
           <Box sx={{ mt: 2, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden', '& .MuiDataGrid-row': { cursor: 'pointer' } }}>
-            <DataGrid
-              rows={filteredDocs}
-              columns={docColumns}
-              getRowId={(row) => row.id}
-              autoHeight
-              disableRowSelectionOnClick
-              onRowClick={(params) => setSelectedDocNo(params.row.docNo)}
-              showToolbar={false}
-              rowHeight={52}
-              columnHeaderHeight={44}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              sx={mcDataGridSx}
-              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีประวัติการเบิกอะไหล่' }}
-            />
+            {pageTab === 'return' && (
+              <DataGrid
+                rows={filteredDocs}
+                columns={docColumns}
+                getRowId={(row) => row.id}
+                autoHeight
+                disableRowSelectionOnClick
+                onRowClick={(params) => setSelectedDocNo(params.row.docNo)}
+                showToolbar={false}
+                rowHeight={52}
+                columnHeaderHeight={44}
+                pageSizeOptions={[10, 25, 50]}
+                initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+                sx={mcDataGridSx}
+                localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ยังไม่มีประวัติการเบิกอะไหล่' }}
+              />
+            )}
           </Box>
         )}
       </Box>
@@ -1443,34 +1455,8 @@ export function BranchIssueView({
           </Stack>
         </Stack>
 
-{!isPhone && (
-        <Stack direction="row" sx={{ bgcolor: '#f3f6f4' }}>
-          {REPORT_TABS.map((tab) => {
-            const active = reportTab === tab.key;
-            return (
-              <Box
-                key={tab.key}
-                onClick={() => setReportTab(tab.key)}
-                sx={{
-                  flex: 1,
-                  textAlign: 'center',
-                  py: 1.3,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  bgcolor: active ? MC_COLORS.greenDark : 'transparent',
-                  color: active ? '#ffffff' : MC_COLORS.textSecondary,
-                }}
-              >
-                {tab.label}
-              </Box>
-            );
-          })}
-        </Stack>
-)}
-
-        <Box sx={{ p: { xs: 1.75, sm: 2.5 }, pt: { xs: 0, sm: 2.5 } }}>
-          {isPhone && (
+        <Box sx={{ p: { xs: 1.75, sm: 2.5 }, pt: { xs: 0, sm: 0 } }}>
+          {isPhone ? (
             <>
               <PhoneSegments value={reportTab} options={REPORT_TABS} onChange={setReportTab} />
               <PhoneSegments
@@ -1484,6 +1470,14 @@ export function BranchIssueView({
                 onChange={setReportPeriod}
               />
             </>
+          ) : (
+            <PillTabs
+              aria-label="เลือกรายงาน"
+              value={reportTab}
+              options={REPORT_TABS}
+              onChange={setReportTab}
+              sx={{ mb: 2.5 }}
+            />
           )}
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} sx={{ mb: 2 }} flexWrap="wrap" useFlexGap>
 {!isPhone && (
@@ -1650,25 +1644,27 @@ export function BranchIssueView({
             </Box>
           ) : (
           <Box sx={{ borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, overflow: 'hidden' }}>
-            <DataGrid
-              rows={report.rows}
-              columns={reportTab === 'stock' ? stockReportColumns : movementReportColumns}
-              getRowId={(row) => row.key}
-              getRowClassName={() => 'mc-row-interactive'}
-              onRowClick={({ row }) => setSelectedPartCode(row.code)}
-              onCellKeyDown={({ row }, event) => {
-                if (event.key === 'Enter') setSelectedPartCode(row.code);
-              }}
-              autoHeight
-              disableRowSelectionOnClick
-              showToolbar={false}
-              rowHeight={52}
-              columnHeaderHeight={44}
-              pageSizeOptions={[10, 25, 50]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              sx={mcDataGridSx}
-              localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบข้อมูลในช่วงเวลาที่เลือก' }}
-            />
+            {pageTab === 'report' && (
+              <DataGrid
+                rows={report.rows}
+                columns={reportTab === 'stock' ? stockReportColumns : movementReportColumns}
+                getRowId={(row) => row.key}
+                getRowClassName={() => 'mc-row-interactive'}
+                onRowClick={({ row }) => setSelectedPartCode(row.code)}
+                onCellKeyDown={({ row }, event) => {
+                  if (event.key === 'Enter') setSelectedPartCode(row.code);
+                }}
+                autoHeight
+                disableRowSelectionOnClick
+                showToolbar={false}
+                rowHeight={52}
+                columnHeaderHeight={44}
+                pageSizeOptions={[10, 25, 50]}
+                initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+                sx={mcDataGridSx}
+                localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบข้อมูลในช่วงเวลาที่เลือก' }}
+              />
+            )}
           </Box>
           )}
         </Box>
