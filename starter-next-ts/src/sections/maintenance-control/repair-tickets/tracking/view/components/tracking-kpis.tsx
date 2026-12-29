@@ -4,6 +4,7 @@ import Grid from '@mui/material/Grid';
 
 import { isOpen } from '../../../shared/utils';
 import { McKpiTile } from '../../../../components/mc-ui';
+import { canHandleTickets } from '../../../../permissions';
 import { useMcCurrentUser } from '../../../../context/current-user-context';
 
 // ----------------------------------------------------------------------
@@ -28,14 +29,19 @@ export function TrackingKpis({ tickets, onCardClick }: Props) {
       hint: 'งาน',
       icon: 'solar:bill-list-bold-duotone' as const,
     },
-    {
-      scope: 'repairing' as const,
-      label: 'คิวใบงานของคุณ',
-      value: myQueue || 'ไม่มีงานค้าง',
-      hint: myQueue ? 'งาน' : 'งานของคุณปิดครบแล้ว',
-      icon: 'solar:clock-circle-bold' as const,
-      highlight: true,
-    },
+    // Only people who repair have a queue; for others it said "all closed" next to their open tickets.
+    ...(canHandleTickets(user)
+      ? [
+          {
+            scope: 'repairing' as const,
+            label: 'งานที่คุณรับซ่อม',
+            value: myQueue || 'ไม่มีงานค้าง',
+            hint: myQueue ? 'งาน' : 'งานที่รับซ่อมปิดครบแล้ว',
+            icon: 'solar:clock-circle-bold' as const,
+            highlight: true,
+          },
+        ]
+      : []),
     {
       scope: 'reported' as const,
       label: 'ใบงานของคุณที่ยังเปิด',
@@ -48,13 +54,13 @@ export function TrackingKpis({ tickets, onCardClick }: Props) {
   return (
     <Grid container spacing={2} sx={{ mb: 2 }}>
       {cards.map((card) => (
-        <Grid key={card.label} size={{ xs: 12, sm: 4 }}>
+        <Grid key={card.label} size={{ xs: 12, sm: 12 / cards.length }}>
           <McKpiTile
             label={card.label}
             value={card.value}
             hint={card.hint}
             icon={card.icon}
-            highlight={card.highlight}
+            highlight={'highlight' in card}
             onClick={() => onCardClick(card.scope)}
           />
         </Grid>

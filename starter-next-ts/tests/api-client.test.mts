@@ -70,3 +70,18 @@ test('apiFetch sends FormData without forcing a Content-Type header', async () =
     }
   );
 });
+
+test('apiFetch says in Thai that there is no connection', async () => {
+  await withFetch(
+    () => {
+      throw new TypeError('Failed to fetch');
+    },
+    async () => {
+      await assert.rejects(() => apiFetch('/api/spare-parts'), /^Error: เชื่อมต่อไม่ได้ กรุณา/);
+      await assert.rejects(
+        () => apiFetch('/api/tickets/1', { method: 'PATCH' }),
+        /ข้อมูลอาจยังไม่ถูกบันทึก/
+      );
+    }
+  );
+});

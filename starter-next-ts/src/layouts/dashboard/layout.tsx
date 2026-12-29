@@ -23,8 +23,8 @@ import { McToast } from 'src/sections/maintenance-control/components/mc-toast';
 import { McBrandBadge } from 'src/sections/maintenance-control/components/mc-shell';
 import { useIsMobile } from 'src/sections/maintenance-control/mobile/use-is-mobile';
 import { isMcMobileReadyPath } from 'src/sections/maintenance-control/mobile/mobile-routes';
+import { hasFullAccess, visibleMcMenu } from 'src/sections/maintenance-control/permissions';
 import { NewTicketModal } from 'src/sections/maintenance-control/components/new-ticket-modal';
-import { hasFullAccess, canAccessMcPath } from 'src/sections/maintenance-control/permissions';
 import { useMcCurrentUser } from 'src/sections/maintenance-control/context/current-user-context';
 import { NotificationsBell } from 'src/sections/maintenance-control/components/notifications-bell';
 import {
@@ -105,25 +105,20 @@ export function DashboardLayout({
           .filter((item) => !restrict || item.path === paths.dashboard.maintenanceControl.root)
           .map((item) => ({
             ...item,
-            children: item.children
-              ?.filter((child) => !restrict || canAccessMcPath(mcUser, child.path))
-              .map((child) =>
-                child.path === '#new-ticket'
-                  ? {
-                      ...child,
-                      onAction: () => {
-                        onClose();
-                        onOpenNewTicket();
-                      },
-                    }
-                  : {
-                      ...child,
-                      // Nested menus (e.g. tracking > cancel requests) follow the same rules.
-                      children: child.children?.filter(
-                        (grandchild) => !restrict || canAccessMcPath(mcUser, grandchild.path)
-                      ),
-                    }
-              ),
+            children: (restrict
+              ? visibleMcMenu(mcUser, item.children ?? [])
+              : item.children
+            )?.map((child) =>
+              child.path === '#new-ticket'
+                ? {
+                    ...child,
+                    onAction: () => {
+                      onClose();
+                      onOpenNewTicket();
+                    },
+                  }
+                : child
+            ),
           }))
           .filter((item) => !restrict || !item.children || item.children.length > 0),
       }))

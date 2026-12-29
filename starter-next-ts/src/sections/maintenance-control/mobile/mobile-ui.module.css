@@ -520,8 +520,9 @@
   overflow-x: auto;
   scroll-behavior: smooth;
   scrollbar-width: none;
-  margin: 0 -16px;
-  padding: 2px 16px 4px;
+  /* Same as the page padding on phones (mc-shell.tsx), or the page scrolls sideways. */
+  margin: 0 -12px;
+  padding: 2px 12px 4px;
 }
 
 .chips::-webkit-scrollbar {

@@ -219,7 +219,7 @@ export function RealtimeReportView({
     {
       title: 'รวมทั้งแผนกเทคนิค',
       pct: `${closedPercent}%`,
-      meta: `ทั้งหมด ${totalJobs} งาน · ปิดแล้ว ${closedJobsCount} · กำลังพล ${techCount + asrsCount} คน · คงค้าง ${totalJobs - closedJobsCount}`,
+      meta: `ทั้งหมด ${totalJobs} งาน · ปิดแล้ว ${closedJobsCount} · กำลังพล ${techCount + asrsCount} คน · คงค้าง ${inProgressCount}`,
       bg: '#fff9e6',
       border: MC_COLORS.yellowBorder,
       color: '#9c6e00',

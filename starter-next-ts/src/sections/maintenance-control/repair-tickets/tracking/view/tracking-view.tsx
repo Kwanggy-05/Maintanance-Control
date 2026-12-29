@@ -136,14 +136,19 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
         icon: 'solar:bill-list-bold-duotone',
         highlight: false,
       },
-      {
-        scope: 'repairing',
-        label: 'คิวงานของคุณ',
-        value: myQueue,
-        sub: myQueue ? 'งานในมือคุณ' : 'ปิดครบแล้ว',
-        icon: 'solar:clock-circle-bold',
-        highlight: true,
-      },
+      // Only people who repair have a queue, as on the desktop cards.
+      ...(canHandle
+        ? [
+            {
+              scope: 'repairing' as const,
+              label: 'งานที่คุณรับซ่อม',
+              value: myQueue,
+              sub: myQueue ? 'งานในมือคุณ' : 'ปิดครบแล้ว',
+              icon: 'solar:clock-circle-bold' as const,
+              highlight: true,
+            },
+          ]
+        : []),
       {
         scope: 'reported',
         label: 'ใบแจ้งของคุณที่ยังเปิด',
@@ -170,7 +175,10 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
           }
         />
 
-        <div className={s.kpiRow}>
+        <div
+          className={s.kpiRow}
+          style={{ gridTemplateColumns: `repeat(${kpis.length}, minmax(0, 1fr))` }}
+        >
           {kpis.map((kpi) => (
             <button
               key={kpi.label}

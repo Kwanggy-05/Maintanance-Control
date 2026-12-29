@@ -31,3 +31,14 @@ test('non-ticket or missing refs produce no link', () => {
   assert.equal(notificationHref({ refType: 'ticket', refId: null }), null);
   assert.equal(notificationHref({ refType: 'ticket', refId: '' }), null);
 });
+
+test('parts request notifications open the request page, not the ticket', () => {
+  assert.equal(
+    notificationHref({ type: 'material_request', refType: 'ticket', refId: '17' }),
+    '/dashboard/maintenance-control/material-request'
+  );
+  assert.equal(
+    notificationHref({ type: 'ticket_cancel_request', refType: 'ticket', refId: '17' }),
+    '/dashboard/maintenance-control/tracking?ticket=17'
+  );
+});

@@ -756,7 +756,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   label: 'ผู้แจ้ง / แผนก',
                   value: `${user?.fullName ?? '-'}${user?.department ? ` · ${user.department}` : ''}`,
                 },
-                { label: 'เบอร์โทร', value: user?.phone || '089-123-4567' },
+                { label: 'เบอร์โทร', value: user?.phone || '-' },
                 { label: 'วันที่แจ้ง (อัตโนมัติ)', value: nowText },
               ].map((item) => (
                 <Grid key={item.label} size={{ xs: 12, sm: 4 }}>

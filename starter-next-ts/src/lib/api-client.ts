@@ -1,9 +1,19 @@
 export async function apiFetch<T = unknown>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    ...init,
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...init,
+    });
+  } catch {
+    // No answer at all: the browser only says "Failed to fetch". What was sent may have arrived.
+    throw new Error(
+      (init?.method ?? 'GET') === 'GET'
+        ? 'เชื่อมต่อไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'
+        : 'เชื่อมต่อไม่ได้ ข้อมูลอาจยังไม่ถูกบันทึก กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'
+    );
+  }
 
   let data: unknown = null;
   try {

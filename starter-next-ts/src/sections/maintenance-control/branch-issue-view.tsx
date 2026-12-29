@@ -1309,7 +1309,7 @@ export function BranchIssueView({
           direction="row"
           spacing={1}
           sx={{
-            mx: -2,
+            mx: -1.5,
             mb: -2,
             p: 1.5,
             bottom: 0,

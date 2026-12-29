@@ -18,6 +18,7 @@ import Divider from '@mui/material/Divider';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import AlertTitle from '@mui/material/AlertTitle';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import Autocomplete from '@mui/material/Autocomplete';
@@ -392,6 +393,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const [closingFiles, setClosingFiles] = useState<File[]>([]);
   const [closingCameraOpen, setClosingCameraOpen] = useState(false);
   const [submitPassword, setSubmitPassword] = useState('');
+  const [closingErrorsShown, setClosingErrorsShown] = useState(false);
   const [repairStep, setRepairStep] = useState<RepairWizardStep>(1);
   const [expenseFormOpen, setExpenseFormOpen] = useState(false);
   const [expenseForm, setExpenseForm] = useState<ExpenseFormState>(EMPTY_EXPENSE_FORM);
@@ -403,6 +405,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   const [repairStatus, setRepairStatus] = useState<TicketStatus>(ticket?.status ?? 'accepted');
   const [partsCatalog, setPartsCatalog] = useState<SparePartItem[]>([]);
   const [partsLoading, setPartsLoading] = useState(false);
+  const [partsLoadFailed, setPartsLoadFailed] = useState(false);
+  const [partsLoadAttempt, setPartsLoadAttempt] = useState(0);
   const [partSearch, setPartSearch] = useState('');
   const [draftPartLines, setDraftPartLines] = useState<DraftPartLine[]>([]);
   const [partsBusy, setPartsBusy] = useState(false);
@@ -490,6 +494,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     );
     setPartsCatalog([]);
     setPartsLoading(false);
+    setPartsLoadFailed(false);
     setPartSearch('');
     setDraftPartLines(values.draftPartLines);
     setPartsBusy(false);
@@ -497,6 +502,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     setClosingFiles((draftKey && unsentClosingFiles.get(draftKey)) || []);
     setClosingCameraOpen(false);
     setSubmitPassword('');
+    setClosingErrorsShown(false);
     setWorkingWith(values.workingWith);
     setServiceReceiver(values.serviceReceiver);
     setTeamMembers([]);
@@ -592,16 +598,23 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     else unsentClosingFiles.set(draftKey, closingFiles);
   }, [ticket, draftKey, loadedTicketId, currentValuesJson, options, closingFiles]);
 
+  // The message stays in view, so it must not follow the user to a step it is not about.
+  useEffect(() => {
+    setError(null);
+  }, [repairStep, repairSubTab]);
+
   useEffect(() => {
     let cancelled = false;
     if (ticketId && repairSubTab === 'parts' && canWorkRepair) {
       setPartsLoading(true);
+      setPartsLoadFailed(false);
       fetchSpareParts()
         .then((list) => {
           if (!cancelled) setPartsCatalog(list);
         })
         .catch((err) => {
           if (!cancelled) {
+            setPartsLoadFailed(true);
             setError(err instanceof Error ? err.message : 'โหลดรายการอะไหล่ไม่สำเร็จ');
           }
         })
@@ -612,7 +625,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [ticketId, repairSubTab, canWorkRepair]);
+  }, [ticketId, repairSubTab, canWorkRepair, partsLoadAttempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -714,8 +727,9 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
   );
   const hasTechnician = Boolean(ticket.technicianName && ticket.technicianName !== '-');
   const technicianDisplay = hasTechnician ? ticket.technicianName : 'ยังไม่มีผู้รับงาน';
+  // Nobody has closed a ticket that is still open, even after a rejected inspection.
   const closerName =
-    ticket.closerName || (ticket.technicianName !== '-' ? ticket.technicianName : '') || '-';
+    ticket.closerName || (ticket.status === 'closed' && hasTechnician && technicianDisplay) || '-';
   const lastUpdatedBy =
     ticket.closerName || (ticket.technicianName !== '-' ? ticket.technicianName : '') || '-';
   const lastUpdatedAt = ticket.closedAt || ticket.acceptedAt || ticket.createdAt;
@@ -1054,12 +1068,16 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       );
       return;
     }
-    if (!hasClosingPhoto) {
-      setError('กรุณาแนบรูปหลังซ่อมอย่างน้อย 1 รูปก่อนส่งตรวจรับ');
-      return;
-    }
-    if (!submitPassword) {
-      setError('กรุณากรอกรหัสผ่านบัญชีของคุณ');
+    if (!hasClosingPhoto || !submitPassword) {
+      setClosingErrorsShown(true);
+      setError(
+        [
+          !hasClosingPhoto && 'กรุณาแนบรูปหลังซ่อมอย่างน้อย 1 รูปก่อนส่งตรวจรับ',
+          !submitPassword && 'กรุณากรอกรหัสผ่านบัญชีของคุณ',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      );
       return;
     }
     setWizardBusy(true);
@@ -1076,6 +1094,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
       }
       setClosingFiles([]);
       setSubmitPassword('');
+      setClosingErrorsShown(false);
       setRepairDetailFields(EMPTY_REPAIR_DETAIL_FIELDS);
       setRepairErrorsShown(false);
       setRepairSubTab('details');
@@ -1742,7 +1761,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               </Typography>
             </Box>
 
-            {error && <Alert severity="error">{error}</Alert>}
+            {isOpenTicket && ticket.inspectionResult === 'rejected' && (
+              <Alert severity="error" sx={{ overflowWrap: 'anywhere' }}>
+                <AlertTitle sx={{ fontWeight: 700 }}>ตรวจรับไม่ผ่าน</AlertTitle>
+                เหตุผล: {ticket.inspectionNote || '-'}
+              </Alert>
+            )}
 
             {/* Sign to accept job */}
             {isOpenTicket && ticket.status === 'waiting' && canAccept && (
@@ -2569,10 +2593,25 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                               >
                                 {partsLoading
                                   ? 'กำลังโหลดรายการอะไหล่...'
-                                  : `แสดง ${visibleParts.length} จาก ${filteredParts.length} รายการ`}
+                                  : partsLoadFailed
+                                    ? 'โหลดรายการอะไหล่ไม่สำเร็จ'
+                                    : `แสดง ${visibleParts.length} จาก ${filteredParts.length} รายการ`}
                               </Typography>
 
-                              {!partsLoading && filteredParts.length === 0 && (
+                              {partsLoadFailed && (
+                                <Button
+                                  size="small"
+                                  onClick={() => {
+                                    setError(null);
+                                    setPartsLoadAttempt((n) => n + 1);
+                                  }}
+                                  sx={{ ...mcOutlinedBtnSx, mt: 1 }}
+                                >
+                                  โหลดอีกครั้ง
+                                </Button>
+                              )}
+
+                              {!partsLoading && !partsLoadFailed && filteredParts.length === 0 && (
                                 <Typography
                                   sx={{
                                     mt: 1,
@@ -3348,19 +3387,6 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                         </Alert>
                       )}
 
-                      <Button
-                        fullWidth
-                        onClick={handleSubmitToReporter}
-                        disabled={wizardBusy || !canWorkRepair}
-                        sx={{
-                          ...repairOrangeBtnSx,
-                          py: { xs: 1.3, md: 1.35 },
-                          mb: 1.75,
-                        }}
-                      >
-                        {wizardBusy ? 'กำลังส่ง...' : 'ปิดงานและส่งให้ผู้แจ้งตรวจรับ'}
-                      </Button>
-
                       <input
                         ref={closingGalleryRef}
                         type="file"
@@ -3377,7 +3403,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           p: { xs: 1.25, md: 1.5 },
                           borderRadius: '10px',
                           bgcolor: '#ffffff',
-                          border: '1.5px dashed #b7c9be',
+                          border: `1.5px dashed ${closingErrorsShown && !hasClosingPhoto ? '#b42318' : '#b7c9be'}`,
                         }}
                       >
                         <Box
@@ -3396,7 +3422,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                         </Box>
                         <Box sx={{ minWidth: 0 }}>
                           <Typography
-                            sx={{ fontSize: 14.5, fontWeight: 700, color: '#192e22' }}
+                            sx={{
+                              fontSize: 14.5,
+                              fontWeight: 700,
+                              color: closingErrorsShown && !hasClosingPhoto ? '#b42318' : '#192e22',
+                            }}
                           >
                             {closingFiles.length > 0
                               ? `แนบรูปแล้ว ${closingFiles.length} รูป`
@@ -3584,6 +3614,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                         value={submitPassword}
                         disabled={!canWorkRepair || wizardBusy}
                         onChange={(e) => setSubmitPassword(e.target.value)}
+                        error={closingErrorsShown && !submitPassword}
+                        helperText={
+                          closingErrorsShown && !submitPassword
+                            ? 'กรุณากรอกรหัสผ่านบัญชีของคุณ'
+                            : undefined
+                        }
                         sx={{
                           '& .MuiOutlinedInput-root': {
                             bgcolor: '#ffffff',
@@ -3592,10 +3628,24 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             '& fieldset': { borderColor: '#c5d3cb' },
                             '&:hover fieldset': { borderColor: '#9fb9ac' },
                             '&.Mui-focused fieldset': { borderColor: MC_COLORS.greenPrimary },
+                            '&.Mui-error fieldset': { borderColor: '#b42318' },
                             '& input': { py: 1.25, px: 1.5 },
                           },
                         }}
                       />
+
+                      <Button
+                        fullWidth
+                        onClick={handleSubmitToReporter}
+                        disabled={wizardBusy || !canWorkRepair}
+                        sx={{
+                          ...repairOrangeBtnSx,
+                          py: { xs: 1.3, md: 1.35 },
+                          mt: 1.75,
+                        }}
+                      >
+                        {wizardBusy ? 'กำลังส่ง...' : 'ปิดงานและส่งให้ผู้แจ้งตรวจรับ'}
+                      </Button>
                     </>
                   )}
                 </Box>
@@ -4865,7 +4915,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                     )}
                     {ticket.inspectionNote && (
                       <Typography sx={{ fontSize: 13, color: MC_COLORS.textPrimary, mt: 0.75 }}>
-                        หมายเหตุ: {ticket.inspectionNote}
+                        {ticket.inspectionResult === 'rejected' ? 'เหตุผลที่ไม่ผ่าน' : 'หมายเหตุ'}:{' '}
+                        {ticket.inspectionNote}
                       </Typography>
                     )}
                     {ticket.reporterSignatureUrl && (
@@ -4876,7 +4927,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                         sx={{
                           display: 'block',
                           mt: 1.25,
-                          maxWidth: 320,
+                          maxWidth: 'min(320px, 100%)',
                           maxHeight: 110,
                           objectFit: 'contain',
                           border: `1px solid ${MC_COLORS.cardBorder}`,
@@ -4908,6 +4959,22 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
             </Box>
           </Stack>
         </Box>
+
+        {/* Below the scrolling part, so it is in view wherever the pressed button is */}
+        {error && (
+          <Alert
+            severity="error"
+            onClose={() => setError(null)}
+            sx={{
+              flexShrink: 0,
+              borderRadius: 0,
+              borderTop: `1px solid ${MC_COLORS.overdueBorder}`,
+              pb: 'calc(6px + env(safe-area-inset-bottom))',
+            }}
+          >
+            {error}
+          </Alert>
+        )}
       </Drawer>
       <CameraCaptureModal
         open={closingCameraOpen}

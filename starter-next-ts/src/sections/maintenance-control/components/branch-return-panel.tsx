@@ -903,7 +903,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             ไม่พบเอกสารที่ค้นหา
           </Typography>
         )}
-        <Stack direction="row" spacing={1} sx={{ mx: -2, px: 2, pb: 0.5, overflowX: 'auto', scrollbarWidth: 'none' }}>
+        <Stack direction="row" spacing={1} sx={{ mx: -1.5, px: 1.5, pb: 0.5, overflowX: 'auto', scrollbarWidth: 'none' }}>
           {docCards.slice(0, PHONE_DOC_LIMIT).map((doc) => {
             const active = doc.docNo === selectedDocNo;
             const value = primaryReturnAction(doc);

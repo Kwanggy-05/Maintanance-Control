@@ -297,7 +297,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
                       {severity}
                     </Typography>
                     <Typography sx={{ fontSize: 10, fontWeight: 600 }}>
-                      {t.durationHours} ชม.
+                      {t.durationText}
                     </Typography>
                   </Box>
                 </Stack>

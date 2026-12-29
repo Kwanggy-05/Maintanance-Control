@@ -6,6 +6,7 @@ import {
   mcPageRoles,
   canIssueBranch,
   canAssignTickets,
+  visibleMcMenu,
   canAccessMcPath,
   canHandleTickets,
   hasFullAccess,
@@ -212,4 +213,20 @@ test('missing user has no access', () => {
   assert.equal(canAssignTickets(null), false);
   assert.equal(canHandleTickets(null), false);
   assert.equal(canAccessMcPath(null, '/dashboard/maintenance-control'), false);
+});
+
+test('a menu group shows when the user may open at least one page in it', () => {
+  const root = '/dashboard/maintenance-control';
+  const stock = {
+    path: `${root}/spare-parts`,
+    children: [{ path: `${root}/spare-parts` }, { path: `${root}/branch-issue` }],
+  };
+  const settings = { path: `${root}/settings`, children: [{ path: `${root}/members` }] };
+
+  // A technician may not open the stock page, so the group links to branch issue instead.
+  assert.deepEqual(visibleMcMenu(technician as any, [stock, settings]), [
+    { path: `${root}/branch-issue`, children: [{ path: `${root}/branch-issue` }] },
+  ]);
+  assert.deepEqual(visibleMcMenu(supervisor as any, [stock, settings]), []);
+  assert.deepEqual(visibleMcMenu(admin as any, [stock, settings]), [stock, settings]);
 });

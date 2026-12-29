@@ -166,3 +166,20 @@ export function canAccessMcPath(user: RoleUser | null | undefined, path: string)
   if (!role) return false;
   return mcPageRoles(path).includes(role);
 }
+
+type MenuItem = { path: string; children?: MenuItem[] };
+
+/** The menu without the pages this user may not open, and without groups that end up empty. */
+export function visibleMcMenu<T extends MenuItem>(
+  user: RoleUser | null | undefined,
+  items: T[]
+): T[] {
+  return items.flatMap((item) => {
+    if (!item.children) return canAccessMcPath(user, item.path) ? [item] : [];
+    const children = visibleMcMenu(user, item.children);
+    if (children.length === 0) return [];
+    // A group links to its own first page, which this user may not be allowed to open.
+    const path = canAccessMcPath(user, item.path) ? item.path : children[0].path;
+    return [{ ...item, path, children }];
+  });
+}
