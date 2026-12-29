@@ -6,9 +6,12 @@ import { RealtimeReportView } from 'src/sections/maintenance-control/realtime-re
 import {
   getJobReport,
   getAppSetting,
-  getRealtimeReport,
   requirePageAccess,
 } from 'src/sections/maintenance-control/api-server';
+import {
+  jobReportQuery,
+  defaultReportFilters,
+} from 'src/sections/maintenance-control/report-export/report-format';
 
 // ----------------------------------------------------------------------
 
@@ -16,24 +19,16 @@ export const metadata = { title: `รายงาน Real-time | Maintenance Con
 
 export default async function Page() {
   await requirePageAccess(paths.dashboard.maintenanceControl.realtimeReport);
-  // This month in Thailand, as 2026-12.
-  const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' })
-    .format(new Date())
-    .slice(0, 7);
-  const [live, jobs, manpower] = await Promise.all([
-    getRealtimeReport(month),
-    getJobReport(),
-    getAppSetting<{ techCount: number; asrsCount: number }>('manpower', {
-      techCount: 2,
-      asrsCount: 2,
-    }),
-  ]);
+  // Today in Thailand, as 2026-12-31.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+  const { techCount, asrsCount } = await getAppSetting('manpower', { techCount: 2, asrsCount: 2 });
+  const filters = defaultReportFilters(today);
+  const report = await getJobReport({ ...jobReportQuery(filters), techCount, asrsCount });
   return (
     <RealtimeReportView
-      initialMonth={month}
-      initialLive={live}
-      initialJobs={jobs}
-      initialManpower={manpower}
+      initialFilters={filters}
+      initialReport={report}
+      initialManpower={{ techCount, asrsCount }}
     />
   );
 }

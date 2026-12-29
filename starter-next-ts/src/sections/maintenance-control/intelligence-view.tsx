@@ -294,7 +294,7 @@ export function IntelligenceView({ data }: { data: IntelligenceData }) {
   return (
     <McPageShell
       title="Maintenance Intelligence"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
+      subtitle="วิเคราะห์ Breakdown ซ้ำและอายุการใช้งานเครื่องจักร"
     >
       {/* 4 KPI cards matching 20.png */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>

@@ -1,6 +1,7 @@
 'use client';
 
 import type { NotificationItem } from '../types';
+import type { McToastMessage } from '../toast-message';
 
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
@@ -16,16 +17,21 @@ import IconButton from '@mui/material/IconButton';
 
 import { Iconify } from 'src/components/iconify';
 
+import { McToast } from './mc-toast';
 import { MC_COLORS } from '../theme';
+import { toastError } from '../toast-message';
 import { notificationHref } from '../notifications-utils';
 import { getMyNotifications, markNotificationRead, markAllNotificationsRead } from '../api-client';
 
 // ----------------------------------------------------------------------
 
+const READ_FAILED = 'ทำเครื่องหมายว่าอ่านแล้วไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+
 export function NotificationsBell() {
   const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notifAnchor, setNotifAnchor] = useState<HTMLElement | null>(null);
+  const [toast, setToast] = useState<McToastMessage | null>(null);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -48,17 +54,30 @@ export function NotificationsBell() {
   };
 
   const handleReadAll = async () => {
-    const res = await markAllNotificationsRead();
-    if (res.ok) {
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    try {
+      const res = await markAllNotificationsRead();
+      if (res.ok) {
+        setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      } else {
+        setToast(toastError(res.error));
+      }
+    } catch {
+      setToast(toastError(READ_FAILED));
     }
   };
 
   const handleNotificationClick = async (item: NotificationItem) => {
     if (!item.read) {
-      const res = await markNotificationRead(item.id);
-      if (res.ok) {
-        setNotifications((prev) => prev.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
+      try {
+        const res = await markNotificationRead(item.id);
+        if (res.ok) {
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
+          );
+        }
+      } catch {
+        // It stays unread, which is no reason to keep the user from opening it.
+        setToast(toastError(READ_FAILED));
       }
     }
 
@@ -132,6 +151,8 @@ export function NotificationsBell() {
           )}
         </Stack>
       </Popover>
+
+      <McToast message={toast} onClose={() => setToast(null)} />
     </>
   );
 }

@@ -11,7 +11,7 @@ import {
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `ตั้งค่าระบบ | Maintenance Control - ${CONFIG.appName}` };
+export const metadata = { title: `ข้อมูลระบบ | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page() {
   await requireAdminPage();

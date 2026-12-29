@@ -1,6 +1,6 @@
-// ----------------------------------------------------------------------
+import type { SparePartPriceMode } from './types';
 
-export type SparePartPriceMode = 'excl' | 'incl';
+// ----------------------------------------------------------------------
 
 export const DEFAULT_STORAGE_LOCATION = 'คลังพื้นห้องเทคนิค';
 

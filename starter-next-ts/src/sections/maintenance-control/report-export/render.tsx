@@ -7,12 +7,6 @@ import { createRoot } from 'react-dom/client';
 
 // ----------------------------------------------------------------------
 
-function nextFrame() {
-  return new Promise<void>((resolve) => {
-    requestAnimationFrame(() => resolve());
-  });
-}
-
 function triggerDownload(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -25,6 +19,10 @@ function triggerDownload(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Draws a document out of sight. It never waits for an animation frame: browsers stop those in
+ * a tab that is not in view, and an export has to finish when the user looks at another tab.
+ */
 export async function mountHidden(element: ReactElement, width: number) {
   const container = document.createElement('div');
   Object.assign(container.style, {
@@ -59,8 +57,6 @@ export async function mountHidden(element: ReactElement, width: number) {
     )
   );
   await Promise.all(images.map((img) => img.decode?.().catch(() => {}) ?? Promise.resolve()));
-  await nextFrame();
-  await nextFrame();
 
   let cleaned = false;
   const cleanup = () => {
@@ -92,23 +88,61 @@ export async function downloadPdfFromRoot(root: HTMLElement, fileName: string) {
   const pages = Array.from(root.querySelectorAll<HTMLElement>('[data-pdf-page]'));
   if (!pages.length) throw new Error('ไม่พบหน้าเอกสาร PDF');
 
-  const [{ domToPng }, { jsPDF }] = await Promise.all([
+  const [{ domToJpeg }, { jsPDF }] = await Promise.all([
     import('modern-screenshot'),
     import('jspdf'),
   ]);
 
   const pdf = new jsPDF({ unit: 'pt', format: 'letter', orientation: 'portrait' });
   for (let i = 0; i < pages.length; i += 1) {
-    const dataUrl = await domToPng(pages[i], {
+    // JPEG: pages carry photos, which would make a PNG many times larger.
+    const dataUrl = await domToJpeg(pages[i], {
       width: 1275,
       height: 1650,
-      scale: 1,
+      scale: 1.5,
+      quality: 0.88,
       backgroundColor: '#ffffff',
     });
     if (i > 0) pdf.addPage();
-    pdf.addImage(dataUrl, 'PNG', 0, 0, 612, 792, undefined, 'FAST');
+    pdf.addImage(dataUrl, 'JPEG', 0, 0, 612, 792);
   }
-  pdf.save(fileName);
+  triggerDownload(pdf.output('blob'), fileName);
+}
+
+/** The longest side of a photo in a document, in pixels. */
+const THUMBNAIL_SIZE = 480;
+
+async function thumbnail(url: string) {
+  const res = await fetch(url, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`โหลดรูปไม่สำเร็จ (${res.status})`);
+  const bitmap = await createImageBitmap(await res.blob());
+  const scale = Math.min(1, THUMBNAIL_SIZE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+/**
+ * Small copies of photos, by their address. Phone photos at full size would fill the memory
+ * of the browser. One that cannot be read is left out, so it does not stop the whole document.
+ */
+export async function loadThumbnails(urls: string[]): Promise<Map<string, string>> {
+  const thumbnails = new Map<string, string>();
+  const queue = [...new Set(urls)];
+  const worker = async () => {
+    for (let url = queue.shift(); url; url = queue.shift()) {
+      try {
+        thumbnails.set(url, await thumbnail(url));
+      } catch {
+        // Shown in the document as a photo that could not be opened.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return thumbnails;
 }
 
 export function downloadTextFile(text: string, fileName: string) {

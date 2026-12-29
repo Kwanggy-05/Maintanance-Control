@@ -6,13 +6,33 @@ import type { RepairTicket } from '../mock-data';
 
 // ----------------------------------------------------------------------
 
-export const CATEGORY_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#eab308', '#8b5cf6', '#ef4444'];
+// Eight colors that stay apart for color-blind readers too. Each category keeps its own, so
+// filtering or a change in the ranking never repaints it.
+const CATEGORY_COLORS: Record<string, string> = {
+  งานซ่อมบำรุง: '#257de0',
+  งานไอที: '#f47230',
+  'งานซ่อม ASRS': '#00b894',
+  งานไฟฟ้า: '#f2a600',
+  งานสาธารณูปโภค: '#ee7fac',
+  งานซ่อมบำรุงทั่วไป: '#008a17',
+  'งาน PM ASRS': '#6a4ce2',
+};
+const NEW_CATEGORY_COLOR = '#ec4647';
+const OTHER_CATEGORY_COLOR = '#7f9288';
 
-/** Gives each category its chart color, by position. */
-export function withCategoryColors<T extends object>(categories: T[]): (T & { color: string })[] {
-  return categories.map((category, idx) => ({
+/** Gives each category its chart color. One added later gets the last color, further ones gray. */
+export function withCategoryColors<T extends { name: string }>(
+  categories: T[]
+): (T & { color: string })[] {
+  const added = categories
+    .map(({ name }) => name)
+    .filter((name) => !(name in CATEGORY_COLORS))
+    .sort();
+  return categories.map((category) => ({
     ...category,
-    color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
+    color:
+      CATEGORY_COLORS[category.name] ??
+      (category.name === added[0] ? NEW_CATEGORY_COLOR : OTHER_CATEGORY_COLOR),
   }));
 }
 
@@ -68,6 +88,123 @@ export function formatFileTimestamp(date: Date) {
   return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}-${pad2(date.getHours())}${pad2(date.getMinutes())}`;
 }
 
+// ---------------------------------------------------------------- filters
+
+export type ReportPeriod = 'all' | 'daily' | 'monthly' | 'yearly' | 'range';
+
+/** The one set of filters of the Real-time report. The screen and every file follow it. */
+export type ReportFilters = {
+  period: ReportPeriod;
+  /** YYYY-MM-DD */
+  date: string;
+  /** YYYY-MM */
+  month: string;
+  /** YYYY, not in the Buddhist era. */
+  year: string;
+  from: string;
+  to: string;
+  section: ReportSection;
+  status: 'all' | RepairTicket['status'];
+  category: string;
+};
+
+export const REPORT_PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
+  { value: 'monthly', label: 'รายเดือน' },
+  { value: 'daily', label: 'รายวัน' },
+  { value: 'yearly', label: 'รายปี' },
+  { value: 'range', label: 'ช่วงวันที่' },
+  { value: 'all', label: 'ทุกช่วงเวลา' },
+];
+
+/** This month, everything included. `today` is YYYY-MM-DD in Thai time. */
+export function defaultReportFilters(today: string): ReportFilters {
+  return {
+    period: 'monthly',
+    date: today,
+    month: today.slice(0, 7),
+    year: today.slice(0, 4),
+    from: '',
+    to: '',
+    section: 'all',
+    status: 'all',
+    category: 'all',
+  };
+}
+
+/** The filters as the backend reads them, without the fields of the other periods. */
+export function jobReportQuery(filters: ReportFilters): Record<string, string> {
+  const { period, date, month, year, from, to, section, status, category } = filters;
+  const dates = {
+    all: {},
+    daily: { date },
+    monthly: { month },
+    yearly: { year },
+    range: { from, to },
+  };
+  return { period, ...dates[period], section, status, category };
+}
+
+const thaiDate = (isoDate: string) => {
+  const [year, month, day] = isoDate.split('-');
+  return isoDate ? `${day}/${month}/${Number(year) + 543}` : '...';
+};
+
+/**
+ * Says exactly which tickets are counted: only those reported in the period, not the work still
+ * open from before it (datesOf in the backend's reports/calculations.ts).
+ */
+export function periodText(filters: ReportFilters): string {
+  switch (filters.period) {
+    case 'daily':
+      return filters.date ? `งานที่แจ้งวันที่ ${thaiDate(filters.date)}` : 'ยังไม่ได้เลือกวันที่';
+    case 'monthly':
+      return filters.month
+        ? `งานที่แจ้งในเดือน ${formatThaiMonth(filters.month)}`
+        : 'ยังไม่ได้เลือกเดือน';
+    case 'yearly':
+      return `งานที่แจ้งในปี ${Number(filters.year) + 543}`;
+    case 'range':
+      return filters.from || filters.to
+        ? `งานที่แจ้งวันที่ ${thaiDate(filters.from)} – ${thaiDate(filters.to)}`
+        : 'ทุกช่วงเวลา';
+    default:
+      return 'ทุกช่วงเวลา';
+  }
+}
+
+export const sectionText = (section: ReportSection) =>
+  REPORT_SECTION_OPTIONS.find((option) => option.value === section)?.label ?? '';
+
+/** Every filter in use, for the heading of a document. */
+export function filterText(filters: ReportFilters): string {
+  return [
+    periodText(filters),
+    sectionText(filters.section),
+    filters.status !== 'all' && `สถานะ${STATUS_LABELS[filters.status]}`,
+    filters.category !== 'all' && filters.category,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+// ---------------------------------------------------------------- documents
+
+/** Fills pages from the top; an item that no longer fits starts the next page. */
+export function paginate<T>(items: T[], heightOf: (item: T) => number, pageHeight: number): T[][] {
+  const pages: T[][] = [];
+  let used = 0;
+  for (const item of items) {
+    const height = heightOf(item);
+    if (!pages.length || used + height > pageHeight) {
+      pages.push([]);
+      used = 0;
+    }
+    pages[pages.length - 1].push(item);
+    used += height;
+  }
+  return pages;
+}
+
 // ----------------------------------------------------------------------
 
 const EXCEL_HEADER = [
@@ -107,4 +244,9 @@ export function buildExcelRows(tickets: RepairTicket[]): (string | number)[][] {
       t.durationHours,
     ]),
   ];
+}
+
+/** 50 -> '50', 33.333 -> '33.3' */
+export function pctText(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }

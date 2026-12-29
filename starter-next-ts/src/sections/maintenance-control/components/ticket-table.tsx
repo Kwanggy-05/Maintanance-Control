@@ -10,7 +10,7 @@ import { DataGrid } from '@mui/x-data-grid';
 import Typography from '@mui/material/Typography';
 
 import { StatusPill } from './status-legend';
-import { isOpen } from '../repair-tickets/shared/utils';
+import { ticketAction } from '../repair-tickets/shared/utils';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { canAssignTickets, canHandleTickets } from '../permissions';
 import {
@@ -27,16 +27,6 @@ const compactGridSx = {
   ...mcDataGridSx,
   '& .MuiDataGrid-columnHeaders .MuiDataGrid-columnHeader': { px: 1 },
   '& .MuiDataGrid-row .MuiDataGrid-cell': { px: 1, py: 0.5 },
-};
-
-// ตัดที่ 2 บรรทัด (DataGrid ตั้ง white-space: nowrap ไว้ที่ cell จึงต้องเปิดให้ขึ้นบรรทัดใหม่เอง)
-const clampTwoLines = {
-  display: '-webkit-box',
-  WebkitLineClamp: 2,
-  WebkitBoxOrient: 'vertical',
-  overflow: 'hidden',
-  whiteSpace: 'normal',
-  overflowWrap: 'anywhere',
 };
 
 type TicketTableProps = {
@@ -127,13 +117,13 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
           <Typography
+            noWrap
             title={row.reporterName}
             sx={{
               fontWeight: 700,
               fontSize: 13,
               lineHeight: 1.3,
               color: MC_COLORS.textPrimary,
-              ...clampTwoLines,
             }}
           >
             {row.reporterName}
@@ -174,13 +164,14 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
           </Box>
           <Typography
             variant="caption"
+            noWrap
             title={row.section}
             sx={{
+              display: 'block',
               color: MC_COLORS.textSecondary,
               mt: 0.25,
               fontSize: 11.5,
               lineHeight: 1.3,
-              ...clampTwoLines,
             }}
           >
             {row.section}
@@ -216,12 +207,13 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
       minWidth: 100,
       renderCell: ({ row }) => (
         <Typography
+          noWrap
           title={row.location || '-'}
           sx={{
             fontSize: 12.5,
             lineHeight: 1.4,
             color: MC_COLORS.textSecondary,
-            ...clampTwoLines,
+            width: '100%',
           }}
         >
           {row.location || '-'}
@@ -266,8 +258,8 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
       filterable: false,
       disableColumnMenu: true,
       renderCell: ({ row }) => {
-        const canAct = isOpen(row) && (canHandle || canAssign);
-        return canAct ? (
+        const action = ticketAction(row, { canHandle, canAssign });
+        return action ? (
           <Button
             size="small"
             onClick={(e) => {
@@ -287,7 +279,7 @@ export function McTicketTable({ tickets, onAction }: TicketTableProps) {
               '&:hover': { bgcolor: '#ffefc2' },
             }}
           >
-            {canHandle ? (row.status === 'waiting' ? 'รับงาน' : 'อัปเดตงาน') : 'มอบหมาย'}
+            {action}
           </Button>
         ) : (
           <Button

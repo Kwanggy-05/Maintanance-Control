@@ -13,7 +13,6 @@ import Alert from '@mui/material/Alert';
 import { useTheme } from '@mui/material/styles';
 import { iconButtonClasses } from '@mui/material/IconButton';
 
-import { paths } from 'src/routes/paths';
 import { usePathname } from 'src/routes/hooks';
 
 import { Logo } from 'src/components/logo';
@@ -43,9 +42,9 @@ import { Searchbar } from '../components/searchbar';
 import { MenuButton } from '../components/menu-button';
 import { AccountDrawer } from '../components/account-drawer';
 import { SettingsButton } from '../components/settings-button';
-import { navData as dashboardNavData } from '../nav-config-dashboard';
 import { dashboardLayoutVars, dashboardNavColorVars } from './css-vars';
 import { MainSection, layoutClasses, HeaderSection, LayoutSection } from '../core';
+import { NEW_TICKET_PATH, navData as dashboardNavData } from '../nav-config-dashboard';
 
 // ----------------------------------------------------------------------
 
@@ -101,28 +100,22 @@ export function DashboardLayout({
     return rawNavData
       .map((section) => ({
         ...section,
-        items: section.items
-          .filter((item) => !restrict || item.path === paths.dashboard.maintenanceControl.root)
-          .map((item) => ({
-            ...item,
-            children: (restrict
-              ? visibleMcMenu(mcUser, item.children ?? [])
-              : item.children
-            )?.map((child) =>
-              child.path === '#new-ticket'
-                ? {
-                    ...child,
-                    onAction: () => {
-                      onClose();
-                      onOpenNewTicket();
-                    },
-                  }
-                : child
-            ),
-          }))
-          .filter((item) => !restrict || !item.children || item.children.length > 0),
+        items: (restrict ? visibleMcMenu(mcUser, section.items) : section.items).map((item) => ({
+          ...item,
+          children: item.children?.map((child) =>
+            child.path === NEW_TICKET_PATH
+              ? {
+                  ...child,
+                  onAction: () => {
+                    onClose();
+                    onOpenNewTicket();
+                  },
+                }
+              : child
+          ),
+        })),
       }))
-      .filter((section) => !restrict || section.items.length > 0);
+      .filter((section) => section.items.length > 0);
   }, [rawNavData, onClose, onOpenNewTicket, mcUser, fullAccess]);
 
   const isNavMini = settings.state.navLayout === 'mini';
@@ -255,7 +248,11 @@ export function DashboardLayout({
       cssVars={navVars.section}
       checkPermissions={canDisplayItemByRole}
       slots={{
-        topArea: (
+        topArea: isNavMini ? (
+          <Box sx={{ px: 1.5, pt: 2.75, pb: 1.5, '& img': { width: 1 } }}>
+            <McBrandBadge compact />
+          </Box>
+        ) : (
           <Box sx={{ px: 2, pt: 2.25, pb: 1 }}>
             <McBrandBadge />
           </Box>

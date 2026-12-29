@@ -179,8 +179,6 @@ export type BranchIssueInitialData = {
 // Types moved from actions.ts (payload shapes used by client wrappers)
 // ----------------------------------------------------------------------
 
-export type ActionResult<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string };
-
 export type TicketFormOptions = {
   categories: { id: string; code: string; name: string }[];
   zones: { id: string; code: string; name: string }[];
@@ -202,8 +200,8 @@ export type KpiStats = {
   closed: number;
   pending: number;
   cancelled: number;
+  /** Closed out of everything not cancelled, in percent. */
   closeRate: number;
-  completionRate: number;
 };
 
 export type CategoryStat = {
@@ -259,22 +257,14 @@ export type TvReport = {
   days: { date: string; received: number; closed: number }[];
 };
 
-export type RealtimeReport = {
-  total: number;
-  inProgress: number;
-  inProgressPercent: number;
-  closed: number;
-  closedPercent: number;
-  categories: { name: string; count: number; percent: number }[];
-  sections: SectionProgress[];
-  lineText: string;
-};
-
 export type JobReport = {
   tickets: RepairTicket[];
   kpi: KpiStats;
   categories: CategoryStat[];
   sections: SectionStat[];
+  /** Every category in use, whatever the filters. */
+  categoryNames: string[];
+  lineText: string;
 };
 
 export type MonthlySummary = {
@@ -312,7 +302,7 @@ export type HistoryReport = {
   costs: { parts: number; vat: number; extra: number; total: number };
   frequentCategories: { name: string; count: number }[];
   monthlyCosts: { month: string; jobs: number; total: number }[];
-  year: string;
+  yearlyCosts: { year: string; jobs: number; total: number }[];
 };
 
 export type UpdateTicketDetailsPayload = {
@@ -433,13 +423,4 @@ export type CreatePmPlanPayload = {
 export type SaveManpowerSettingsPayload = {
   techCount: number;
   asrsCount: number;
-};
-
-export type SaveLineReportSnapshotPayload = {
-  content: string;
-  periodType: string;
-  periodFrom?: string;
-  periodTo?: string;
-  section?: string;
-  filters?: Record<string, unknown>;
 };

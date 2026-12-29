@@ -16,9 +16,3 @@ export const transitionTap = (props?: Transition): Transition => ({
   damping: 18,
   ...props,
 });
-
-export const transitionHover = (props?: Transition): Transition => ({
-  duration: 0.32,
-  ease: [0.43, 0.13, 0.23, 0.96],
-  ...props,
-});

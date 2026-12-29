@@ -14,11 +14,9 @@ import DialogContent from '@mui/material/DialogContent';
 import { Iconify } from 'src/components/iconify';
 
 import { MC_COLORS } from '../theme';
+import { formatBahtWithSign } from '../format';
 
 // ----------------------------------------------------------------------
-
-const formatBaht = (val: number) =>
-  `฿${val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 type HistoryDetailDialogProps = {
   ticket: RepairTicket | null;
@@ -69,7 +67,7 @@ export function HistoryDetailDialog({
             {ticket.id}
           </Typography>
         </Box>
-        <IconButton size="small" onClick={onClose} aria-label="ปิดรายละเอียด">
+        <IconButton onClick={onClose} aria-label="ปิดรายละเอียด" sx={{ width: 40, height: 40 }}>
           <Iconify icon="mingcute:close-line" width={20} />
         </IconButton>
       </DialogTitle>
@@ -134,7 +132,7 @@ export function HistoryDetailDialog({
               >
                 <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{cost.label}</Typography>
                 <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
-                  {formatBaht(cost.value)}
+                  {formatBahtWithSign(cost.value)}
                 </Typography>
               </Stack>
             ))}
@@ -153,7 +151,7 @@ export function HistoryDetailDialog({
             >
               <Typography variant="body2" sx={{ fontWeight: 700, color: MC_COLORS.yellowText }}>ค่าใช้จ่ายรวมทั้งสิ้น</Typography>
               <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.yellowText }}>
-                {formatBaht(total)}
+                {formatBahtWithSign(total)}
               </Typography>
             </Stack>
           </Box>

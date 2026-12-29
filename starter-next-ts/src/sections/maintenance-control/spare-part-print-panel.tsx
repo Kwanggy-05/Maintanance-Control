@@ -38,9 +38,9 @@ type LabelSizeOption = {
   heightMm: number;
 };
 
-const LABEL_FORMATS: { value: LabelFormat; label: string; badge: string }[] = [
-  { value: 'code128', label: 'บาร์โค้ด Code 128', badge: 'BARCODE' },
-  { value: 'qrcode', label: 'QR Code', badge: 'QR CODE' },
+const LABEL_FORMATS: { value: LabelFormat; label: string }[] = [
+  { value: 'code128', label: 'บาร์โค้ด Code 128' },
+  { value: 'qrcode', label: 'QR Code' },
 ];
 
 const LABEL_SIZES: LabelSizeOption[] = [
@@ -410,7 +410,6 @@ export function SparePartPrintPanel({
   const pdfUrlRef = useRef<string | null>(null);
 
   const sizeOption = LABEL_SIZES.find((item) => item.id === sizeId) ?? LABEL_SIZES[0];
-  const formatMeta = LABEL_FORMATS.find((item) => item.value === format) ?? LABEL_FORMATS[0];
 
   const copiesNum = useMemo(() => {
     const parsed = Math.floor(Number(copies));
@@ -628,32 +627,9 @@ export function SparePartPrintPanel({
           alignItems={{ xs: 'flex-start', md: 'center' }}
           spacing={2}
         >
-          <Box>
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                px: 1.4,
-                py: 0.45,
-                borderRadius: 99,
-                bgcolor: '#eef7f1',
-                border: `1px solid ${MC_COLORS.greenBorder}`,
-                color: MC_COLORS.greenText,
-                fontSize: 11.5,
-                fontWeight: 800,
-                letterSpacing: '0.02em',
-                mb: 1,
-              }}
-            >
-              ZEBRA ZD230 · PDF LABEL
-            </Box>
-            <Typography variant="h5" sx={{ fontWeight: 800 }}>
-              พิมพ์บาร์โค้ด / QR Code
-            </Typography>
-            <Typography variant="body2" sx={{ color: MC_COLORS.textSecondary, mt: 0.5 }}>
-              เลือกสินค้าและจำนวนฉลาก ตรวจตัวอย่าง PDF แล้วจึงสั่งพิมพ์ผ่าน Zebra ZD230
-            </Typography>
-          </Box>
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>
+            ตั้งค่าฉลาก
+          </Typography>
 
           <Button
             variant="contained"
@@ -763,52 +739,14 @@ export function SparePartPrintPanel({
                 >
                   แสดงรูปสินค้าในฉลาก
                 </Typography>
-                <Typography
-                  sx={{
-                    fontSize: 11.5,
-                    lineHeight: 1.4,
-                    color: MC_COLORS.textSecondary,
-                  }}
-                >
-                  ติ๊กเพื่อใช้รูปตัวอย่างสินค้า
-                </Typography>
               </Box>
             </Box>
           </Grid>
         </Grid>
 
-        <Box
-          sx={{
-            mt: 2,
-            px: 2,
-            py: 1.25,
-            borderRadius: '10px',
-            bgcolor: MC_COLORS.yellowSoft,
-            border: '1px solid #efd98f',
-          }}
-        >
-          <Typography
-            sx={{
-              fontWeight: 800,
-              fontSize: 12.5,
-              color: MC_COLORS.yellowText,
-              lineHeight: 1.5,
-            }}
-          >
-            โปรไฟล์ Zebra ZD230 · Portrait เสมอ · ยกฉลากขึ้น 3 มม.
-          </Typography>
-          <Typography
-            sx={{
-              fontSize: 11.5,
-              color: '#8a7433',
-              lineHeight: 1.6,
-              mt: 0.25,
-            }}
-          >
-            PDF กำหนด Orientation เป็น Portrait อัตโนมัติ กระดาษจริงกว้าง 80 × 33 มม. และพิมพ์แบบ
-            Actual size / 100% หากไดรเวอร์จำค่าเดิม ให้ตรวจ Orientation เป็น Portrait ก่อนกด Print
-          </Typography>
-        </Box>
+        <Typography sx={{ mt: 2, fontSize: 12.5, color: MC_COLORS.yellowText }}>
+          Zebra ZD230: พิมพ์แนวตั้ง (Portrait) ขนาดจริง 100% บนกระดาษ 80 × 33 มม.
+        </Typography>
       </Box>
 
       {/* Product picker card */}
@@ -887,8 +825,8 @@ export function SparePartPrintPanel({
                     sx={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 1.5,
-                      px: { xs: 2, md: 2.5 },
+                      gap: { xs: 1, sm: 1.5 },
+                      px: { xs: 1.5, md: 2.5 },
                       py: 1.35,
                       borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
                       bgcolor: checked ? '#f6fbf8' : '#ffffff',
@@ -944,9 +882,7 @@ export function SparePartPrintPanel({
                           fontWeight: 700,
                           fontSize: 13.5,
                           color: MC_COLORS.textPrimary,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
+                          overflowWrap: 'anywhere',
                         }}
                       >
                         {part.name}
@@ -956,9 +892,7 @@ export function SparePartPrintPanel({
                         sx={{
                           display: 'block',
                           color: MC_COLORS.textSecondary,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
+                          overflowWrap: 'anywhere',
                         }}
                       >
                         {part.code} · {part.barcode || '-'} · หน่วย {part.unit}
@@ -1003,20 +937,6 @@ export function SparePartPrintPanel({
             <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
               {previewSummary}
             </Typography>
-          </Box>
-          <Box
-            sx={{
-              px: 1.5,
-              py: 0.6,
-              borderRadius: '8px',
-              bgcolor: '#eef7f2',
-              color: MC_COLORS.greenText,
-              fontWeight: 800,
-              fontSize: 12,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {formatMeta.badge} · {sizeOption.shortLabel}
           </Box>
         </Stack>
 

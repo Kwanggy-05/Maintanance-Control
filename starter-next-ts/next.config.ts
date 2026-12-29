@@ -22,6 +22,11 @@ const backendUrl = process.env.API_INTERNAL_URL ?? 'http://localhost:3001';
 const nextConfig: NextConfig = {
   trailingSlash: true,
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Each build checks only its own generated route types. Those of the other build can be
+  // older and still name pages that have since been deleted.
+  typescript: {
+    tsconfigPath: process.env.NEXT_DIST_DIR ? 'tsconfig.fresh.json' : 'tsconfig.json',
+  },
   output: isStaticExport ? 'export' : undefined,
   env: {
     BUILD_STATIC_EXPORT: JSON.stringify(isStaticExport),

@@ -20,6 +20,7 @@ import DialogActions from '@mui/material/DialogActions';
 
 import { Iconify } from 'src/components/iconify';
 
+import { useRunOnce } from './use-run-once';
 import { toastError } from './toast-message';
 import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
@@ -56,6 +57,7 @@ export function BackupView({
   const [toast, setToast] = useState<McToastMessage | null>(null);
   const [newToken, setNewToken] = useState<{ name: string; plaintext: string } | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const { running, runOnce } = useRunOnce(setToast);
 
   const handleDownload = async () => {
     if (downloading) return;
@@ -89,7 +91,7 @@ export function BackupView({
     }
   };
 
-  const handleCreateToken = async () => {
+  const createToken = async () => {
     const res = await createNasToken(`Synology NAS #${tokens.length + 1}`);
     if (!res.ok) {
       setToast(toastError(res.error));
@@ -101,7 +103,7 @@ export function BackupView({
     router.refresh();
   };
 
-  const handleRevokeToken = async (tokenId: string) => {
+  const revokeToken = async (tokenId: string) => {
     const res = await revokeNasToken(tokenId);
     if (!res.ok) {
       setToast(toastError(res.error));
@@ -114,7 +116,7 @@ export function BackupView({
     router.refresh();
   };
 
-  const handleRefreshTokens = async () => {
+  const refreshTokens = async () => {
     const res = await refreshNasTokens();
     if (!res.ok) {
       setToast(toastError(res.error));
@@ -124,6 +126,15 @@ export function BackupView({
     setToast(`ตรวจสอบสถานะ Token เรียบร้อย (${res.items.length} รายการ)`);
     router.refresh();
   };
+
+  const handleCreateToken = () => runOnce('create', createToken);
+  const handleRevokeToken = (tokenId: string) => runOnce('revoke', () => revokeToken(tokenId));
+  const handleRefreshTokens = () =>
+    runOnce(
+      'refresh',
+      refreshTokens,
+      'ตรวจสถานะ Token ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'
+    );
 
   const handleCopyNewToken = () => {
     if (!newToken) return;
@@ -136,7 +147,7 @@ export function BackupView({
   return (
     <McPageShell
       title="สำรองข้อมูลและ Synology NAS"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
+      subtitle="ดาวน์โหลดไฟล์สำรองข้อมูล และตั้งค่าให้ NAS ดึงข้อมูลอัตโนมัติ"
     >
       {/* 3 Summary Cards matching 26.png */}
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
@@ -212,6 +223,7 @@ export function BackupView({
           <Button
             variant="contained"
             startIcon={<Iconify icon="mingcute:add-line" width={18} />}
+            disabled={running !== null}
             onClick={handleCreateToken}
             sx={{ ...mcPrimaryBtnSx, py: 1.15, whiteSpace: 'nowrap' }}
           >
@@ -263,6 +275,7 @@ export function BackupView({
             size="small"
             variant="outlined"
             startIcon={<Iconify icon="solar:restart-bold" width={16} />}
+            disabled={running !== null}
             onClick={handleRefreshTokens}
             sx={mcOutlinedBtnSx}
           >
@@ -302,8 +315,10 @@ export function BackupView({
               </Box>
               <Button
                 size="small"
+                disabled={running !== null}
                 onClick={() => handleRevokeToken(t.id)}
                 sx={{
+                  minHeight: 40,
                   color: t.status === 'ใช้งานอยู่' ? MC_COLORS.danger : MC_COLORS.textMuted,
                   fontWeight: 800,
                 }}

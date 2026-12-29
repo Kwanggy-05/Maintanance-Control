@@ -9,8 +9,8 @@ import { useRef, useEffect, useCallback } from 'react';
 import { usePathname } from 'src/routes/hooks';
 
 import { NavItem } from './nav-item';
-import { isNavItemActive } from '../utils';
 import { navSectionClasses } from '../styles';
+import { withItemSx, isNavItemActive } from '../utils';
 import { NavUl, NavLi, NavCollapse } from '../components';
 
 // ----------------------------------------------------------------------
@@ -45,21 +45,6 @@ export function NavList({
     }
   }, [data, onToggle]);
 
-  const baseSlotProps = depth === 1 ? slotProps?.rootItem : slotProps?.subItem;
-  const mergedSlotProps = data.sx
-    ? {
-        ...baseSlotProps,
-        sx: [
-          ...(Array.isArray(baseSlotProps?.sx)
-            ? baseSlotProps.sx
-            : baseSlotProps?.sx
-              ? [baseSlotProps.sx]
-              : []),
-          ...(Array.isArray(data.sx) ? data.sx : [data.sx]),
-        ],
-      }
-    : baseSlotProps;
-
   const renderNavItem = () => (
     <NavItem
       ref={navItemRef}
@@ -81,7 +66,7 @@ export function NavList({
       externalLink={isExternalLink(data.path)}
       enabledRootRedirect={enabledRootRedirect}
       // styles
-      slotProps={mergedSlotProps}
+      slotProps={withItemSx(depth === 1 ? slotProps?.rootItem : slotProps?.subItem, data.sx)}
       // actions
       onClick={handleToggleMenu}
     />

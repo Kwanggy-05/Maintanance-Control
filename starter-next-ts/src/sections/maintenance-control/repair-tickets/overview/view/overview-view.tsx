@@ -2,6 +2,8 @@ import type { SlaSummary } from '../../../types';
 import type { StatusGroup } from '../../shared/utils';
 import type { RepairTicket } from '../../../mock-data';
 
+import Grid from '@mui/material/Grid';
+
 import { Iconify } from 'src/components/iconify';
 
 import { SlaCard } from './components/sla-card';
@@ -10,7 +12,7 @@ import { useIsMobile } from '../../../mobile/use-is-mobile';
 import { McDonutChart } from '../../../components/mc-charts';
 import { MC_COLORS, MC_SEGMENT_COLORS } from '../../../theme';
 import { DecisionCenter } from './components/decision-center';
-import { isOpen, countByGroup, STATUS_GROUPS } from '../../shared/utils';
+import { countByGroup, STATUS_GROUPS } from '../../shared/utils';
 import { s, MobileFlag, MobilePageHead } from '../../../mobile/mobile-ui';
 
 // ----------------------------------------------------------------------
@@ -61,7 +63,7 @@ function MobileSlaCard({ sla }: { sla: SlaSummary }) {
             <b>{sla.averageClosedHours.toFixed(1)} ชม.</b>
           </div>
           <div>
-            <span>เกิน 48 ชม.</span>
+            <span>งานเปิดที่เกิน 48 ชม.</span>
             <b>{sla.overdueCount} งาน</b>
           </div>
         </div>
@@ -82,7 +84,6 @@ export function OverviewView({
 
   if (isMobile) {
     const counts = countByGroup(tickets);
-    const inProgress = tickets.filter(isOpen).length - counts.waiting;
     const closedPct = ((counts.closed / (tickets.length || 1)) * 100).toFixed(1);
     const updatedAt = new Date().toLocaleTimeString('th-TH', {
       hour: '2-digit',
@@ -105,12 +106,16 @@ export function OverviewView({
           }
         />
 
+        <DecisionCenter
+          tickets={tickets}
+          lowStockCount={lowStockCount}
+          dbConnected={dbConnected}
+          onSelect={onSelect}
+        />
+
         <section className={`${s.cardDark} ${s.ovHero}`} aria-label="สรุปสถานะใบงาน">
           <div className={s.ovHeroTop}>
             <div>
-              <p className={`${s.eyebrow} ${s.eyebrowYellow}`}>
-                GLOBAL HOUSE · TECHNICAL SUPPORT DC
-              </p>
               <h2>สรุปสถานะใบงาน</h2>
               <button
                 type="button"
@@ -135,21 +140,6 @@ export function OverviewView({
             />
           </div>
 
-          <div className={s.ovThree}>
-            <div>
-              <span>รอช่างรับ</span>
-              <b className={s.num}>{counts.waiting}</b>
-            </div>
-            <div>
-              <span>กำลังดำเนินการ</span>
-              <b className={s.num}>{inProgress}</b>
-            </div>
-            <div>
-              <span>ปิดงานแล้ว</span>
-              <b className={s.num}>{counts.closed}</b>
-            </div>
-          </div>
-
           <div className={s.ovStatusList}>
             {STATUS_GROUPS.map((row) => (
               <button
@@ -172,12 +162,6 @@ export function OverviewView({
           </div>
         </section>
 
-        <DecisionCenter
-          tickets={tickets}
-          lowStockCount={lowStockCount}
-          dbConnected={dbConnected}
-          onSelect={onSelect}
-        />
         <MobileSlaCard sla={sla} />
       </div>
     );
@@ -185,14 +169,20 @@ export function OverviewView({
 
   return (
     <>
-      <StatusSummary tickets={tickets} onStatusClick={onStatusClick} />
       <DecisionCenter
         tickets={tickets}
         lowStockCount={lowStockCount}
         dbConnected={dbConnected}
         onSelect={onSelect}
       />
-      <SlaCard sla={sla} />
+      <Grid container spacing={2.5}>
+        <Grid size={{ xs: 12, md: 8 }}>
+          <StatusSummary tickets={tickets} onStatusClick={onStatusClick} />
+        </Grid>
+        <Grid size={{ xs: 12, md: 4 }}>
+          <SlaCard sla={sla} />
+        </Grid>
+      </Grid>
     </>
   );
 }

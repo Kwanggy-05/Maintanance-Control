@@ -1,9 +1,9 @@
 'use client';
 
 import type { GridColDef } from '@mui/x-data-grid';
-import type { MemberFormInput } from './types';
 import type { MemberAccount } from './mock-data';
 import type { McToastMessage } from './toast-message';
+import type { MemberFormInput, MemberSectionOption } from './types';
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect, type ReactNode } from 'react';
@@ -29,6 +29,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { Iconify } from 'src/components/iconify';
 
+import { useRunOnce } from './use-run-once';
 import { toastError } from './toast-message';
 import { McToast } from './components/mc-toast';
 import { McPageShell } from './components/mc-shell';
@@ -53,8 +54,6 @@ import {
 } from './api-client';
 
 // ----------------------------------------------------------------------
-
-type MemberSectionOption = { id: string; code: string; name: string };
 
 type MemberAccountType = 'member' | 'technician';
 
@@ -258,6 +257,7 @@ export function MembersView({
   const [members, setMembers] = useState<MemberAccount[]>(initialMembers);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<McToastMessage | null>(null);
+  const { running, runOnce } = useRunOnce(setToast);
   const [resetTarget, setResetTarget] = useState<MemberAccount | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [resetError, setResetError] = useState<string | null>(null);
@@ -270,7 +270,7 @@ export function MembersView({
   const [saving, setSaving] = useState(false);
   const { askConfirm, confirmDialog } = useMcConfirm();
 
-  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const [cardPage, setCardPage] = useState(0);
   const [manageId, setManageId] = useState<string | null>(null);
   const managed = members.find((m) => m.id === manageId);
@@ -550,7 +550,7 @@ export function MembersView({
     }
   };
 
-  const handleRefreshOnline = async () => {
+  const refreshOnline = async () => {
     const res = await refreshOnlineStatuses();
     if (!res.ok) {
       setToast(toastError(res.error));
@@ -561,12 +561,20 @@ export function MembersView({
     router.refresh();
   };
 
+  const handleRefreshOnline = () =>
+    runOnce(
+      'refreshOnline',
+      refreshOnline,
+      'อัปเดตสถานะไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'
+    );
+
   const columns: GridColDef<MemberAccount>[] = [
     {
       field: 'online',
       headerName: 'สถานะใช้งาน',
       flex: 0.8,
-      minWidth: 92,
+      minWidth: 108,
+      cellClassName: 'mc-cell-wrap',
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
           <Typography
@@ -585,7 +593,7 @@ export function MembersView({
       field: 'accountStatus',
       headerName: 'สถานะบัญชี',
       flex: 0.8,
-      minWidth: 116,
+      minWidth: 134,
       renderCell: ({ row }) => (
         <Select
           size="small"
@@ -602,7 +610,8 @@ export function MembersView({
       field: 'employeeCode',
       headerName: 'รหัสพนักงาน',
       flex: 0.75,
-      minWidth: 112,
+      minWidth: 104,
+      cellClassName: 'mc-cell-wrap',
       renderCell: ({ row }) => (
         <Typography sx={{ fontWeight: 800, fontSize: 13.5 }}>{row.employeeCode}</Typography>
       ),
@@ -611,7 +620,8 @@ export function MembersView({
       field: 'fullName',
       headerName: 'ชื่อผู้ใช้งาน',
       flex: 1.2,
-      minWidth: 140,
+      minWidth: 124,
+      cellClassName: 'mc-cell-wrap',
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.fullName}</Typography>
@@ -623,7 +633,7 @@ export function MembersView({
       field: 'department',
       headerName: 'แผนก / ตำแหน่ง',
       flex: 1.3,
-      minWidth: 148,
+      minWidth: 136,
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.department}</Typography>
@@ -636,20 +646,20 @@ export function MembersView({
       field: 'phone',
       headerName: 'เบอร์โทร',
       flex: 0.75,
-      minWidth: 92,
+      minWidth: 100,
     },
     {
       field: 'roles',
       headerName: 'สิทธิ์ (เลือกได้หลายสิทธิ์)',
       flex: 1.3,
-      minWidth: 196,
+      minWidth: 188,
       sortable: false,
       renderCell: ({ row }) => (
         <Box
           sx={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
-            columnGap: 1,
+            columnGap: 0.5,
             alignItems: 'center',
             width: '100%',
           }}
@@ -663,7 +673,7 @@ export function MembersView({
                   size="small"
                   checked={row.roles[role.key]}
                   onChange={() => askToggleRole(row, role)}
-                  sx={{ p: 0.5, mr: 0.5, '&.Mui-checked': { color: MC_COLORS.greenPrimary } }}
+                  sx={{ p: 0.5, mr: 0.25, '&.Mui-checked': { color: MC_COLORS.greenPrimary } }}
                 />
               }
               label={<Typography variant="caption" noWrap sx={{ fontWeight: 600, fontSize: 11.5 }}>{role.label}</Typography>}
@@ -676,12 +686,12 @@ export function MembersView({
       field: 'actions',
       headerName: 'จัดการ',
       flex: 1.15,
-      minWidth: 200,
+      minWidth: 120,
       sortable: false,
       filterable: false,
       disableColumnMenu: true,
       renderCell: ({ row }) => (
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack spacing={0.5}>
           <Button
             size="small"
             variant="outlined"
@@ -722,6 +732,7 @@ export function MembersView({
           </Stack>
           <Button
             startIcon={<Iconify icon="mc:refresh" width={18} />}
+            disabled={running !== null}
             onClick={handleRefreshOnline}
             sx={{ ...mcOutlinedBtnSx, px: 1.5, minHeight: 44, whiteSpace: 'nowrap' }}
           >
@@ -751,7 +762,7 @@ export function MembersView({
       {filtered.length === 0 && (
         <PhoneEmpty>ไม่พบบัญชีสมาชิกที่ค้นหา</PhoneEmpty>
       )}
-      <Stack spacing={1.25}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.25 }}>
         {filtered.slice(cardPage * CARDS_PER_PAGE, (cardPage + 1) * CARDS_PER_PAGE).map((member) => {
           const active = member.accountStatus === 'ใช้งาน';
           return (
@@ -835,7 +846,7 @@ export function MembersView({
             </Box>
           );
         })}
-      </Stack>
+      </Box>
       <PhonePager count={filtered.length} page={cardPage} perPage={CARDS_PER_PAGE} onChange={setCardPage} />
 
       <PhoneSheet
@@ -945,6 +956,7 @@ export function MembersView({
           <Button
             variant="outlined"
             startIcon={<Iconify icon="solar:restart-bold" width={16} />}
+            disabled={running !== null}
             onClick={handleRefreshOnline}
             sx={{ ...mcOutlinedBtnSx, whiteSpace: 'nowrap' }}
           >
@@ -963,7 +975,7 @@ export function MembersView({
           columnHeaderHeight={44}
           pageSizeOptions={[10, 25, 50]}
           initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-          sx={mcDataGridSx}
+          sx={{ ...mcDataGridSx, '& .MuiDataGrid-cell, & .MuiDataGrid-columnHeader': { px: 1.25 } }}
           localeText={{ ...mcDataGridLocaleText, noRowsLabel: 'ไม่พบบัญชีสมาชิกที่ค้นหา' }}
         />
       </Box>

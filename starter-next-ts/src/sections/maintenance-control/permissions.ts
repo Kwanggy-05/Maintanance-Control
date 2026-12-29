@@ -104,12 +104,6 @@ export function isAdmin(user: RoleUser | null | undefined): boolean {
   return effectiveRole(user) === 'admin';
 }
 
-/** Admin, supervisor or technician may see office/report pages. */
-export function isOfficeStaff(user: RoleUser | null | undefined): boolean {
-  const role = effectiveRole(user);
-  return role === 'admin' || role === 'supervisor' || role === 'technician';
-}
-
 /** Supervisor/admin may approve, reject or issue material requests. */
 export function canApproveMaterialRequests(user: RoleUser | null | undefined): boolean {
   const role = effectiveRole(user);
@@ -160,6 +154,12 @@ export function canHandleTickets(user: RoleUser | null | undefined): boolean {
   return role === 'admin' || role === 'technician';
 }
 
+/** Supervisor/admin may change how many people each team has. */
+export function canEditManpower(user: RoleUser | null | undefined): boolean {
+  const role = effectiveRole(user);
+  return role === 'admin' || role === 'supervisor';
+}
+
 /** Path-based access used by the sidebar, page guards and tests. */
 export function canAccessMcPath(user: RoleUser | null | undefined, path: string): boolean {
   const role = effectiveRole(user);
@@ -169,7 +169,10 @@ export function canAccessMcPath(user: RoleUser | null | undefined, path: string)
 
 type MenuItem = { path: string; children?: MenuItem[] };
 
-/** The menu without the pages this user may not open, and without groups that end up empty. */
+/**
+ * The menu without the pages this user may not open. A group left with one page becomes
+ * that page, so nobody has to open a group to find a single link.
+ */
 export function visibleMcMenu<T extends MenuItem>(
   user: RoleUser | null | undefined,
   items: T[]
@@ -178,6 +181,7 @@ export function visibleMcMenu<T extends MenuItem>(
     if (!item.children) return canAccessMcPath(user, item.path) ? [item] : [];
     const children = visibleMcMenu(user, item.children);
     if (children.length === 0) return [];
+    if (children.length === 1) return [{ ...item, ...children[0], children: undefined }];
     // A group links to its own first page, which this user may not be allowed to open.
     const path = canAccessMcPath(user, item.path) ? item.path : children[0].path;
     return [{ ...item, path, children }];

@@ -17,10 +17,7 @@ import type {
   HistoryReport,
   SettingsPmPlan,
   OverviewReport,
-  RealtimeReport,
-  StockReportData,
   IntelligenceData,
-  StockReportFilters,
   MemberSectionOption,
   BranchIssueInitialData,
 } from './types';
@@ -51,12 +48,6 @@ export async function requireAdminPage() {
   if (!isAdmin(user)) redirect(paths.dashboard.maintenanceControl.tracking);
   return user;
 }
-
-const jsonInit = (body: unknown): RequestInit => ({
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(body),
-});
 
 export function getTickets(): Promise<RepairTicket[]> {
   return apiServerFetch<RepairTicket[]>('/api/tickets');
@@ -122,20 +113,12 @@ export function getTvReport(): Promise<TvReport> {
   return apiServerFetch<TvReport>(reportPath('tv'));
 }
 
-export function getRealtimeReport(month: string): Promise<RealtimeReport> {
-  return apiServerFetch<RealtimeReport>(reportPath('realtime', { month }));
-}
-
-export function getJobReport(): Promise<JobReport> {
-  return apiServerFetch<JobReport>(reportPath('jobs'));
+export function getJobReport(filters: Record<string, string | number>): Promise<JobReport> {
+  return apiServerFetch<JobReport>(reportPath('jobs', filters));
 }
 
 export function getHistoryReport(): Promise<HistoryReport> {
   return apiServerFetch<HistoryReport>(reportPath('history'));
-}
-
-export function getStockReport(filters: StockReportFilters): Promise<StockReportData> {
-  return apiServerFetch<StockReportData>('/api/reports/stock', jsonInit(filters));
 }
 
 export function getBranchIssueInitialData(): Promise<BranchIssueInitialData> {

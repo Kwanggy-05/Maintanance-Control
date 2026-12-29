@@ -19,13 +19,11 @@ import DialogContent from '@mui/material/DialogContent';
 
 import { Iconify } from 'src/components/iconify';
 
+import { formatBaht } from '../format';
 import { fetchStockReport } from '../api-client';
 import { MC_COLORS, mcDataGridSx, mcDataGridLocaleText } from '../theme';
 
 // ----------------------------------------------------------------------
-
-const formatBaht = (value: number) =>
-  value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const formatDate = (iso: string) => {
   const [year, month, day] = iso.split('-');
@@ -169,7 +167,7 @@ export function StockPartDetailDialog({ part, range, onClose, onOpenDoc }: Props
             {part.code}
           </Typography>
         </Box>
-        <IconButton size="small" onClick={onClose} aria-label="ปิดรายละเอียด">
+        <IconButton onClick={onClose} aria-label="ปิดรายละเอียด" sx={{ width: 40, height: 40 }}>
           <Iconify icon="mingcute:close-line" width={20} />
         </IconButton>
       </DialogTitle>

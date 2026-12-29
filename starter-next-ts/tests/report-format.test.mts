@@ -3,11 +3,15 @@ import test from 'node:test';
 
 import { reportPath } from '../src/sections/maintenance-control/report-path.ts';
 import {
-  CATEGORY_COLORS,
   buildExcelRows,
+  defaultReportFilters,
+  filterText,
   formatBuddhistDateTime,
   formatFileTimestamp,
   formatThaiMonth,
+  jobReportQuery,
+  paginate,
+  periodText,
   withCategoryColors,
 } from '../src/sections/maintenance-control/report-export/report-format.ts';
 
@@ -122,10 +126,56 @@ test('buildExcelRows exports header, status labels and placeholders', () => {
   assert.equal(buildExcelRows([]).length, 1);
 });
 
-test('withCategoryColors colors by position and starts over when it runs out', () => {
-  const colored = withCategoryColors(Array.from({ length: 7 }, (_, n) => ({ name: `C${n}` })));
-  assert.deepEqual(colored[0], { name: 'C0', color: CATEGORY_COLORS[0] });
-  assert.equal(colored[6].color, CATEGORY_COLORS[0]);
+test('a category keeps its color whatever its rank or neighbours', () => {
+  const names = [
+    'งานซ่อมบำรุง',
+    'งานไอที',
+    'งานซ่อม ASRS',
+    'งานไฟฟ้า',
+    'งานสาธารณูปโภค',
+    'งานซ่อมบำรุงทั่วไป',
+    'งาน PM ASRS',
+    'งานใหม่',
+  ];
+  const all = withCategoryColors(names.map((name) => ({ name })));
+  assert.equal(new Set(all.map((c) => c.color)).size, names.length);
+  for (const category of all) {
+    assert.deepEqual(withCategoryColors([{ name: category.name }]), [category]);
+  }
+});
+
+test('a new report covers this month and asks only for what the period needs', () => {
+  const filters = defaultReportFilters('2027-01-05');
+  assert.deepEqual(jobReportQuery(filters), {
+    period: 'monthly',
+    month: '2027-01',
+    section: 'all',
+    status: 'all',
+    category: 'all',
+  });
+  const range = jobReportQuery({ ...filters, period: 'range', from: '2027-01-01' });
+  assert.deepEqual([range.from, range.to, range.month], ['2027-01-01', '', undefined]);
+});
+
+test('the filters are written out, saying which tickets are counted', () => {
+  const filters = defaultReportFilters('2026-12-05');
+  assert.equal(filterText(filters), 'งานที่แจ้งในเดือน ธันวาคม 2569 · รวมทั้งแผนกเทคนิค');
+  assert.equal(periodText({ ...filters, period: 'daily' }), 'งานที่แจ้งวันที่ 05/12/2569');
+  assert.equal(periodText({ ...filters, period: 'yearly' }), 'งานที่แจ้งในปี 2569');
+  assert.equal(
+    periodText({ ...filters, period: 'range', to: '2026-12-31' }),
+    'งานที่แจ้งวันที่ ... – 31/12/2569'
+  );
+  assert.equal(
+    filterText({ ...filters, section: 'asrs', status: 'closed', category: 'งานไอที' }),
+    'งานที่แจ้งในเดือน ธันวาคม 2569 · ส่วนงาน Support ASRS · สถานะปิดงาน · งานไอที'
+  );
+});
+
+test('paginate keeps the order and never overfills a page', () => {
+  const pages = paginate([4, 4, 4, 9, 1, 12], (n) => n, 10);
+  assert.deepEqual(pages, [[4, 4], [4], [9, 1], [12]]);
+  assert.deepEqual(paginate([], () => 1, 10), []);
 });
 
 test('reportPath escapes filters and keeps empty ones', () => {

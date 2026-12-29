@@ -109,15 +109,13 @@ export function RepairTicketsView({
   }, [loadLatest]);
 
   // The URL holds the status, so links, refresh and the Back button work.
-  const openTracking = (nextStatus: StatusFilterValue = 'all') => {
-    const params = new URLSearchParams();
-    if (nextStatus !== 'all') params.set('status', nextStatus);
-    const query = params.toString();
+  const openTracking = (nextStatus: StatusFilterValue) => {
+    const query = `?status=${nextStatus}`;
     if (tab === 'tracking') {
-      window.history.pushState(null, '', query ? `?${query}` : window.location.pathname);
+      window.history.pushState(null, '', query);
       return;
     }
-    router.push(`${paths.dashboard.maintenanceControl.tracking}${query ? `?${query}` : ''}`);
+    router.push(`${paths.dashboard.maintenanceControl.tracking}${query}`);
   };
 
   const handleTicketUpdated = (updated: RepairTicket) => {
@@ -150,7 +148,7 @@ export function RepairTicketsView({
         <TrackingView
           tickets={tickets}
           status={status}
-          onStatusChange={(next) => openTracking(next)}
+          onStatusChange={openTracking}
           onSelect={setSelected}
         />
       )}
@@ -160,7 +158,7 @@ export function RepairTicketsView({
           sla={sla}
           lowStockCount={lowStockCount}
           dbConnected={dbConnected}
-          onStatusClick={(next) => openTracking(next)}
+          onStatusClick={openTracking}
           onSelect={setSelected}
         />
       )}

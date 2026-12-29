@@ -4,6 +4,10 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
+import { usePathname } from 'src/routes/hooks';
+
+import { navGroupTitle } from 'src/layouts/nav-config-dashboard';
+
 import { MC_COLORS } from '../theme';
 import { mcUserRoleLabel } from '../permissions';
 import { useMcCurrentUser } from '../context/current-user-context';
@@ -40,17 +44,18 @@ type McPageShellProps = {
 
 export function McPageShell({
   title,
-  subtitle = 'ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time',
+  subtitle,
   children,
   hideHeader = false,
 }: McPageShellProps) {
   const currentUser = useMcCurrentUser();
+  const groupTitle = navGroupTitle(usePathname());
 
   return (
     <Box
       sx={{
         bgcolor: MC_COLORS.pageBg,
-        minHeight: 'calc(100vh - 64px)',
+        minHeight: 'calc(100vh - var(--layout-header-desktop-height))',
         px: { xs: 1.5, md: 3.5 },
         py: { xs: 2, md: 3 },
       }}
@@ -70,6 +75,14 @@ export function McPageShell({
             justifyContent="space-between"
           >
             <Box sx={{ minWidth: 0 }}>
+              {groupTitle && groupTitle !== title && (
+                <Typography
+                  variant="caption"
+                  sx={{ display: 'block', fontWeight: 700, color: MC_COLORS.greenMid }}
+                >
+                  {groupTitle}
+                </Typography>
+              )}
               <Typography
                 component="h1"
                 variant="h4"
@@ -95,9 +108,9 @@ export function McPageShell({
 
             <Box
               sx={{
-                bgcolor: MC_COLORS.yellowSoft,
-                border: `1px solid ${MC_COLORS.yellowBorder}`,
-                color: MC_COLORS.yellowText,
+                bgcolor: MC_COLORS.greenSoft,
+                border: `1px solid ${MC_COLORS.greenBorder}`,
+                color: MC_COLORS.greenText,
                 px: 1.5,
                 py: 0.5,
                 borderRadius: 99,

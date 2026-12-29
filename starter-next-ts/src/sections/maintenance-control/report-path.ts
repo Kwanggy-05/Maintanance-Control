@@ -3,7 +3,6 @@
 type ReportName =
   | 'overview'
   | 'tv'
-  | 'realtime'
   | 'jobs'
   | 'monthly-summary'
   | 'dashboard'

@@ -24,6 +24,7 @@ import { fThaiDate } from 'src/utils/format-time';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 import { Iconify, type IconifyName } from 'src/components/iconify';
 
+import { useRunOnce } from './use-run-once';
 import { McToast } from './components/mc-toast';
 import { PillTabs } from './components/pill-tabs';
 import { McPageShell } from './components/mc-shell';
@@ -162,7 +163,7 @@ export function SettingsView({
   const [pmChecklist, setPmChecklist] = useState('');
   const [pmPlans, setPmPlans] = useState<SettingsPmPlan[]>(initialPmPlans);
   const [toast, setToast] = useState<McToastMessage | null>(null);
-  const [generatingPm, setGeneratingPm] = useState(false);
+  const { running, runOnce } = useRunOnce(setToast);
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -173,11 +174,8 @@ export function SettingsView({
   // Bangkok date, to compare with the YYYY-MM-DD values from the API
   const [today] = useState(() => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10));
 
-  const handleGeneratePm = async () => {
-    if (generatingPm) return;
-    setGeneratingPm(true);
+  const generatePm = async () => {
     const res = await generateDuePmTickets();
-    setGeneratingPm(false);
     if (!res.ok) {
       setToast(toastError(res.error));
       return;
@@ -198,7 +196,7 @@ export function SettingsView({
     router.refresh();
   };
 
-  const handleSavePm = async () => {
+  const savePm = async () => {
     if (!pmAsset || !pmName.trim()) {
       setToast(toastWarning('กรุณาเลือกอุปกรณ์และกรอกชื่อแผน'));
       return;
@@ -225,7 +223,7 @@ export function SettingsView({
     router.refresh();
   };
 
-  const handleSaveMachine = async () => {
+  const saveMachine = async () => {
     if (!assetCode.trim() || !assetName.trim()) {
       setToast(toastWarning('กรุณากรอกรหัสทรัพย์สินและชื่ออุปกรณ์'));
       return;
@@ -256,7 +254,7 @@ export function SettingsView({
     router.refresh();
   };
 
-  const handleSave = async () => {
+  const saveMaster = async () => {
     if (!code.trim() || !name.trim()) {
       setToast(toastWarning('กรุณากรอกรหัสและชื่อข้อมูล'));
       return;
@@ -285,15 +283,21 @@ export function SettingsView({
     router.refresh();
   };
 
+  const generatingPm = running === 'generatePm';
+  const handleGeneratePm = () => runOnce('generatePm', generatePm);
+  const handleSavePm = () => runOnce('pm', savePm);
+  const handleSaveMachine = () => runOnce('machine', saveMachine);
+  const handleSaveMaster = () => runOnce('master', saveMaster);
+
   const masterColumns: GridColDef<MasterDataItem>[] = [
     { field: 'group', headerName: 'หมวด', flex: 0.9, minWidth: 96 },
     {
       field: 'code',
       headerName: 'รหัส',
       flex: 0.85,
-      minWidth: 100,
+      minWidth: 128,
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.code}</Typography>
+        <Typography sx={{ fontWeight: 800, fontSize: 13, color: MC_COLORS.greenDark }}>{row.code}</Typography>
       ),
     },
     { field: 'name', headerName: 'ชื่อ', flex: 1.6, minWidth: 180 },
@@ -308,7 +312,7 @@ export function SettingsView({
       flex: 0.8,
       minWidth: 110,
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.code}</Typography>
+        <Typography sx={{ fontWeight: 800, fontSize: 13, color: MC_COLORS.greenDark }}>{row.code}</Typography>
       ),
     },
     { field: 'name', headerName: 'ชื่อ', flex: 1.5, minWidth: 170 },
@@ -324,6 +328,7 @@ export function SettingsView({
       headerName: 'สถานที่',
       flex: 1.2,
       minWidth: 160,
+      cellClassName: 'mc-cell-wrap',
       renderCell: ({ row }) =>
         row.location ? `${row.location}${row.zone ? ` · ${row.zone}` : ''}` : row.zone || '-',
     },
@@ -341,9 +346,10 @@ export function SettingsView({
       field: 'asset',
       headerName: 'อุปกรณ์',
       flex: 1,
-      minWidth: 110,
+      minWidth: 130,
+      cellClassName: 'mc-cell-wrap',
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.asset}</Typography>
+        <Typography sx={{ fontWeight: 800, fontSize: 13, lineHeight: 1.4, color: MC_COLORS.greenDark }}>{row.asset}</Typography>
       ),
     },
     { field: 'name', headerName: 'ชื่อแผน', flex: 1.4, minWidth: 160 },
@@ -410,7 +416,7 @@ export function SettingsView({
         <Typography sx={{ fontWeight: 600, fontSize: 13.5 }}>{row.actor}</Typography>
       ),
     },
-    { field: 'action', headerName: 'การกระทำ', flex: 0.9, minWidth: 130 },
+    { field: 'action', headerName: 'การกระทำ', flex: 0.9, minWidth: 176 },
     { field: 'data', headerName: 'ข้อมูล', flex: 1.4, minWidth: 180 },
     {
       field: 'detail',
@@ -628,12 +634,8 @@ export function SettingsView({
 
   return (
     <McPageShell
-      title="ตั้งค่าระบบ"
-      subtitle={
-        isPhone
-          ? 'ข้อมูลกลาง ทะเบียนอุปกรณ์ แผน PM และประวัติการใช้งาน'
-          : 'ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time'
-      }
+      title="ข้อมูลระบบ"
+      subtitle="ข้อมูลกลาง ทะเบียนอุปกรณ์ แผน PM และประวัติการใช้งาน"
     >
       {isPhone ? (
         <PhoneSegments value={tab} options={TABS} onChange={changeTab} />
@@ -691,8 +693,8 @@ export function SettingsView({
                 <TextField fullWidth size="small" type="number" value={order} onChange={(e) => setOrder(Number(e.target.value) || 0)} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }} />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} onClick={handleSave} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
-                  บันทึกข้อมูลกลาง
+                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} disabled={running !== null} onClick={handleSaveMaster} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
+                  {running === 'master' ? 'กำลังบันทึก...' : 'บันทึกข้อมูลกลาง'}
                 </Button>
               </Grid>
             </Grid>
@@ -772,8 +774,8 @@ export function SettingsView({
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} onClick={handleSaveMachine} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
-                  บันทึกอุปกรณ์
+                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} disabled={running !== null} onClick={handleSaveMachine} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
+                  {running === 'machine' ? 'กำลังบันทึก...' : 'บันทึกอุปกรณ์'}
                 </Button>
               </Grid>
             </Grid>
@@ -819,7 +821,7 @@ export function SettingsView({
               <Typography sx={{ flexGrow: 1, fontSize: 14, fontWeight: 800 }}>สร้างใบงาน PM ที่ถึงกำหนด</Typography>
               <Button
                 variant="contained"
-                disabled={generatingPm}
+                disabled={running !== null}
                 onClick={handleGeneratePm}
                 sx={{ ...mcPrimaryBtnSx, px: 2, minHeight: 44, flexShrink: 0 }}
               >
@@ -830,7 +832,7 @@ export function SettingsView({
           <Button
             fullWidth
             variant="contained"
-            disabled={generatingPm}
+            disabled={running !== null}
             onClick={handleGeneratePm}
             sx={{ ...mcPrimaryBtnSx, mb: 2, py: 1.25, fontSize: 14 }}
           >
@@ -888,8 +890,8 @@ export function SettingsView({
                 />
               </Grid>
               <Grid size={{ xs: 12 }}>
-                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} onClick={handleSavePm} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
-                  บันทึกแผน PM
+                <Button fullWidth={isPhone} variant="contained" startIcon={isPhone && <Iconify icon="mc:check" />} disabled={running !== null} onClick={handleSavePm} sx={{ ...mcPrimaryBtnSx, minHeight: { xs: 46, sm: "auto" } }}>
+                  {running === 'pm' ? 'กำลังบันทึก...' : 'บันทึกแผน PM'}
                 </Button>
               </Grid>
             </Grid>

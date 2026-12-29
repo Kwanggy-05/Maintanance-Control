@@ -4,23 +4,34 @@ import type { Manpower, JobReport, ReportSection } from '../../types';
 
 import { CLAMP_1, CLAMP_2, EXPORT_FONT, ExportDonut } from './parts';
 import {
+  paginate,
   STATUS_LABELS,
-  CATEGORY_COLORS,
   withCategoryColors,
-  REPORT_SECTION_OPTIONS,
   formatBuddhistDateTime,
 } from '../report-format';
 
 // ----------------------------------------------------------------------
 
-export const PDF_JOBS_PER_PAGE = 8;
+/** A taller image is shrunk by the browser until it cannot be read. */
+const PNG_MAX_ROWS = 200;
+
+const PDF_LIST_HEIGHT = 1460;
+const PDF_CARD_GAP = 10;
+const PDF_CARD_HEIGHT = 150;
+const PDF_PHOTO_CARD_HEIGHT = 272;
 
 export type ReportDocProps = {
   report: JobReport;
   generatedAt: Date;
-  periodLabel: string;
+  /** The filters in words. Every document says what it covers. */
+  filterText: string;
+};
+
+type PdfReportProps = ReportDocProps & {
   sectionKey: ReportSection;
   manpower: Manpower;
+  /** Small copies of the ticket photos, by their address. */
+  thumbnails: Map<string, string>;
 };
 
 const CARD: CSSProperties = {
@@ -33,20 +44,6 @@ function truncateText(value: string | null | undefined, max: number) {
   const text = (value ?? '').trim();
   if (text.length <= max) return text;
   return `${text.slice(0, max - 1).trimEnd()}…`;
-}
-
-function sectionLabelFor(sectionKey: ReportSection) {
-  return (
-    REPORT_SECTION_OPTIONS.find((opt) => opt.value === sectionKey)?.label ?? 'รวมทั้งแผนกเทคนิค'
-  );
-}
-
-function chunkTickets(tickets: RepairTicket[], size: number) {
-  const chunks: RepairTicket[][] = [];
-  for (let i = 0; i < tickets.length; i += size) {
-    chunks.push(tickets.slice(i, i + size));
-  }
-  return chunks;
 }
 
 function tintedBox(index: number) {
@@ -64,13 +61,12 @@ function tintedBox(index: number) {
 export function ReportPngDocument({
   report,
   generatedAt,
-  periodLabel,
-  sectionKey,
+  filterText,
 }: ReportDocProps) {
   const { tickets, kpi } = report;
   const categories = withCategoryColors(report.categories);
   const generatedText = formatBuddhistDateTime(generatedAt);
-  const sectionLabel = sectionLabelFor(sectionKey);
+  const shownTickets = tickets.slice(0, PNG_MAX_ROWS);
   const inProgressPercent = kpi.total ? Math.round((kpi.pending / kpi.total) * 100) : 0;
 
   return (
@@ -112,13 +108,13 @@ export function ReportPngDocument({
       <div style={{ padding: '26px 34px 36px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 18 }}>
           {[
-            { label: 'งานทั้งหมด', value: kpi.total, sub: 'รายการ' },
+            { label: 'งานทั้งหมด', value: kpi.total, sub: `รวมงานยกเลิก ${kpi.cancelled} งาน` },
             {
               label: 'กำลังดำเนินการ',
               value: kpi.pending,
               sub: `${inProgressPercent}% ของงานทั้งหมด`,
             },
-            { label: 'ปิดงานสำเร็จ', value: kpi.closed, sub: `ประสิทธิภาพ ${kpi.completionRate}%` },
+            { label: 'ปิดงานสำเร็จ', value: kpi.closed, sub: `อัตราปิดงาน ${kpi.closeRate}%` },
           ].map((item) => (
             <div key={item.label} style={{ ...CARD, padding: '20px 24px' }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: '#5b6f64' }}>{item.label}</div>
@@ -133,7 +129,7 @@ export function ReportPngDocument({
         <div style={{ ...CARD, padding: '22px 26px', marginTop: 18 }}>
           <div style={{ fontSize: 20, fontWeight: 800 }}>ปริมาณงานแยกตามประเภท</div>
           <div style={{ fontSize: 13, color: '#5b6f64', marginTop: 4 }}>
-            ข้อมูลแบบ Real-time · {periodLabel} · {sectionLabel}
+            {filterText}
           </div>
           <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
             {categories.length === 0 && (
@@ -185,7 +181,8 @@ export function ReportPngDocument({
             <div>
               <div style={{ fontSize: 20, fontWeight: 800 }}>รายการงาน Real-time</div>
               <div style={{ fontSize: 13, color: '#5b6f64', marginTop: 4 }}>
-                แสดง {tickets.length} งาน จาก {tickets.length} รายการ
+                แสดง {shownTickets.length} จาก {tickets.length} งาน
+                {tickets.length > shownTickets.length && ' · ดูครบทุกงานได้ในไฟล์ PDF หรือ Excel'}
               </div>
             </div>
           </div>
@@ -202,20 +199,20 @@ export function ReportPngDocument({
             <colgroup>
               <col style={{ width: '3%' }} />
               <col style={{ width: '14%' }} />
-              <col style={{ width: '30%' }} />
-              <col style={{ width: '16%' }} />
+              <col style={{ width: '28%' }} />
               <col style={{ width: '13%' }} />
+              <col style={{ width: '18%' }} />
               <col style={{ width: '12%' }} />
               <col style={{ width: '12%' }} />
             </colgroup>
             <thead>
               <tr style={{ background: '#eef3ef', color: '#2d4a3a' }}>
-                {['#', 'เลขที่ใบแจ้งซ่อม', 'อาการ / ปัญหา', 'ประเภทงาน', 'สถานะ', 'แจ้งเมื่อ', 'วันที่แจ้ง'].map(
+                {['#', 'เลขที่ใบแจ้งซ่อม', 'อาการ / ปัญหา', 'ประเภทงาน', 'สถานะ', 'ระยะเวลา', 'วันที่แจ้ง'].map(
                   (head) => (
                     <th
                       key={head}
                       style={{
-                        textAlign: head === '#' || head === 'แจ้งเมื่อ' || head === 'วันที่แจ้ง' ? 'center' : 'left',
+                        textAlign: head === '#' || head === 'ระยะเวลา' || head === 'วันที่แจ้ง' ? 'center' : 'left',
                         padding: '10px 8px',
                         fontWeight: 700,
                         fontSize: 12.5,
@@ -235,7 +232,7 @@ export function ReportPngDocument({
                   </td>
                 </tr>
               )}
-              {tickets.map((ticket, idx) => (
+              {shownTickets.map((ticket, idx) => (
                 <tr key={ticket.id} style={{ height: 58, borderTop: '1px solid #e2ece6', verticalAlign: 'middle' }}>
                   <td style={{ padding: '11px 8px', textAlign: 'center', color: '#5b6f64' }}>{idx + 1}</td>
                   <td style={{ padding: '11px 8px', fontWeight: 700, whiteSpace: 'nowrap' }}>
@@ -250,7 +247,7 @@ export function ReportPngDocument({
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      {truncateText(ticket.issue, 40)}
+                      {ticket.issue}
                     </div>
                     <div
                       style={{
@@ -269,7 +266,7 @@ export function ReportPngDocument({
                     {truncateText(ticket.category, 20)}
                   </td>
                   <td style={{ padding: '11px 8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {truncateText(STATUS_LABELS[ticket.status], 16)}
+                    {STATUS_LABELS[ticket.status]}
                   </td>
                   <td
                     style={{
@@ -280,7 +277,7 @@ export function ReportPngDocument({
                       overflow: 'hidden',
                     }}
                   >
-                    {truncateText(ticket.durationText, 12)}
+                    {ticket.durationText}
                   </td>
                   <td
                     style={{
@@ -309,13 +306,11 @@ function PdfPage({
   pageNumber,
   totalPages,
   generatedAt,
-  periodLabel,
 }: {
   children: ReactNode;
   pageNumber: number;
   totalPages: number;
   generatedAt: Date;
-  periodLabel: string;
 }) {
   return (
     <div
@@ -348,7 +343,7 @@ function PdfPage({
         }}
       >
         <span style={{ whiteSpace: 'nowrap' }}>
-          {formatBuddhistDateTime(generatedAt)} · รายงานงานซ่อม-{periodLabel}
+          รายงานใบแจ้งซ่อม · ข้อมูล ณ {formatBuddhistDateTime(generatedAt)}
         </span>
         <span style={{ whiteSpace: 'nowrap' }}>
           หน้า {pageNumber}/{totalPages}
@@ -392,23 +387,170 @@ function PdfSectionCard({
   );
 }
 
+const PHOTO_SLOTS = [
+  { type: 'reporter_photo', label: 'รูปแจ้งซ่อม', none: 'ไม่มีรูปแจ้งซ่อม' },
+  { type: 'closing_photo', label: 'รูปหลังซ่อม', none: 'ยังไม่มีรูปหลังซ่อม' },
+] as const;
+
+function PdfPhotos({
+  ticket,
+  thumbnails,
+}: {
+  ticket: RepairTicket;
+  thumbnails: Map<string, string>;
+}) {
+  return (
+    <div style={{ display: 'flex', gap: 12, flexShrink: 0 }}>
+      {PHOTO_SLOTS.map((slot) => {
+        const photos = (ticket.photos ?? []).filter((photo) => photo.type === slot.type);
+        const src = photos.length ? thumbnails.get(photos[0].url) : undefined;
+        return (
+          <div key={slot.type} style={{ width: 236 }}>
+            <div
+              style={{
+                height: 178,
+                borderRadius: 8,
+                overflow: 'hidden',
+                background: '#edf1ee',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 12,
+                color: '#6a7c71',
+              }}
+            >
+              {src ? (
+                <img
+                  src={src}
+                  alt={slot.label}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                />
+              ) : photos.length ? (
+                'เปิดรูปไม่ได้'
+              ) : (
+                slot.none
+              )}
+            </div>
+            <div style={{ fontSize: 11.5, color: '#5b6f64', textAlign: 'center', marginTop: 5 }}>
+              {slot.label}
+              {photos.length > 1 && ` (1 จาก ${photos.length} รูป)`}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PdfTicketCard({
+  ticket,
+  color,
+  thumbnails,
+}: {
+  ticket: RepairTicket;
+  color: string;
+  thumbnails: Map<string, string>;
+}) {
+  const hasPhotos = Boolean(ticket.photos?.length);
+  const facts = [
+    ['วันที่แจ้ง', ticket.createdAt],
+    ['ปิดงาน', ticket.closedAt || '-'],
+    ['ผู้แจ้ง', `${ticket.reporterName} · ${ticket.reporterDept}`],
+    ['ช่าง', ticket.technicianName || '-'],
+    ['สถานที่', ticket.location || '-'],
+    ['ส่วนงาน', ticket.section],
+  ];
+  return (
+    <div
+      style={{
+        height: hasPhotos ? PDF_PHOTO_CARD_HEIGHT : PDF_CARD_HEIGHT,
+        boxSizing: 'border-box',
+        border: '1px solid #dbe8e0',
+        borderRadius: 12,
+        padding: '12px 18px',
+        marginBottom: PDF_CARD_GAP,
+        overflow: 'hidden',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 26, fontSize: 12.5 }}>
+        <div style={{ width: 10, height: 10, borderRadius: 99, background: color, flexShrink: 0 }} />
+        <div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap' }}>{ticket.id}</div>
+        <div style={{ color: '#5b6f64', flex: 1, minWidth: 0, ...CLAMP_1 }}>{ticket.category}</div>
+        <div
+          style={{
+            fontWeight: 700,
+            borderRadius: 99,
+            padding: '3px 12px',
+            background: '#e8f1eb',
+            color: '#145234',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {STATUS_LABELS[ticket.status]}
+        </div>
+        <div style={{ fontWeight: 700, color: '#5b6f64', whiteSpace: 'nowrap' }}>
+          {ticket.durationText}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 20, marginTop: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: 15.5,
+              fontWeight: 700,
+              lineHeight: 1.45,
+              ...(hasPhotos ? { ...CLAMP_2, WebkitLineClamp: 3 } : CLAMP_1),
+            }}
+          >
+            {ticket.issue}
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: hasPhotos ? 'minmax(0, 1fr)' : 'repeat(3, minmax(0, 1fr))',
+              gap: hasPhotos ? '2px 16px' : '6px 16px',
+              marginTop: 8,
+              fontSize: 12,
+              lineHeight: 1.45,
+            }}
+          >
+            {facts.map(([label, value]) => (
+              <div key={label} style={CLAMP_1}>
+                <span style={{ color: '#6a7c71' }}>{label}: </span>
+                <span style={{ fontWeight: 600 }}>{value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        {hasPhotos && <PdfPhotos ticket={ticket} thumbnails={thumbnails} />}
+      </div>
+    </div>
+  );
+}
+
 export function PdfReportDocument({
   report,
   generatedAt,
-  periodLabel,
+  filterText,
   sectionKey,
   manpower,
-}: ReportDocProps) {
+  thumbnails,
+}: PdfReportProps) {
   const { tickets, kpi } = report;
   const categories = withCategoryColors(report.categories);
   const includedSections =
     sectionKey === 'all'
       ? report.sections.filter((s) => s.total > 0).slice(0, 2)
       : report.sections.filter((s) => s.key === sectionKey);
-  const sectionLabel = sectionLabelFor(sectionKey);
   const inProgressPercent = kpi.total ? Math.round((kpi.pending / kpi.total) * 100) : 0;
   const totalManpower = manpower.techCount + manpower.asrsCount;
-  const chunks = chunkTickets(tickets, PDF_JOBS_PER_PAGE);
+  const chunks = paginate(
+    tickets,
+    (ticket) =>
+      PDF_CARD_GAP + (ticket.photos?.length ? PDF_PHOTO_CARD_HEIGHT : PDF_CARD_HEIGHT),
+    PDF_LIST_HEIGHT
+  );
   const totalPages = 1 + chunks.length;
 
   return (
@@ -417,7 +559,6 @@ export function PdfReportDocument({
         pageNumber={1}
         totalPages={totalPages}
         generatedAt={generatedAt}
-        periodLabel={periodLabel}
       >
         <div style={{ textAlign: 'center', fontSize: 30, fontWeight: 800, color: '#0b4d2c' }}>
           รายงาน Real-time แยกประเภทงาน
@@ -437,23 +578,22 @@ export function PdfReportDocument({
           }}
         >
           <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-            <span style={{ color: '#4ade80', marginRight: 8 }}>●</span>
             REAL-TIME REPORT
           </div>
           <div style={{ fontSize: 12, opacity: 0.85, whiteSpace: 'nowrap' }}>
-            {periodLabel} · {sectionLabel} · อัปเดตอัตโนมัติทุก 30 วินาที
+            ข้อมูล ณ {formatBuddhistDateTime(generatedAt)}
           </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14, marginTop: 16 }}>
           {[
-            { label: 'งานทั้งหมด', value: kpi.total, sub: 'รายการ' },
+            { label: 'งานทั้งหมด', value: kpi.total, sub: `รวมงานยกเลิก ${kpi.cancelled} งาน` },
             {
               label: 'กำลังดำเนินการ',
               value: kpi.pending,
               sub: `${inProgressPercent}% ของงานทั้งหมด`,
             },
-            { label: 'ปิดงานสำเร็จ', value: kpi.closed, sub: `ประสิทธิภาพ ${kpi.completionRate}%` },
+            { label: 'ปิดงานสำเร็จ', value: kpi.closed, sub: `อัตราปิดงาน ${kpi.closeRate}%` },
           ].map((item) => (
             <div key={item.label} style={{ ...CARD, padding: '16px 18px' }}>
               <div style={{ fontSize: 12.5, fontWeight: 700, color: '#5b6f64' }}>{item.label}</div>
@@ -469,7 +609,7 @@ export function PdfReportDocument({
           <div style={{ ...CARD, padding: '18px 20px' }}>
             <div style={{ fontSize: 17, fontWeight: 800 }}>ปริมาณงานแยกตามประเภท</div>
             <div style={{ fontSize: 12, color: '#5b6f64', marginTop: 3 }}>
-              ข้อมูลแบบ Real-time · {periodLabel} · {sectionLabel}
+              {filterText}
             </div>
             <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 11 }}>
               {categories.length === 0 && (
@@ -502,7 +642,7 @@ export function PdfReportDocument({
 
           <div style={{ ...CARD, padding: '18px 20px' }}>
             <div style={{ fontSize: 17, fontWeight: 800 }}>สัดส่วนประเภทงาน</div>
-            <div style={{ fontSize: 12, color: '#5b6f64', marginTop: 3 }}>ภาพรวมทุกสถานะ</div>
+            <div style={{ fontSize: 12, color: '#5b6f64', marginTop: 3 }}>จำนวนงานของแต่ละประเภท</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 14 }}>
               <ExportDonut
                 size={168}
@@ -530,22 +670,22 @@ export function PdfReportDocument({
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginTop: 16 }}>
-          {includedSections.map((stat, idx) => (
+          {includedSections.map((stat) => (
             <PdfSectionCard
               key={stat.key}
-              label="เปอร์เซ็นต์งาน"
+              label="อัตราปิดงาน"
               title={stat.name}
-              pct={`${Math.round(stat.closedPercent)}%`}
-              meta={`ทั้งหมด ${stat.total} งาน · ปิดแล้ว ${stat.closed} · คงค้าง ${stat.pending} · ${stat.closedPerManpower.toFixed(1)} งาน/คน`}
-              tint={tintedBox(idx)}
+              pct={`${stat.closedPercent}%`}
+              meta={`ทั้งหมด ${stat.total} · ปิดแล้ว ${stat.closed} · คงค้าง ${stat.pending} · ยกเลิก ${stat.cancelled} · ${stat.closedPerManpower.toFixed(1)} งาน/คน`}
+              tint={tintedBox(stat.key === 'asrs' ? 1 : 0)}
             />
           ))}
           {sectionKey === 'all' && (
             <PdfSectionCard
-              label="เปอร์เซ็นต์รวม"
+              label="อัตราปิดงานรวม"
               title="รวมทั้งแผนกเทคนิค"
-              pct={`${Math.round(kpi.completionRate)}%`}
-              meta={`ทั้งหมด ${kpi.total} งาน · ปิดแล้ว ${kpi.closed} · กำลังพล ${totalManpower} คน · คงค้าง ${kpi.pending}`}
+              pct={`${kpi.closeRate}%`}
+              meta={`ทั้งหมด ${kpi.total} · ปิดแล้ว ${kpi.closed} · คงค้าง ${kpi.pending} · ยกเลิก ${kpi.cancelled} · ${totalManpower} คน`}
               tint={tintedBox(2)}
             />
           )}
@@ -558,119 +698,22 @@ export function PdfReportDocument({
           pageNumber={pageIdx + 2}
           totalPages={totalPages}
           generatedAt={generatedAt}
-          periodLabel={periodLabel}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 14 }}>
-            <div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#0b4d2c' }}>รายการงาน Real-time</div>
-              <div style={{ fontSize: 12.5, color: '#5b6f64', marginTop: 3, whiteSpace: 'nowrap' }}>
-                แสดง {chunk.length} จาก {tickets.length} รายการ · {periodLabel} · {sectionLabel}
-              </div>
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 22, fontWeight: 800, color: '#0b4d2c' }}>รายการใบแจ้งซ่อม</div>
+            <div style={{ fontSize: 12.5, color: '#5b6f64', marginTop: 3, ...CLAMP_1 }}>
+              แสดง {chunk.length} จาก {tickets.length} งาน · {filterText}
             </div>
           </div>
 
-          {chunk.map((ticket) => {
-            const catColor =
-              categories.find((c) => c.name === ticket.category)?.color ?? CATEGORY_COLORS[0];
-            return (
-              <div
-                key={ticket.id}
-                style={{
-                  height: 162,
-                  boxSizing: 'border-box',
-                  border: '1px solid #dbe8e0',
-                  borderRadius: 12,
-                  padding: '13px 18px',
-                  marginBottom: 10,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  overflow: 'hidden',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                    <div
-                      style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: 8,
-                        background: '#eaf2ed',
-                        color: '#145234',
-                        fontSize: 11,
-                        fontWeight: 800,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {ticket.categoryShort}
-                    </div>
-                    <div style={{ fontSize: 13.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{ticket.id}</div>
-                    <div
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        color: '#145234',
-                        background: '#eaf2ed',
-                        borderRadius: 99,
-                        padding: '3px 10px',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        maxWidth: 250,
-                      }}
-                    >
-                      {truncateText(ticket.category, 28)}
-                    </div>
-                    <div style={{ width: 9, height: 9, borderRadius: 99, background: catColor, flexShrink: 0 }} />
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        borderRadius: 99,
-                        padding: '3px 12px',
-                        background: '#e8f1eb',
-                        color: '#145234',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {STATUS_LABELS[ticket.status]}
-                    </div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#5b6f64', whiteSpace: 'nowrap' }}>
-                      {ticket.durationText}
-                    </div>
-                  </div>
-                </div>
-                <div
-                  style={{
-                    fontSize: 15.5,
-                    fontWeight: 700,
-                    lineHeight: 1.45,
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-word',
-                    ...CLAMP_2,
-                  }}
-                >
-                  {truncateText(ticket.issue, 100)}
-                </div>
-                <div
-                  style={{
-                    fontSize: 11.5,
-                    color: '#7f9288',
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-word',
-                    ...CLAMP_1,
-                  }}
-                >
-                  {truncateText(`${ticket.section} · ${ticket.location}`, 80)}
-                </div>
-              </div>
-            );
-          })}
+          {chunk.map((ticket) => (
+            <PdfTicketCard
+              key={ticket.id}
+              ticket={ticket}
+              color={categories.find((c) => c.name === ticket.category)?.color ?? '#7f9288'}
+              thumbnails={thumbnails}
+            />
+          ))}
         </PdfPage>
       ))}
     </div>

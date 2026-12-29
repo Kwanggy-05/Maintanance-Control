@@ -6,7 +6,7 @@ import { CONFIG } from 'src/global-config';
 
 import { Iconify } from 'src/components/iconify';
 import { SvgColor } from 'src/components/svg-color';
-import { navSectionClasses } from 'src/components/nav-section';
+import { isNavItemActive, navSectionClasses } from 'src/components/nav-section';
 
 import { MC_COLORS } from 'src/sections/maintenance-control/theme';
 
@@ -22,6 +22,9 @@ const ICONS = {
 
 // ----------------------------------------------------------------------
 
+/** Not a page: the dashboard layout opens the new ticket form for this item. */
+export const NEW_TICKET_PATH = '#new-ticket';
+
 export const navData: NavSectionProps['data'] = [
   {
     subheader: 'งานซ่อมบำรุง',
@@ -33,11 +36,11 @@ export const navData: NavSectionProps['data'] = [
         children: [
           {
             title: 'แจ้งซ่อมใหม่',
-            path: '#new-ticket',
+            path: NEW_TICKET_PATH,
             icon: <Iconify icon="mingcute:add-line" width={18} />,
             sx: {
               bgcolor: MC_COLORS.yellowPrimary,
-              color: '#1b1600',
+              color: MC_COLORS.onYellow,
               borderRadius: '12px',
               minHeight: 42,
               px: 1.5,
@@ -51,7 +54,7 @@ export const navData: NavSectionProps['data'] = [
             title: 'ติดตามใบแจ้งซ่อม',
             path: paths.dashboard.maintenanceControl.tracking,
             children: [
-              { title: 'ติดตามใบแจ้งซ่อม', path: paths.dashboard.maintenanceControl.tracking },
+              { title: 'รายการใบแจ้งซ่อม', path: paths.dashboard.maintenanceControl.tracking },
               { title: 'ภาพรวมงานซ่อม', path: paths.dashboard.maintenanceControl.overview },
               {
                 title: 'คำขอยกเลิกใบงาน',
@@ -63,7 +66,10 @@ export const navData: NavSectionProps['data'] = [
             title: 'รายงาน',
             path: paths.dashboard.maintenanceControl.report,
             children: [
-              { title: 'รายงาน Real-time', path: paths.dashboard.maintenanceControl.realtimeReport },
+              {
+                title: 'รายงาน Real-time',
+                path: paths.dashboard.maintenanceControl.realtimeReport,
+              },
               { title: 'ประวัติการซ่อม', path: paths.dashboard.maintenanceControl.history },
               { title: 'TV Real-time', path: paths.dashboard.maintenanceControl.tvRealtime },
               {
@@ -95,3 +101,10 @@ export const navData: NavSectionProps['data'] = [
     ],
   },
 ];
+
+/** The menu group that holds the page at this pathname, shown above the page title. */
+export function navGroupTitle(pathname: string): string | undefined {
+  return navData
+    .flatMap((section) => section.items.flatMap((item) => item.children ?? []))
+    .find((group) => group.children?.some((child) => isNavItemActive(pathname, child)))?.title;
+}

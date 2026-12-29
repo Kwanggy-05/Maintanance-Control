@@ -106,7 +106,7 @@ export function MaterialRequestView({
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const [toast, setToast] = useState<McToastMessage | null>(null);
-  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const [sheetOpen, setSheetOpen] = useState(Boolean(preselectedTicket));
   const [statusFilter, setStatusFilter] = useState<MaterialRequestItem['status'] | null>(null);
   // Shared by the phone cards and the desktop table
@@ -344,18 +344,18 @@ export function MaterialRequestView({
       field: 'id',
       headerName: 'เลขที่',
       flex: 0.85,
-      minWidth: 112,
+      minWidth: 130,
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{row.id}</Typography>
+        <Typography sx={{ fontWeight: 800, fontSize: 13.5, color: MC_COLORS.greenDark }}>{row.id}</Typography>
       ),
     },
     {
       field: 'jobId',
       headerName: 'Job',
       flex: 0.8,
-      minWidth: 106,
+      minWidth: 138,
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 700 }}>{row.jobId}</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>{row.jobId}</Typography>
       ),
     },
     {
@@ -365,7 +365,7 @@ export function MaterialRequestView({
       minWidth: 150,
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>{row.partName}</Typography>
+          <Typography noWrap title={row.partName} sx={{ fontWeight: 700, fontSize: 13.5 }}>{row.partName}</Typography>
           <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{row.partCode}</Typography>
         </Box>
       ),
@@ -374,7 +374,7 @@ export function MaterialRequestView({
       field: 'qty',
       headerName: 'จำนวน',
       flex: 0.6,
-      minWidth: 64,
+      minWidth: 78,
       renderCell: ({ row }) => `${row.qty} ${row.unit}`,
     },
     {
@@ -382,12 +382,13 @@ export function MaterialRequestView({
       headerName: 'ผู้ขอ',
       flex: 0.85,
       minWidth: 88,
+      cellClassName: 'mc-cell-wrap',
     },
     {
       field: 'status',
       headerName: 'สถานะ',
       flex: 0.78,
-      minWidth: 94,
+      minWidth: 118,
       renderCell: ({ row }) => (
         <Box component="span" sx={{ ...statusBadgeSx(row.status), display: 'inline-block' }}>
           {row.status}
@@ -398,13 +399,13 @@ export function MaterialRequestView({
       field: 'erpDocNo',
       headerName: 'ERP Document',
       flex: 0.85,
-      minWidth: 104,
+      minWidth: 118,
     },
     {
       field: 'actions',
       headerName: 'ดำเนินการ',
       flex: 1.5,
-      minWidth: 226,
+      minWidth: 180,
       sortable: false,
       filterable: false,
       disableColumnMenu: true,
@@ -539,7 +540,7 @@ export function MaterialRequestView({
             {statusFilter ? 'ไม่มีรายการในสถานะนี้' : 'ยังไม่มีรายการขอเบิก'}
           </PhoneEmpty>
         )}
-        <Stack spacing={1.25}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.25 }}>
           {filteredRequests.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE).map((row) => (
             <Box key={row.id} sx={{ ...mcCardSx, p: 1.75 }}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
@@ -617,7 +618,7 @@ export function MaterialRequestView({
               )}
             </Box>
           ))}
-        </Stack>
+        </Box>
         <PhonePager count={filteredRequests.length} page={page} perPage={CARDS_PER_PAGE} onChange={setListPage} />
 
         {canCreate && (

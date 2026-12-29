@@ -11,8 +11,8 @@ import { useTheme } from '@mui/material/styles';
 import { usePathname } from 'src/routes/hooks';
 
 import { NavItem } from './nav-item';
-import { isNavItemActive } from '../utils';
 import { navSectionClasses } from '../styles';
+import { withItemSx, isNavItemActive } from '../utils';
 import { NavUl, NavLi, NavDropdown, NavDropdownPaper } from '../components';
 
 // ----------------------------------------------------------------------
@@ -30,7 +30,7 @@ export function NavList({
 
   const pathname = usePathname();
 
-  const isActive = isNavItemActive(pathname, data);
+  const isActive = !data.onAction && isNavItemActive(pathname, data);
 
   const {
     open,
@@ -75,11 +75,13 @@ export function NavList({
       depth={depth}
       render={render}
       hasChild={!!data.children}
+      hasAction={!!data.onAction}
       externalLink={isExternalLink(data.path)}
       enabledRootRedirect={enabledRootRedirect}
       // styles
-      slotProps={depth === 1 ? slotProps?.rootItem : slotProps?.subItem}
+      slotProps={withItemSx(depth === 1 ? slotProps?.rootItem : slotProps?.subItem, data.sx)}
       // actions
+      onClick={data.onAction}
       onMouseEnter={handleOpenMenu}
       onMouseLeave={onClose}
     />

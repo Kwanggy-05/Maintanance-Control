@@ -9,7 +9,7 @@ import {
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `คลังอะไหล่ | Maintenance Control - ${CONFIG.appName}` };
+export const metadata = { title: `สต๊อกและรับเข้า | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page() {
   await requireAdminPage();

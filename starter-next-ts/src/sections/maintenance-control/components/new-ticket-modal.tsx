@@ -26,6 +26,7 @@ import { useIsMobile } from '../mobile/use-is-mobile';
 import { CameraCaptureModal } from './camera-capture-modal';
 import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { FileImage, ImagePreviewDialog } from './image-preview';
+import { MAX_PHOTOS, addPhotosWithinLimit } from '../photo-limit';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { createTicket, getTicketFormOptions } from '../api-client';
 import { MC_COLORS, mcInputSx, mcPanelSx, mcSelectSx, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
@@ -48,14 +49,14 @@ const EMPTY_OPTIONS: TicketFormOptions = {
 };
 
 const ADD_ZONE_OPTION = '__add_zone_option__';
-const MAX_TICKET_PHOTOS = 4;
+const PHOTO_LIMIT_MESSAGE = `แนบรูปได้สูงสุด ${MAX_PHOTOS} รูป`;
 
 export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps) {
   const user = useMcCurrentUser();
   const isMobile = useIsMobile();
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
-  const [mobileStep, setMobileStep] = useState<1 | 2 | 3>(1);
+  const [mobileStep, setMobileStep] = useState<1 | 2>(1);
   const [options, setOptions] = useState<TicketFormOptions>(EMPTY_OPTIONS);
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [categoryId, setCategoryId] = useState('');
@@ -66,7 +67,6 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [nowText, setNowText] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const { askConfirm, confirmDialog } = useMcConfirm();
@@ -89,20 +89,6 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
       })
       .catch(() => setOptions(EMPTY_OPTIONS))
       .finally(() => setOptionsLoading(false));
-
-    const now = new Date();
-    setNowText(
-      new Intl.DateTimeFormat('th-TH', {
-        timeZone: 'Asia/Bangkok',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-      }).format(now)
-    );
   }, [open]);
 
   const resetForm = () => {
@@ -115,28 +101,16 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
     setMobileStep(1);
   };
 
-  const handleFilesPicked = (picked: FileList | null) => {
-    if (!picked || picked.length === 0) return;
-    const pickedFiles = Array.from(picked);
-    const remaining = MAX_TICKET_PHOTOS - files.length;
-    if (remaining <= 0) {
-      setError(`แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป`);
-      return;
-    }
-    setError(
-      pickedFiles.length > remaining ? `แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป` : null
-    );
-    setFiles((prev) => [...prev, ...pickedFiles].slice(0, MAX_TICKET_PHOTOS));
-    if (galleryInputRef.current) galleryInputRef.current.value = '';
+  const addPhotos = (picked: Iterable<File>) => {
+    const result = addPhotosWithinLimit(files, picked);
+    setError(result.exceeded ? PHOTO_LIMIT_MESSAGE : null);
+    setFiles(result.files);
   };
 
-  const handleCameraCapture = (file: File) => {
-    if (files.length >= MAX_TICKET_PHOTOS) {
-      setError(`แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป`);
-      return;
-    }
-    setError(null);
-    setFiles((prev) => [...prev, file].slice(0, MAX_TICKET_PHOTOS));
+  const handleFilesPicked = (picked: FileList | null) => {
+    if (!picked || picked.length === 0) return;
+    addPhotos(picked);
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
   };
 
   const removeFile = (index: number) => {
@@ -146,28 +120,16 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
   const handleSend = () => {
     if (submitting) return;
-    if (!categoryId) {
-      setError('กรุณาเลือกประเภทงาน');
-      return;
-    }
-    if (!location) {
-      setError('กรุณาเลือกสถานที่ (สาขา)');
-      return;
-    }
-    if (!zoneName.trim()) {
-      setError('กรุณาเลือกหรือระบุโซน');
-      return;
-    }
-    if (!issue.trim()) {
-      setError('กรุณาระบุปัญหาที่พบ');
-      return;
-    }
-    if (files.length === 0) {
-      setError('กรุณาแนบรูปงานที่แจ้งซ่อมอย่างน้อย 1 รูป');
-      return;
-    }
-    if (files.length > MAX_TICKET_PHOTOS) {
-      setError(`แนบรูปได้สูงสุด ${MAX_TICKET_PHOTOS} รูป`);
+    // Named all at once, so nobody has to press send again for each missing field.
+    const missing = [
+      files.length === 0 && 'รูปงานที่แจ้งซ่อม',
+      !categoryId && 'ประเภทงาน',
+      !location && 'สถานที่ (สาขา)',
+      !zoneName.trim() && 'โซน',
+      !issue.trim() && 'ปัญหาที่พบ',
+    ].filter(Boolean);
+    if (missing.length > 0) {
+      setError(`กรุณาระบุให้ครบ: ${missing.join(', ')}`);
       return;
     }
 
@@ -179,6 +141,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
         `ประเภทงาน ${options.categories.find((c) => c.id === categoryId)?.name ?? '-'}`,
         `สถานที่ ${location} · โซน ${zoneName.trim()}`,
         `ความเร่งด่วน ${urgency} · แนบรูป ${files.length} รูป`,
+        `ผู้แจ้ง ${[user?.fullName ?? '-', user?.department, user?.phone].filter(Boolean).join(' · ')}`,
       ],
       note: 'ส่งแล้วระบบจะออกเลขที่ใบแจ้งซ่อมและคิวให้ทันที',
       confirmLabel: 'ยืนยันส่งใบแจ้งซ่อม',
@@ -227,36 +190,16 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   const zoneSelectOptions = canAddZone ? [...zoneMatches, ADD_ZONE_OPTION] : zoneMatches;
 
   const goMobileNext = () => {
-    setError(null);
-    if (mobileStep === 1) {
-      if (files.length === 0) {
-        setError('กรุณาแนบรูปงานที่แจ้งซ่อมอย่างน้อย 1 รูป');
-        return;
-      }
-      setMobileStep(2);
-      return;
-    }
     if (mobileStep === 2) {
-      if (!categoryId) {
-        setError('กรุณาเลือกประเภทงาน');
-        return;
-      }
-      if (!location) {
-        setError('กรุณาเลือกสถานที่ (สาขา)');
-        return;
-      }
-      if (!zoneName.trim()) {
-        setError('กรุณาเลือกหรือระบุโซน');
-        return;
-      }
-      if (!issue.trim()) {
-        setError('กรุณาระบุปัญหาที่พบ');
-        return;
-      }
-      setMobileStep(3);
+      handleSend();
       return;
     }
-    handleSend();
+    if (files.length === 0) {
+      setError('กรุณาแนบรูปงานที่แจ้งซ่อมอย่างน้อย 1 รูป');
+      return;
+    }
+    setError(null);
+    setMobileStep(2);
   };
 
   const previewFile = previewIndex !== null ? files[previewIndex] : undefined;
@@ -268,17 +211,11 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
   };
 
   if (isMobile) {
-    const selectedCategory = options.categories.find((c) => c.id === categoryId);
     const stepSubtitle =
-      mobileStep === 1
-        ? 'แนบรูปงานที่แจ้งซ่อมก่อน'
-        : mobileStep === 2
-          ? 'ระบุรายละเอียดของงานที่พบ'
-          : 'ตรวจสอบข้อมูลก่อนส่งใบแจ้งซ่อม';
+      mobileStep === 1 ? 'แนบรูปงานอย่างน้อย 1 รูป' : 'ระบุรายละเอียดของงานที่พบ';
     const steps = [
       { step: 1 as const, label: 'รูปภาพ' },
       { step: 2 as const, label: 'รายละเอียด' },
-      { step: 3 as const, label: 'ตรวจสอบ' },
     ];
 
     return (
@@ -341,42 +278,34 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
               {mobileStep === 1 && (
                 <>
-                  <div className={s.photoGrid}>
-                    {files.map((file, index) => (
-                      <div key={`${file.name}-${index}`} className={s.photoThumb} title={file.name}>
-                        <button
-                          type="button"
-                          className={s.photoThumbOpen}
-                          onClick={() => setPreviewIndex(index)}
-                          aria-label={`ดูตัวอย่างรูปที่ ${index + 1}`}
-                        >
-                          <FileImage file={file} alt={file.name} className={s.photoThumbImg} />
-                        </button>
-                        <span className={s.photoThumbTag}>รูปที่ {index + 1}</span>
-                        <button
-                          type="button"
-                          className={s.photoThumbDel}
-                          onClick={() => removeFile(index)}
-                          aria-label={`ลบรูปที่ ${index + 1}`}
-                        >
-                          <Iconify icon="mingcute:close-line" width={12} />
-                        </button>
-                      </div>
-                    ))}
-                    {files.length < MAX_TICKET_PHOTOS && (
-                      <button
-                        type="button"
-                        className={s.photoAdd}
-                        onClick={() => galleryInputRef.current?.click()}
-                      >
-                        <Iconify icon="solar:camera-add-bold" width={20} />
-                        <span>เพิ่มรูป</span>
-                      </button>
-                    )}
-                  </div>
+                  {files.length > 0 && (
+                    <div className={s.photoGrid}>
+                      {files.map((file, index) => (
+                        <div key={`${file.name}-${index}`} className={s.photoThumb} title={file.name}>
+                          <button
+                            type="button"
+                            className={s.photoThumbOpen}
+                            onClick={() => setPreviewIndex(index)}
+                            aria-label={`ดูตัวอย่างรูปที่ ${index + 1}`}
+                          >
+                            <FileImage file={file} alt={file.name} className={s.photoThumbImg} />
+                          </button>
+                          <span className={s.photoThumbTag}>รูปที่ {index + 1}</span>
+                          <button
+                            type="button"
+                            className={s.photoThumbDel}
+                            onClick={() => removeFile(index)}
+                            aria-label={`ลบรูปที่ ${index + 1}`}
+                          >
+                            <Iconify icon="mingcute:close-line" width={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className={`${s.rowBetween} ${s.mt8} ${s.mb10}`}>
                     <span className={`${s.small}`} style={{ fontWeight: 800 }}>
-                      แนบแล้ว {files.length}/{MAX_TICKET_PHOTOS} รูป
+                      แนบแล้ว {files.length}/{MAX_PHOTOS} รูป
                     </span>
                     <span className={`${s.tiny} ${s.muted}`}>รูปละไม่เกิน 10 MB</span>
                   </div>
@@ -394,7 +323,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                     type="button"
                     className={`${s.btn} ${s.btnDark} ${s.btnBlock} ${s.mb10}`}
                     onClick={() => setCameraOpen(true)}
-                    disabled={files.length >= MAX_TICKET_PHOTOS}
+                    disabled={files.length >= MAX_PHOTOS}
                   >
                     <Iconify icon="solar:camera-add-bold" width={18} />
                     เปิดกล้องถ่ายรูป
@@ -403,7 +332,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                     type="button"
                     className={`${s.btn} ${s.btnOutline} ${s.btnBlock} ${s.mb12}`}
                     onClick={() => galleryInputRef.current?.click()}
-                    disabled={files.length >= MAX_TICKET_PHOTOS}
+                    disabled={files.length >= MAX_PHOTOS}
                   >
                     <Iconify icon="solar:gallery-add-bold" width={18} />
                     เลือกจากเครื่อง
@@ -411,28 +340,13 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
                   <div className={s.tipYellow}>
                     <Iconify icon="solar:info-circle-bold" width={16} />
-                    <span>
-                      ถ่ายให้เห็นจุดที่เสียหายชัดเจนและมีแสงเพียงพอ — ต้องแนบอย่างน้อย 1 รูปก่อนส่งใบแจ้งซ่อม
-                    </span>
+                    <span>ถ่ายให้เห็นจุดที่เสียหายชัดเจนและมีแสงเพียงพอ</span>
                   </div>
                 </>
               )}
 
               {mobileStep === 2 && (
                 <>
-                  <div className={s.personChip}>
-                    <span className={s.avatarSoft}>
-                      {user?.fullName?.charAt(0) ?? 'ผ'}
-                    </span>
-                    <div className={s.grow}>
-                      <b>{user?.fullName ?? '-'}</b>
-                      <small>
-                        {user?.department ?? '-'} · {nowText}
-                      </small>
-                    </div>
-                    <span className={`${s.pill} ${s.pillNeutral}`}>ผู้แจ้ง</span>
-                  </div>
-
                   <div className={s.field}>
                     <label className={s.fieldLabel} htmlFor="mc-nt-category-mobile">
                       ประเภทงาน
@@ -521,52 +435,10 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                       id="mc-nt-issue-mobile"
                       className={s.textarea}
                       rows={3}
-                      placeholder="อธิบายอาการที่พบ ตำแหน่งที่เสียหาย หรือความเร่งด่วน..."
+                      placeholder="อธิบายอาการที่พบ หรือตำแหน่งที่เสียหาย..."
                       value={issue}
                       onChange={(e) => setIssue(e.target.value)}
                     />
-                  </div>
-                </>
-              )}
-
-              {mobileStep === 3 && (
-                <>
-                  <div className={`${s.ntSummary} ${s.mb12}`}>
-                    <div>
-                      <span>ผู้แจ้ง</span>
-                      <b>
-                        {user?.fullName ?? '-'}
-                        {user?.department ? ` · ${user.department}` : ''}
-                      </b>
-                    </div>
-                    <div>
-                      <span>ประเภทงาน</span>
-                      <b>{selectedCategory?.name ?? '-'}</b>
-                    </div>
-                    <div>
-                      <span>สถานที่ / โซน</span>
-                      <b>
-                        {location} · {zoneName}
-                      </b>
-                    </div>
-                    <div>
-                      <span>ความเร่งด่วน</span>
-                      <b>{urgency}</b>
-                    </div>
-                    <div>
-                      <span>ปัญหาที่พบ</span>
-                      <b>{issue}</b>
-                    </div>
-                    <div>
-                      <span>รูปที่แนบ</span>
-                      <b>{files.length} รูป</b>
-                    </div>
-                  </div>
-                  <div className={s.tipGreen}>
-                    <Iconify icon="solar:shield-check-bold" width={16} />
-                    <span>
-                      ระบบจะออกเลขที่ใบแจ้งซ่อมและคิวให้อัตโนมัติหลังจากกดส่ง — ติดตามสถานะได้ที่หน้าติดตามใบแจ้งซ่อม
-                    </span>
                   </div>
                 </>
               )}
@@ -579,7 +451,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   className={`${s.btn} ${s.btnOutline}`}
                   onClick={() => {
                     setError(null);
-                    setMobileStep((prev) => (prev === 3 ? 2 : 1));
+                    setMobileStep(1);
                   }}
                 >
                   ย้อนกลับ
@@ -591,14 +463,12 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                 disabled={submitting}
                 onClick={goMobileNext}
               >
-                {mobileStep === 3
-                  ? submitting
+                {mobileStep === 1
+                  ? 'ถัดไป: รายละเอียด'
+                  : submitting
                     ? 'กำลังส่ง...'
-                    : 'ส่งใบแจ้งซ่อม'
-                  : mobileStep === 1
-                    ? 'ถัดไป: รายละเอียด'
-                    : 'ถัดไป: ตรวจสอบ'}
-                {mobileStep < 3 && <Iconify icon="eva:arrow-ios-forward-fill" width={16} />}
+                    : 'ส่งใบแจ้งซ่อม'}
+                {mobileStep === 1 && <Iconify icon="eva:arrow-ios-forward-fill" width={16} />}
               </button>
             </div>
           </div>
@@ -619,7 +489,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
         <CameraCaptureModal
           open={cameraOpen}
           onClose={() => setCameraOpen(false)}
-          onCapture={handleCameraCapture}
+          onCapture={(file) => addPhotos([file])}
         />
         {confirmDialog}
       </>
@@ -655,9 +525,6 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
           <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
             แจ้งซ่อมใหม่
           </Typography>
-          <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>
-            แนบรูปและระบุปัญหาที่พบ แล้วส่งใบแจ้งซ่อม
-          </Typography>
         </Box>
         <IconButton size="small" onClick={onClose} aria-label="ปิด">
           <Iconify icon="mingcute:close-line" width={20} />
@@ -692,8 +559,8 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                 }}
               >
                 {files.length > 0
-                  ? `แนบแล้ว ${files.length}/${MAX_TICKET_PHOTOS} รูป`
-                  : `ยังไม่ได้แนบรูป · สูงสุด ${MAX_TICKET_PHOTOS} รูป`}
+                  ? `แนบแล้ว ${files.length}/${MAX_PHOTOS} รูป`
+                  : `ยังไม่ได้แนบรูป · สูงสุด ${MAX_PHOTOS} รูป`}
               </Typography>
             </Stack>
 
@@ -713,7 +580,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   variant="contained"
                   startIcon={<Iconify icon="solar:camera-add-bold" width={19} />}
                   onClick={() => setCameraOpen(true)}
-                  disabled={files.length >= MAX_TICKET_PHOTOS}
+                  disabled={files.length >= MAX_PHOTOS}
                   sx={{ ...mcDarkBtnSx, py: 1 }}
                 >
                   เปิดกล้องถ่ายรูป
@@ -725,7 +592,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                   variant="outlined"
                   startIcon={<Iconify icon="solar:gallery-add-bold" width={19} />}
                   onClick={() => galleryInputRef.current?.click()}
-                  disabled={files.length >= MAX_TICKET_PHOTOS}
+                  disabled={files.length >= MAX_PHOTOS}
                   sx={{ ...mcOutlinedBtnSx, py: 1 }}
                 >
                   เลือกจากเครื่อง
@@ -746,37 +613,6 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               removeAriaLabel="ลบรูป"
               sx={{ mt: 1.5 }}
             />
-          </Box>
-
-          {/* Reporter info (read-only) */}
-          <Box sx={{ ...mcPanelSx, bgcolor: '#ffffff', px: 2, py: 1.5 }}>
-            <Grid container spacing={1.5}>
-              {[
-                {
-                  label: 'ผู้แจ้ง / แผนก',
-                  value: `${user?.fullName ?? '-'}${user?.department ? ` · ${user.department}` : ''}`,
-                },
-                { label: 'เบอร์โทร', value: user?.phone || '-' },
-                { label: 'วันที่แจ้ง (อัตโนมัติ)', value: nowText },
-              ].map((item) => (
-                <Grid key={item.label} size={{ xs: 12, sm: 4 }}>
-                  <Typography
-                    variant="caption"
-                    sx={{ color: MC_COLORS.textMuted, display: 'block' }}
-                  >
-                    {item.label}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    noWrap
-                    title={item.value}
-                    sx={{ fontWeight: 700 }}
-                  >
-                    {item.value}
-                  </Typography>
-                </Grid>
-              ))}
-            </Grid>
           </Box>
 
           <Grid container spacing={1.75}>
@@ -912,7 +748,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               fullWidth
               multiline
               rows={3}
-              placeholder="อธิบายอาการที่พบ ตำแหน่งที่เสียหาย หรือความเร่งด่วน..."
+              placeholder="อธิบายอาการที่พบ หรือตำแหน่งที่เสียหาย..."
               value={issue}
               onChange={(e) => setIssue(e.target.value)}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: '12px', bgcolor: '#ffffff' } }}
@@ -945,7 +781,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
     <CameraCaptureModal
       open={cameraOpen}
       onClose={() => setCameraOpen(false)}
-      onCapture={handleCameraCapture}
+      onCapture={(file) => addPhotos([file])}
     />
     {confirmDialog}
     </>

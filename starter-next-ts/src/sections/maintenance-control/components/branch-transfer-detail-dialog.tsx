@@ -19,7 +19,9 @@ import CircularProgress from '@mui/material/CircularProgress';
 
 import { Iconify } from 'src/components/iconify';
 
+import { formatBaht } from '../format';
 import { getStockTransferDetail } from '../api-client';
+import { TRANSFER_MODE_LABEL } from '../branch-return-utils';
 import { ImagePreviewDialog, type ImagePreviewTarget } from './image-preview';
 import {
   MC_COLORS,
@@ -29,20 +31,11 @@ import {
 
 // ----------------------------------------------------------------------
 
-const MODE_LABEL: Record<BranchTransferDetailView['mode'], string> = {
-  branch: 'จ่ายสาขา',
-  loan: 'ยืมทดสอบ',
-  assembly: 'นำไปประกอบ',
-};
-
 const STATUS_LABEL: Record<BranchTransferDetailView['status'], string> = {
   draft: 'ฉบับร่าง',
   confirmed: 'ยืนยันแล้ว',
   cancelled: 'ยกเลิกแล้ว',
 };
-
-const formatBaht = (value: number) =>
-  value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const itemColumns: GridColDef<BranchTransferItemView>[] = [
   {
@@ -123,7 +116,7 @@ export function BranchTransferDetailDialog({ docNo, onClose }: Props) {
 
   const info = detail
     ? [
-        { label: 'รูปแบบ', value: MODE_LABEL[detail.mode] },
+        { label: 'รูปแบบ', value: TRANSFER_MODE_LABEL[detail.mode] },
         { label: 'สถานะ', value: STATUS_LABEL[detail.status] },
         { label: 'วันที่นำออก', value: detail.transferAt },
         { label: 'สาขาต้นทาง', value: detail.sourceBranchName },
@@ -196,7 +189,7 @@ export function BranchTransferDetailDialog({ docNo, onClose }: Props) {
             {docNo}
           </Typography>
         </Box>
-        <IconButton size="small" onClick={onClose} aria-label="ปิดรายละเอียด">
+        <IconButton onClick={onClose} aria-label="ปิดรายละเอียด" sx={{ width: 40, height: 40 }}>
           <Iconify icon="mingcute:close-line" width={20} />
         </IconButton>
       </DialogTitle>

@@ -67,55 +67,20 @@ type McKpiTileProps = {
   value: React.ReactNode;
   hint?: string;
   icon: IconifyProps['icon'];
-  highlight?: boolean;
-  /** Makes the whole tile a button. */
-  onClick?: () => void;
-  sx?: SxProps<Theme>;
 };
 
-/** Compact KPI tile shared by dashboard/tracking/report summary rows. */
-export function McKpiTile({
-  label,
-  value,
-  hint,
-  icon,
-  highlight = false,
-  onClick,
-  sx,
-}: McKpiTileProps) {
+/** Compact KPI tile for report summary rows. */
+export function McKpiTile({ label, value, hint, icon }: McKpiTileProps) {
   return (
     <Box
-      {...(onClick && { component: 'button', type: 'button', onClick })}
-      sx={[
-        {
-          ...mcCardSx,
-          p: { xs: 1.75, md: 2.25 },
-          height: 1,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.75,
-          ...(highlight && {
-            border: `1.5px solid ${MC_COLORS.yellowPrimary}`,
-            bgcolor: MC_COLORS.yellowTint,
-          }),
-          ...(onClick && {
-            width: 1,
-            font: 'inherit',
-            textAlign: 'left',
-            cursor: 'pointer',
-            transition: 'border-color 0.15s, box-shadow 0.15s',
-            '&:hover': {
-              borderColor: highlight ? MC_COLORS.yellowDeep : MC_COLORS.greenPrimary,
-              boxShadow: '0 6px 18px rgba(16, 60, 40, 0.12)',
-            },
-            '&:focus-visible': {
-              outline: `2px solid ${MC_COLORS.greenPrimary}`,
-              outlineOffset: 2,
-            },
-          }),
-        },
-        ...(Array.isArray(sx) ? sx : [sx]),
-      ]}
+      sx={{
+        ...mcCardSx,
+        p: { xs: 1.75, md: 2.25 },
+        height: 1,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.75,
+      }}
     >
       <Box
         sx={{
@@ -123,8 +88,8 @@ export function McKpiTile({
           height: 42,
           flexShrink: 0,
           borderRadius: '12px',
-          bgcolor: highlight ? MC_COLORS.yellowSoft : MC_COLORS.greenSoft,
-          color: highlight ? MC_COLORS.yellowDeep : MC_COLORS.greenPrimary,
+          bgcolor: MC_COLORS.greenSoft,
+          color: MC_COLORS.greenPrimary,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

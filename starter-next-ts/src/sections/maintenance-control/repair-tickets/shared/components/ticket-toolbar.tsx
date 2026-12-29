@@ -29,6 +29,8 @@ export function TicketToolbar({ tickets, filters, onChange }: Props) {
         placeholder="เลขใบงาน ปัญหา หรือผู้แจ้ง"
         value={filters.search}
         onChange={(e) => onChange({ ...filters, search: e.target.value })}
+        // Without this the label covers the placeholder until the field has focus.
+        slotProps={{ inputLabel: { shrink: true } }}
       />
       {selects.map(({ key, label, all }) => (
         <TextField

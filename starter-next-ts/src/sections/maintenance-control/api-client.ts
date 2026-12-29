@@ -1,4 +1,4 @@
-import type { MemberAccount, SparePartItem, CancelRequestItem } from './mock-data';
+import type { MemberAccount, SparePartItem } from './mock-data';
 import type {
   MemberFormInput,
   StockReportData,
@@ -17,7 +17,6 @@ import type {
   UpdateTicketDetailsPayload,
   SaveManpowerSettingsPayload,
   CreateMaterialRequestPayload,
-  SaveLineReportSnapshotPayload,
   DirectIssueMaterialRequestPayload,
 } from './types';
 
@@ -83,10 +82,6 @@ export function requestTicketCancel(ticketNo: string, reason: string): Promise<A
 }
 
 const cancelRequestPath = (id: string) => `/api/cancel-requests/${encodeURIComponent(id)}`;
-
-export function getCancelRequests(): Promise<CancelRequestItem[]> {
-  return apiFetch<CancelRequestItem[]>('/api/cancel-requests');
-}
 
 export function approveCancelRequest(id: string): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>(`${cancelRequestPath(id)}/approve`, { method: 'POST' });
@@ -290,10 +285,6 @@ export function updateSparePart(
   });
 }
 
-export function receiveStockByBarcode(barcode: string): Promise<ActionResultLike> {
-  return apiFetch<ActionResultLike>('/api/stock/receive-barcode', jsonInit('POST', { barcode }));
-}
-
 export function receiveStockBatch(payload: {
   barcode: string;
   qty: number;
@@ -343,12 +334,6 @@ export function generateDuePmTickets(): Promise<{
 
 export function saveManpowerSettings(payload: SaveManpowerSettingsPayload): Promise<ActionResultLike> {
   return apiFetch<ActionResultLike>('/api/settings/manpower', jsonInit('PUT', payload));
-}
-
-export function saveLineReportSnapshot(
-  payload: SaveLineReportSnapshotPayload
-): Promise<ActionResultLike> {
-  return apiFetch<ActionResultLike>('/api/reports/line-snapshot', jsonInit('POST', payload));
 }
 
 export function createNasToken(name: string): Promise<ActionResultLike> {

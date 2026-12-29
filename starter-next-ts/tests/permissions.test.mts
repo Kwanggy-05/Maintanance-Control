@@ -9,6 +9,7 @@ import {
   visibleMcMenu,
   canAccessMcPath,
   canHandleTickets,
+  canEditManpower,
   hasFullAccess,
   mcUserRoleLabel,
   canViewCancelRequests,
@@ -215,18 +216,52 @@ test('missing user has no access', () => {
   assert.equal(canAccessMcPath(null, '/dashboard/maintenance-control'), false);
 });
 
-test('a menu group shows when the user may open at least one page in it', () => {
+test('a menu group keeps the pages the user may open, and a single page replaces its group', () => {
   const root = '/dashboard/maintenance-control';
   const stock = {
+    icon: 'box',
+    title: 'stock',
     path: `${root}/spare-parts`,
-    children: [{ path: `${root}/spare-parts` }, { path: `${root}/branch-issue` }],
+    children: [
+      { title: 'parts', path: `${root}/spare-parts` },
+      { title: 'issue', path: `${root}/branch-issue` },
+    ],
   };
-  const settings = { path: `${root}/settings`, children: [{ path: `${root}/members` }] };
+  const settings = {
+    icon: 'gear',
+    title: 'settings',
+    path: `${root}/settings`,
+    children: [
+      { title: 'system', path: `${root}/settings` },
+      { title: 'members', path: `${root}/members` },
+    ],
+  };
+  const report = {
+    icon: 'file',
+    title: 'report',
+    path: `${root}/report/history`,
+    children: [
+      { title: 'history', path: `${root}/report/history` },
+      { title: 'realtime', path: `${root}/report/realtime-report` },
+      { title: 'tv', path: `${root}/report/tv-realtime` },
+    ],
+  };
 
-  // A technician may not open the stock page, so the group links to branch issue instead.
+  // A technician may open only branch issue in this group; it keeps the group's icon.
   assert.deepEqual(visibleMcMenu(technician as any, [stock, settings]), [
-    { path: `${root}/branch-issue`, children: [{ path: `${root}/branch-issue` }] },
+    { icon: 'box', title: 'issue', path: `${root}/branch-issue`, children: undefined },
+  ]);
+  // A supervisor may not open history, so the group links to its next page.
+  assert.deepEqual(visibleMcMenu(supervisor as any, [report]), [
+    { ...report, path: `${root}/report/realtime-report`, children: report.children.slice(1) },
   ]);
   assert.deepEqual(visibleMcMenu(supervisor as any, [stock, settings]), []);
   assert.deepEqual(visibleMcMenu(admin as any, [stock, settings]), [stock, settings]);
+});
+
+test('only supervisors and admins may change the headcount, as in the backend', () => {
+  assert.deepEqual(
+    [reporter, technician, supervisor, admin].map(canEditManpower),
+    [false, false, true, true]
+  );
 });

@@ -20,8 +20,11 @@ import { Iconify } from 'src/components/iconify';
 
 import { useReport } from './use-report';
 import { reportPath } from './report-path';
+import { formatBahtWithSign } from './format';
 import { McPageShell } from './components/mc-shell';
 import { useIsMobile } from './mobile/use-is-mobile';
+import { formatFileTimestamp } from './report-export/report-format';
+import { HistoryPrintSheet } from './components/history-print-sheet';
 import { inGroup, STATUS_GROUPS } from './repair-tickets/shared/utils';
 import { HistoryDetailDialog } from './components/history-detail-dialog';
 import { s, MobilePageHead, MobileStatusPill } from './mobile/mobile-ui';
@@ -36,9 +39,6 @@ import {
 } from './theme';
 
 // ----------------------------------------------------------------------
-
-const formatBaht = (val: number) =>
-  `฿${val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const formatBahtShort = (val: number) => `฿${Math.round(val).toLocaleString('th-TH')}`;
 
@@ -67,8 +67,8 @@ export function HistoryView({
     data: report,
     loading,
     failed,
-  } = useReport(reportPath('history', filters), initialReport, SEARCH_DELAY_MS);
-  const { categories, closedCount, replacedPartsQty, costs, monthlyCosts } = report;
+  } = useReport(reportPath('history', filters), initialReport, { delayMs: SEARCH_DELAY_MS });
+  const { categories, closedCount, replacedPartsQty, costs, monthlyCosts, yearlyCosts } = report;
   const filtered = report.tickets;
   const frequentIssues = report.frequentCategories.map(({ name, count }, idx) => ({
     rank: idx + 1,
@@ -79,6 +79,19 @@ export function HistoryView({
   let rangeLabel = report.periodLabel;
   if (loading) rangeLabel = 'กำลังค้นหา...';
   if (failed) rangeLabel = 'โหลดข้อมูลไม่สำเร็จ แสดงผลชุดก่อนหน้า';
+
+  const printSheet = (
+    <HistoryPrintSheet
+      report={report}
+      filterText={[
+        report.periodLabel,
+        category === 'all' ? 'ทุกประเภทงาน' : category,
+        search.trim() && `ค้นหา "${search.trim()}"`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    />
+  );
 
   const handleExportCsv = () => {
     const headers = [
@@ -153,7 +166,7 @@ export function HistoryView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `maintenance-history-${rangeMode}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `maintenance-history-${rangeMode}_${formatFileTimestamp(new Date())}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -185,20 +198,9 @@ export function HistoryView({
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0, width: '100%', overflow: 'hidden' }}>
           <Typography
+            noWrap
             title={row.issue}
-            sx={{
-              fontWeight: 700,
-              fontSize: 13.5,
-              lineHeight: 1.4,
-              width: '100%',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              overflowWrap: 'anywhere',
-              wordBreak: 'break-word',
-            }}
+            sx={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.4, width: '100%' }}
           >
             {row.issue}
           </Typography>
@@ -281,7 +283,7 @@ export function HistoryView({
       headerAlign: 'right',
       renderCell: ({ row }) => (
         <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-          {formatBaht(row.partsCost + row.vatCost + row.extraCost)}
+          {formatBahtWithSign(row.partsCost + row.vatCost + row.extraCost)}
         </Typography>
       ),
     },
@@ -310,7 +312,7 @@ export function HistoryView({
         <div className={s.root}>
           <MobilePageHead
             title="ประวัติการซ่อม"
-            subtitle="ค้นหาและสรุปค่าใช้จ่ายจากงานซ่อมที่ปิดแล้ว"
+            subtitle="ค้นหาใบงานทุกสถานะและสรุปค่าใช้จ่าย"
           />
 
           <div className={s.row}>
@@ -319,7 +321,7 @@ export function HistoryView({
               <input
                 className={s.input}
                 type="search"
-                placeholder="ค้นหาเลขใบงาน อาการ ผู้แจ้ง หรือประเภทงาน"
+                placeholder="ค้นหาเลขใบงาน อาการ ผู้แจ้ง หรือช่าง"
                 aria-label="ค้นหาประวัติการซ่อม"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -338,6 +340,7 @@ export function HistoryView({
               type="button"
               className={s.searchBtn}
               onClick={() => window.print()}
+              disabled={loading || failed}
               aria-label="พิมพ์รายงานประวัติการซ่อม"
             >
               <Iconify icon="solar:printer-minimalistic-bold" width={19} />
@@ -414,8 +417,8 @@ export function HistoryView({
               },
               {
                 label: 'ค่าอะไหล่ก่อน VAT',
-                value: formatBaht(costs.parts),
-                sub: `VAT ${formatBaht(costs.vat)}`,
+                value: formatBahtWithSign(costs.parts),
+                sub: `VAT ${formatBahtWithSign(costs.vat)}`,
                 small: true,
               },
             ].map((kpi) => (
@@ -432,9 +435,9 @@ export function HistoryView({
               <span className={s.eyebrow}>TOTAL COST</span>
               <small>ค่าใช้จ่ายรวมทุกใบงาน</small>
             </div>
-            <b>{formatBaht(costs.total)}</b>
+            <b>{formatBahtWithSign(costs.total)}</b>
             <span>
-              อะไหล่ {formatBaht(costs.parts + costs.vat)} + เพิ่มเติม {formatBaht(costs.extra)}
+              อะไหล่รวม VAT {formatBahtWithSign(costs.parts + costs.vat)} + เพิ่มเติม {formatBahtWithSign(costs.extra)}
             </span>
           </div>
 
@@ -490,7 +493,7 @@ export function HistoryView({
                     key={monthItem.month}
                     className={s.colItem}
                     style={{ minWidth: 58 }}
-                    title={`${monthItem.month} · ${monthItem.jobs} งาน · ${formatBaht(monthItem.total)}`}
+                    title={`${monthItem.month} · ${monthItem.jobs} งาน · ${formatBahtWithSign(monthItem.total)}`}
                   >
                     <span className={s.colVal}>{formatBahtShort(monthItem.total)}</span>
                     <div className={s.colBarWrap}>
@@ -512,20 +515,23 @@ export function HistoryView({
                 ))}
               </div>
             )}
-            <div
-              className={`${s.rowBetween} ${s.mt10}`}
-              style={{ paddingTop: 10, borderTop: `1px solid ${MC_COLORS.cardBorder}` }}
-            >
-              <div>
-                <span className={`${s.tiny} ${s.muted}`}>รายปี {report.year}</span>
-                <div className={s.small} style={{ fontWeight: 700 }}>
-                  {filtered.length} งาน
+            {yearlyCosts.map((item) => (
+              <div
+                key={item.year}
+                className={`${s.rowBetween} ${s.mt10}`}
+                style={{ paddingTop: 10, borderTop: `1px solid ${MC_COLORS.cardBorder}` }}
+              >
+                <div>
+                  <span className={`${s.tiny} ${s.muted}`}>ปี {item.year}</span>
+                  <div className={s.small} style={{ fontWeight: 700 }}>
+                    {item.jobs} งาน
+                  </div>
                 </div>
+                <b className={s.num} style={{ color: MC_COLORS.greenDark, fontSize: 15 }}>
+                  {formatBahtWithSign(item.total)}
+                </b>
               </div>
-              <b className={s.num} style={{ color: MC_COLORS.greenDark, fontSize: 15 }}>
-                {formatBaht(costs.total)}
-              </b>
-            </div>
+            ))}
           </section>
 
           <div className={s.sectionHead}>
@@ -573,9 +579,9 @@ export function HistoryView({
                     </div>
                     <div className={s.hcFoot}>
                       <div>
-                        <small>อะไหล่ {formatBaht(ticket.partsCost)}</small>
-                        <small>เพิ่มเติม {formatBaht(ticket.extraCost)}</small>
-                        <b>{formatBaht(ticket.partsCost + ticket.vatCost + ticket.extraCost)}</b>
+                        <small>อะไหล่ {formatBahtWithSign(ticket.partsCost)}</small>
+                        <small>เพิ่มเติม {formatBahtWithSign(ticket.extraCost)}</small>
+                        <b>{formatBahtWithSign(ticket.partsCost + ticket.vatCost + ticket.extraCost)}</b>
                       </div>
                       <span className={s.hcView}>
                         ดูรายละเอียด
@@ -594,14 +600,15 @@ export function HistoryView({
           materialRequests={initialMaterialRequests}
           onClose={() => setDetailTicket(null)}
         />
+        {printSheet}
       </McPageShell>
     );
   }
 
   return (
     <McPageShell
-      title="ประวัติการซ่อมและค่าใช้จ่าย"
-      subtitle="ติดตาม ควบคุม และจัดการงานซ่อมแบบ Real-time"
+      title="ประวัติการซ่อม"
+      subtitle="ค้นหาใบงานทุกสถานะและสรุปค่าใช้จ่าย"
     >
       {/* Search & filter card matching 15.png */}
       <Box sx={{ ...mcCardSx, p: 2.5, mb: 2.5 }}>
@@ -678,7 +685,13 @@ export function HistoryView({
             >
               ส่งออก CSV
             </Button>
-            <Button size="small" variant="outlined" onClick={() => window.print()} sx={mcOutlinedBtnSx}>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={loading || failed}
+              onClick={() => window.print()}
+              sx={mcOutlinedBtnSx}
+            >
               พิมพ์รายงาน
             </Button>
           </Stack>
@@ -689,10 +702,10 @@ export function HistoryView({
       <Grid container spacing={2} sx={{ mb: 2.5 }}>
         {[
           { label: 'ใบงานที่พบ', value: String(filtered.length), sub: 'ทุกสถานะ', highlight: false },
-          { label: 'ปิดงานแล้ว', value: String(closedCount), sub: `${report.closedPercent}%`, highlight: false },
+          { label: 'ปิดงานแล้ว', value: String(closedCount), sub: `${report.closedPercent}% ของทั้งหมด`, highlight: false },
           { label: 'อะไหล่ที่เปลี่ยน', value: String(replacedPartsQty), sub: 'หน่วย', highlight: false },
-          { label: 'ค่าอะไหล่ก่อน VAT', value: formatBaht(costs.parts), sub: `VAT ${formatBaht(costs.vat)}`, highlight: false },
-          { label: 'ค่าใช้จ่ายรวมทุกใบงาน', value: formatBaht(costs.total), sub: `อะไหล่ ${formatBaht(costs.parts)} + เพิ่มเติม ${formatBaht(costs.extra)}`, highlight: true },
+          { label: 'ค่าอะไหล่ก่อน VAT', value: formatBahtWithSign(costs.parts), sub: `VAT ${formatBahtWithSign(costs.vat)}`, highlight: false },
+          { label: 'ค่าใช้จ่ายรวมทุกใบงาน', value: formatBahtWithSign(costs.total), sub: `อะไหล่รวม VAT ${formatBahtWithSign(costs.parts + costs.vat)} + เพิ่มเติม ${formatBahtWithSign(costs.extra)}`, highlight: true },
         ].map((k) => (
           <Grid key={k.label} size={{ xs: 6, md: 2.4 }}>
             <Box
@@ -800,7 +813,7 @@ export function HistoryView({
                           <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{m.jobs} งาน</Typography>
                         </Box>
                         <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-                          {formatBaht(m.total)}
+                          {formatBahtWithSign(m.total)}
                         </Typography>
                       </Stack>
                     ))}
@@ -812,14 +825,18 @@ export function HistoryView({
                   <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
                     รายปี
                   </Typography>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1.25 }}>
-                    <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{report.year}</Typography>
-                      <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{filtered.length} งาน</Typography>
-                    </Box>
-                    <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
-                      {formatBaht(costs.total)}
-                    </Typography>
+                  <Stack spacing={1.5} sx={{ mt: 1.25 }}>
+                    {yearlyCosts.map((item) => (
+                      <Box key={item.year}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>{item.year}</Typography>
+                          <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{item.jobs} งาน</Typography>
+                        </Stack>
+                        <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>
+                          {formatBahtWithSign(item.total)}
+                        </Typography>
+                      </Box>
+                    ))}
                   </Stack>
                 </Box>
               </Grid>
@@ -865,6 +882,7 @@ export function HistoryView({
         materialRequests={initialMaterialRequests}
         onClose={() => setDetailTicket(null)}
       />
+      {printSheet}
     </McPageShell>
   );
 }

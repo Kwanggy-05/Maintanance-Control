@@ -76,7 +76,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
   const router = useRouter();
   const currentUser = useMcCurrentUser();
   const canApprove = canApproveCancelRequests(currentUser);
-  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const [requests, setRequests] = useState(initialRequests);
   const [filter, setFilter] = useState<Filter>('pending');
   const [cardPage, setCardPage] = useState(0);
@@ -286,7 +286,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
         />
         {viewOnlyNote && <Box sx={{ mb: 1.25 }}>{viewOnlyNote}</Box>}
         {shown.length === 0 && <PhoneEmpty icon="mc:file">{emptyLabel}</PhoneEmpty>}
-        <Stack spacing={1}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1 }}>
           {shown.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE).map((row) => (
             <Box key={row.id} component="article" sx={{ ...mcCardSx, p: 1.5 }}>
               <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
@@ -328,7 +328,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
               )}
             </Box>
           ))}
-        </Stack>
+        </Box>
         <PhonePager
           count={shown.length}
           page={page}

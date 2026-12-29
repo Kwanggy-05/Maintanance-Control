@@ -6,7 +6,7 @@ export type BranchReturnAction = 'return' | 'receive' | 'cancel';
 export type DraftQtyMap = Record<string, string>;
 export type ReturnType = 'loan_return' | 'assembly_receive' | 'cancel';
 
-export const BRANCH_RETURN_MODE_LABEL: Record<BranchTransferDocView['mode'], string> = {
+export const TRANSFER_MODE_LABEL: Record<BranchTransferDocView['mode'], string> = {
   branch: 'จ่ายสาขา',
   loan: 'ยืมทดสอบ',
   assembly: 'นำไปประกอบ',
@@ -53,7 +53,7 @@ export function filterReturnDocs(
       doc.sourceBranchName,
       doc.transferAt,
       doc.keyerName,
-      BRANCH_RETURN_MODE_LABEL[doc.mode],
+      TRANSFER_MODE_LABEL[doc.mode],
       BRANCH_RETURN_ACTION_LABEL[action],
       ...doc.items.map((item) => `${item.partCode} ${item.partName}`),
     ]

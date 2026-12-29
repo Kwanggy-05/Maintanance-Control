@@ -29,6 +29,7 @@ export function NavItem({
   depth,
   render,
   hasChild,
+  hasAction,
   slotProps,
   className,
   externalLink,
@@ -42,6 +43,7 @@ export function NavItem({
     depth,
     render,
     hasChild,
+    hasAction,
     externalLink,
     enabledRootRedirect,
   });
@@ -205,7 +207,7 @@ const ItemCaptionIcon = styled(Iconify, { shouldForwardProp })<StyledState>(({ t
 /**
  * @slot info
  */
-const ItemInfo = styled('span', { shouldForwardProp })<StyledState>(({ theme }) => ({
+const ItemInfo = styled('span', { shouldForwardProp })<StyledState>(() => ({
   ...navItemStyles.info,
 }));
 

@@ -298,6 +298,11 @@ export const mcDataGridSx: SxProps<Theme> = {
     minWidth: 0,
     outline: 'none',
   },
+  /** For a column whose text is long or a date with time: wraps instead of being cut off. */
+  '& .MuiDataGrid-cell.mc-cell-wrap': {
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
+  },
   '& .MuiDataGrid-cell--textLeft': {
     justifyContent: 'flex-start',
     textAlign: 'left',

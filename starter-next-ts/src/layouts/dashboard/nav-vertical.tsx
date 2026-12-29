@@ -69,6 +69,8 @@ export function NavVertical({
 
       <NavSectionMini
         data={data}
+        // Long menu names wrap instead of being cut off.
+        slotProps={{ rootItem: { title: { WebkitLineClamp: 2 } } }}
         cssVars={cssVars}
         checkPermissions={checkPermissions}
         sx={[

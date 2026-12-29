@@ -1,6 +1,6 @@
 import type { RepairTicket } from '../../../mock-data';
+import type { IconifyName } from 'src/components/iconify';
 import type { StatusFilterValue } from '../../shared/utils';
-import type { IconifyName, IconifyProps } from 'src/components/iconify';
 
 import { useRef, useState, useEffect } from 'react';
 
@@ -10,7 +10,6 @@ import { Iconify } from 'src/components/iconify';
 
 import { TICKET_STATUS_META } from '../../../theme';
 import { PillTabs } from '../../../components/pill-tabs';
-import { TrackingKpis } from './components/tracking-kpis';
 import { StatusFilter } from './components/status-filter';
 import { McSectionCard } from '../../../components/mc-ui';
 import { useIsMobile } from '../../../mobile/use-is-mobile';
@@ -32,6 +31,7 @@ import {
 import {
   isOpen,
   inGroup,
+  ticketAction,
   EMPTY_FILTERS,
   STATUS_GROUPS,
   filterTickets,
@@ -42,11 +42,14 @@ import {
 
 type Scope = 'all' | 'repairing' | 'reported' | 'cancelRequests';
 
-const SCOPES: { key: Scope; label: string; icon: IconifyName }[] = [
-  { key: 'all', label: 'ใบงานทั้งหมด', icon: 'mc:list' },
-  { key: 'repairing', label: 'งานซ่อมของฉัน', icon: 'mc:wrench' },
-  { key: 'reported', label: 'ใบแจ้งของฉัน', icon: 'mc:megaphone' },
-  { key: 'cancelRequests', label: 'คำขอยกเลิกใบงานของฉัน', icon: 'mc:close-circle' },
+/** `start` is the status a tab lists until the user picks one; its number counts those tickets. */
+const SCOPES: { key: Scope; label: string; icon: IconifyName; start: 'open' | 'all' }[] = [
+  { key: 'all', label: 'ใบงานทั้งหมด', icon: 'mc:list', start: 'open' },
+  // Holds open jobs only, so "all" is the same as "open" here.
+  { key: 'repairing', label: 'งานซ่อมของฉัน', icon: 'mc:wrench', start: 'all' },
+  { key: 'reported', label: 'ใบแจ้งของฉัน', icon: 'mc:megaphone', start: 'open' },
+  // An approved request closes its ticket; the sender still needs to see the answer.
+  { key: 'cancelRequests', label: 'คำขอยกเลิกใบงานของฉัน', icon: 'mc:close-circle', start: 'all' },
 ];
 
 // Jobs a technician has accepted and not finished; the other statuses can never match.
@@ -60,12 +63,24 @@ const ALL_GROUPS: { key: StatusFilterValue; label: string }[] = [
   ...STATUS_GROUPS,
 ];
 
+/** Mobile: tickets shown at first, and added by each press of "show more". */
+const PAGE_SIZE = 10;
+
+function inScope(ticket: RepairTicket, scope: Scope, userId: string | null | undefined) {
+  if (scope === 'all') return true;
+  if (!userId) return false;
+  if (scope === 'reported') return ticket.reporterId === userId;
+  if (scope === 'cancelRequests') return hasCancelRequestBy(ticket, userId);
+  return ticket.technicianId === userId && REPAIRING_GROUPS.some((g) => inGroup(ticket, g.key));
+}
+
 /** Part of the previous status that stays in view on mobile, so the user can go back to it. */
 const CHIP_PEEK_PX = 48;
 
 type Props = {
   tickets: RepairTicket[];
-  status: StatusFilterValue;
+  /** `null` until the user picks a status. */
+  status: StatusFilterValue | null;
   onStatusChange: (status: StatusFilterValue) => void;
   onSelect: (ticket: RepairTicket) => void;
 };
@@ -79,11 +94,15 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
   const [scope, setScope] = useState<Scope>('all');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
   const chipRowRef = useRef<HTMLDivElement>(null);
 
   const groups = scope === 'repairing' ? REPAIRING_GROUPS : ALL_GROUPS;
+  const start = SCOPES.find((item) => item.key === scope)?.start ?? 'all';
+  // Until a status is picked, a search looks through finished tickets too.
+  const wanted = status ?? (filters.search.trim() ? 'all' : start);
   // A status picked earlier may have no button here; show everything instead of an empty table.
-  const shownStatus = groups.some((g) => g.key === status) ? status : 'all';
+  const shownStatus = groups.some((g) => g.key === wanted) ? wanted : 'all';
 
   // Mobile: bring the picked status to the left, so the ones after it come into view.
   useEffect(() => {
@@ -94,70 +113,24 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
     row.scrollTo({ left: row.scrollLeft + offset - CHIP_PEEK_PX });
   }, [shownStatus, scope, isMobile]);
 
-  const scoped = tickets.filter((t) => {
-    if (scope === 'repairing') {
-      return userId && t.technicianId === userId && groups.some((g) => inGroup(t, g.key));
-    }
-    if (scope === 'reported') return userId && t.reporterId === userId;
-    if (scope === 'cancelRequests') return hasCancelRequestBy(t, userId);
-    return true;
-  });
-  const searched = filterTickets(scoped, filters);
+  useEffect(() => {
+    setShownCount(PAGE_SIZE);
+  }, [shownStatus, scope, filters]);
 
-  // The KPI cards ignore search and filters, so clear them to list exactly what a card counts.
-  const showOpenTickets = (nextScope: Scope) => {
-    setScope(nextScope);
-    setFilters(EMPTY_FILTERS);
-    onStatusChange('open');
-  };
+  const tabs = SCOPES.map((item) => ({
+    ...item,
+    count: tickets.filter((t) => inScope(t, item.key, userId) && inGroup(t, item.start)).length,
+  }));
+  const searched = filterTickets(
+    tickets.filter((t) => inScope(t, scope, userId)),
+    filters
+  );
 
   if (isMobile) {
     const visible = searched.filter((t) => inGroup(t, shownStatus));
-    const openTickets = tickets.filter(isOpen);
-    const myQueue = openTickets.filter((t) => userId && t.technicianId === userId).length;
-    const myOpenCount = openTickets.filter((t) => userId && t.reporterId === userId).length;
     const hasAdvancedFilter = filters.section !== 'all' || filters.category !== 'all';
     const sections = [...new Set(tickets.map((t) => t.section))].sort();
     const categories = [...new Set(tickets.map((t) => t.category))].sort();
-
-    const kpis: {
-      scope: Scope;
-      label: string;
-      value: number;
-      sub: string;
-      icon: IconifyProps['icon'];
-      highlight: boolean;
-    }[] = [
-      {
-        scope: 'all',
-        label: 'คิวงานคงเหลือทั้งหมด',
-        value: openTickets.length,
-        sub: 'งาน',
-        icon: 'solar:bill-list-bold-duotone',
-        highlight: false,
-      },
-      // Only people who repair have a queue, as on the desktop cards.
-      ...(canHandle
-        ? [
-            {
-              scope: 'repairing' as const,
-              label: 'งานที่คุณรับซ่อม',
-              value: myQueue,
-              sub: myQueue ? 'งานในมือคุณ' : 'ปิดครบแล้ว',
-              icon: 'solar:clock-circle-bold' as const,
-              highlight: true,
-            },
-          ]
-        : []),
-      {
-        scope: 'reported',
-        label: 'ใบแจ้งของคุณที่ยังเปิด',
-        value: myOpenCount,
-        sub: 'งาน',
-        icon: 'solar:check-circle-bold',
-        highlight: false,
-      },
-    ];
 
     return (
       <div className={s.root}>
@@ -175,33 +148,8 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
           }
         />
 
-        <div
-          className={s.kpiRow}
-          style={{ gridTemplateColumns: `repeat(${kpis.length}, minmax(0, 1fr))` }}
-        >
-          {kpis.map((kpi) => (
-            <button
-              key={kpi.label}
-              type="button"
-              className={`${s.kpiCard} ${kpi.highlight ? s.kpiHighlight : ''}`}
-              onClick={() => showOpenTickets(kpi.scope)}
-            >
-              <div className={s.kpiHead}>
-                <span className={s.kpiIc}>
-                  <Iconify icon={kpi.icon} width={13} />
-                </span>
-                <div className={s.kpiLabel}>{kpi.label}</div>
-              </div>
-              <div className={`${s.kpiNum} ${typeof kpi.value === 'string' ? s.kpiNumSmall : ''}`}>
-                {kpi.value}
-              </div>
-              <div className={s.kpiSub}>{kpi.sub}</div>
-            </button>
-          ))}
-        </div>
-
         <div className={`${s.seg} ${s.segWrap} ${s.mb12}`} role="group" aria-label="เลือกขอบเขตใบงาน">
-          {SCOPES.map((item) => (
+          {tabs.map((item) => (
             <button
               key={item.key}
               type="button"
@@ -210,6 +158,7 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
               onClick={() => setScope(item.key)}
             >
               {item.label}
+              <b>{item.count}</b>
             </button>
           ))}
         </div>
@@ -293,18 +242,11 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
               ลองเปลี่ยนคำค้นหา สถานะ หรือตัวกรอง
             </div>
           ) : (
-            visible.map((ticket) => {
+            visible.slice(0, shownCount).map((ticket) => {
               const group = STATUS_GROUPS.find((g) => inGroup(ticket, g.key)) ?? STATUS_GROUPS[0];
               const open = isOpen(ticket);
               const carried = Boolean(ticket.carriedOver) && open;
-              const canAct = open && (canHandle || canAssign);
-              const actionLabel = canHandle
-                ? ticket.status === 'waiting'
-                  ? 'รับงาน'
-                  : 'อัปเดตงาน'
-                : canAct
-                  ? 'มอบหมาย'
-                  : 'ดูสถานะ';
+              const action = ticketAction(ticket, { canHandle, canAssign });
               return (
                 <article
                   key={ticket.id}
@@ -360,13 +302,13 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
                     </span>
                     <button
                       type="button"
-                      className={`${s.btn} ${s.btnSm} ${canAct ? s.btnYellowSoft : s.btnOutline}`}
+                      className={`${s.btn} ${s.btnSm} ${action ? s.btnYellowSoft : s.btnOutline}`}
                       onClick={(event) => {
                         event.stopPropagation();
                         onSelect(ticket);
                       }}
                     >
-                      {actionLabel}
+                      {action ?? 'ดูสถานะ'}
                       <Iconify icon="eva:arrow-ios-forward-fill" width={15} />
                     </button>
                   </div>
@@ -375,6 +317,16 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
             })
           )}
         </div>
+
+        {visible.length > shownCount && (
+          <button
+            type="button"
+            className={`${s.btn} ${s.btnOutline} ${s.btnBlock} ${s.mt8}`}
+            onClick={() => setShownCount((prev) => prev + PAGE_SIZE)}
+          >
+            แสดงเพิ่ม (เหลืออีก {visible.length - shownCount} ใบ)
+          </button>
+        )}
 
         <MobileSheet
           open={filterOpen}
@@ -444,27 +396,23 @@ export function TrackingView({ tickets, status, onStatusChange, onSelect }: Prop
   }
 
   return (
-    <>
-      <TrackingKpis tickets={tickets} onCardClick={showOpenTickets} />
-
-      <McSectionCard>
-        <Stack spacing={1.5} alignItems="flex-start" sx={{ p: { xs: 2, md: 2.25 }, pb: 0 }}>
-          <PillTabs aria-label="เลือกใบงาน" value={scope} options={SCOPES} onChange={setScope} />
-          <StatusFilter
-            tickets={searched}
-            groups={groups}
-            value={shownStatus}
-            onChange={onStatusChange}
-          />
-        </Stack>
-
-        <TicketToolbar tickets={tickets} filters={filters} onChange={setFilters} />
-
-        <McTicketTable
-          tickets={searched.filter((t) => inGroup(t, shownStatus))}
-          onAction={onSelect}
+    <McSectionCard>
+      <Stack spacing={1.5} alignItems="flex-start" sx={{ p: { xs: 2, md: 2.25 }, pb: 0 }}>
+        <PillTabs aria-label="เลือกใบงาน" value={scope} options={tabs} onChange={setScope} />
+        <StatusFilter
+          tickets={searched}
+          groups={groups}
+          value={shownStatus}
+          onChange={onStatusChange}
         />
-      </McSectionCard>
-    </>
+      </Stack>
+
+      <TicketToolbar tickets={tickets} filters={filters} onChange={setFilters} />
+
+      <McTicketTable
+        tickets={searched.filter((t) => inGroup(t, shownStatus))}
+        onAction={onSelect}
+      />
+    </McSectionCard>
   );
 }

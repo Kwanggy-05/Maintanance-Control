@@ -1,13 +1,9 @@
 import type { MonthlySummary } from '../../types';
 
-import { withCategoryColors } from '../report-format';
+import { pctText, withCategoryColors } from '../report-format';
 import { CLAMP_1, ExportLogo, EXPORT_FONT, ExportDonut, ExecutiveSummaryBar } from './parts';
 
 // ----------------------------------------------------------------------
-
-function pctText(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
 
 function KpiIcon({ kind }: { kind: 'total' | 'done' | 'pending' | 'rate' }) {
   if (kind === 'done') {
@@ -77,10 +73,10 @@ export function MonthlySummaryDocument({ data }: { data: MonthlySummary }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 16, flexShrink: 0 }}>
         {[
-          { label: 'งานแจ้งซ่อมทั้งหมด', value: `${kpi.total}`, unit: 'งาน', kind: 'total' as const, circle: '#0b4d2c', color: '#103324' },
+          { label: 'งานแจ้งซ่อมทั้งหมด', value: `${kpi.total}`, unit: `งาน (ยกเลิก ${kpi.cancelled})`, kind: 'total' as const, circle: '#0b4d2c', color: '#103324' },
           { label: 'ดำเนินการแล้วเสร็จ', value: `${kpi.closed}`, unit: 'งาน', kind: 'done' as const, circle: '#35a34f', color: '#1d9a4b' },
           { label: 'งานคงค้าง', value: `${kpi.pending}`, unit: 'งาน', kind: 'pending' as const, circle: '#f5a623', color: '#f0a01e' },
-          { label: 'อัตราปิดงาน', value: pctText(kpi.completionRate), unit: '%', kind: 'rate' as const, circle: '#0b4d2c', color: '#103324' },
+          { label: 'อัตราปิดงาน', value: pctText(kpi.closeRate), unit: '%', kind: 'rate' as const, circle: '#0b4d2c', color: '#103324' },
         ].map((item) => (
           <div
             key={item.label}
@@ -248,7 +244,9 @@ export function MonthlySummaryDocument({ data }: { data: MonthlySummary }) {
                 >
                   {idx + 1}
                 </div>
-                <div style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.45, color: '#173a28' }}>{text}</div>
+                <div style={{ flex: 1, fontSize: 15.5, fontWeight: 600, lineHeight: 1.45, color: '#173a28' }}>
+                  {text}
+                </div>
               </div>
             ))}
           </div>

@@ -16,11 +16,3 @@ export type McUser = {
     admin: boolean;
   };
 };
-
-export type McRole = keyof McUser['roles'];
-
-export type AuthUserPayload = McUser & {
-  name: string;
-  role: string;
-  roleLabel: string;
-};

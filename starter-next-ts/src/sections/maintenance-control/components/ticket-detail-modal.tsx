@@ -26,6 +26,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import { Iconify } from 'src/components/iconify';
 import { ThaiDatePicker } from 'src/components/thai-date-picker';
 
+import { formatBaht } from '../format';
 import { s } from '../mobile/mobile-ui';
 import { StatusPill } from './status-legend';
 import { TicketPhotos } from './ticket-photos';
@@ -711,8 +712,6 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
     (sum, line) => sum + Number(line.part.costPerUnit) * line.qty,
     0
   );
-  const formatBaht = (value: number) =>
-    value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const existingClosingPhotoCount =
     ticket.photos?.filter((photo) => photo.type === 'closing_photo').length ?? 0;
   const hasClosingPhoto = closingFiles.length > 0 || existingClosingPhotoCount > 0;

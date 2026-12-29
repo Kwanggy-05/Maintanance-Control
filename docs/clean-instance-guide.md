@@ -45,6 +45,8 @@ powershell -ExecutionPolicy Bypass -File "C:\starter-next-ts 2\scripts\stop-clea
 ```
 
 - Backend clean รันที่ `127.0.0.1:3002` (ไม่เปิดออก LAN โดยตรง)
+- Backend clean ใช้ cookie ชื่อ `mc_session_clean` แยกจาก instance เดิม (`mc_session`)
+  เพื่อให้ login พร้อมกันทั้ง 8084 และ 8085 ในเบราว์เซอร์เดียวกันได้โดยไม่หลุดไปหน้า login
 - Frontend clean รันที่ `0.0.0.0:8085` (เปิดให้เครื่องใน LAN)
 - Log: `C:\starter-next-ts 2\.clean-instance\logs\`
 - instance เดิมของข้อมูลทดสอบยังอยู่ที่ `http://localhost:8084` (backend 3001) ไม่ถูกแก้

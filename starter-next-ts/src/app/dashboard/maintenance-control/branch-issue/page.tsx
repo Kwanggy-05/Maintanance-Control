@@ -10,7 +10,7 @@ import {
 
 // ----------------------------------------------------------------------
 
-export const metadata = { title: `สต๊อกเบิกจ่ายสาขา | Maintenance Control - ${CONFIG.appName}` };
+export const metadata = { title: `เบิกจ่ายและคืน | Maintenance Control - ${CONFIG.appName}` };
 
 export default async function Page({
   searchParams,

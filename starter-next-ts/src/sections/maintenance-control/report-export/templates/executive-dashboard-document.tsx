@@ -1,13 +1,9 @@
 import type { ExecutiveDashboard } from '../../types';
 
-import { withCategoryColors } from '../report-format';
+import { pctText, withCategoryColors } from '../report-format';
 import { CLAMP_1, ExportLogo, EXPORT_FONT, ExportDonut, ExecutiveSummaryBar } from './parts';
 
 // ----------------------------------------------------------------------
-
-function pctText(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
 
 const KPI_COLORS = ['#0b4d2c', '#0b4d2c', '#f5b400', '#0b4d2c', '#3b82f6', '#7c3aed'];
 
@@ -156,7 +152,7 @@ export function ExecutiveDashboardDocument({ data }: { data: ExecutiveDashboard 
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <div style={{ width: 12, height: 12, background: '#0b4d2c' }} />
+                <div style={{ width: 12, height: 12, background: '#0b4d2c', border: '1.5px solid #ffffff' }} />
                 งานรับเข้า
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

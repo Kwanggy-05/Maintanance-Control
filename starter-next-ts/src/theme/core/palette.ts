@@ -2,7 +2,6 @@ import type {
   TypeAction,
   PaletteColor,
   ColorSystemOptions,
-  PaletteColorChannel,
 } from '@mui/material/styles';
 import type { SchemesRecord } from '../types';
 
@@ -24,9 +23,6 @@ export type CommonColorsKeys = 'black' | 'white';
 
 // Palette color without channels
 export type PaletteColorNoChannels = Omit<PaletteColor, 'lighterChannel' | 'darkerChannel'>;
-
-// Palette color with channels
-export type PaletteColorWithChannels = PaletteColor & PaletteColorChannel;
 
 // Extended palette color shades
 export type PaletteColorExtend = {

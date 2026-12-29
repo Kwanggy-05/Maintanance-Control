@@ -6,8 +6,10 @@ import {
   inGroup,
   isCritical,
   countByGroup,
+  ticketAction,
   EMPTY_FILTERS,
   filterTickets,
+  priorityLabel,
   parseStatusGroup,
   hasCancelRequestBy,
   latestCancelRequest,
@@ -61,7 +63,8 @@ test('cancel requests are matched to the user who sent them', () => {
 test('?status= accepts old status links and ignores junk', () => {
   assert.equal(parseStatusGroup('accepted'), 'repairing');
   assert.equal(parseStatusGroup('closed'), 'closed');
-  for (const bad of [null, '', 'nope', 'toString']) assert.equal(parseStatusGroup(bad), 'all');
+  assert.equal(parseStatusGroup('all'), 'all');
+  for (const bad of [null, '', 'nope', 'toString']) assert.equal(parseStatusGroup(bad), null);
 });
 
 test('closed and cancelled tickets are not open', () => {
@@ -76,6 +79,28 @@ test('critical follows the backend, except for a ticket closed just now', () => 
   assert.equal(isCritical({ ...base, needsAttention: false }), false);
   assert.equal(isCritical({ ...base, status: 'closed' }), false);
   assert.equal(isCritical({ ...base, status: 'cancelled' }), false);
+});
+
+test('a ticket that needs attention is never labelled as normal', () => {
+  const base = { ...tickets[0], urgency: 'ปกติ', critical: false, overdue: false };
+  assert.equal(priorityLabel(base), 'ปกติ');
+  assert.equal(priorityLabel({ ...base, overdue: true }), 'เกินกำหนด');
+  assert.equal(priorityLabel({ ...base, overdue: true, urgency: 'เร่งด่วน' }), 'เร่งด่วน');
+  assert.equal(priorityLabel({ ...base, urgency: 'วิกฤต' }), 'วิกฤต');
+  assert.equal(priorityLabel({ ...base, critical: true }), 'วิกฤต');
+});
+
+test('finished tickets offer no action to anyone', () => {
+  const by = (status: string) => tickets.find((t) => t.status === status);
+  const technician = { canHandle: true, canAssign: false };
+  const supervisor = { canHandle: false, canAssign: true };
+  assert.equal(ticketAction(by('waiting'), technician), 'รับงาน');
+  assert.equal(ticketAction(by('repairing'), technician), 'อัปเดตงาน');
+  assert.equal(ticketAction(by('waiting'), supervisor), 'มอบหมาย');
+  assert.equal(ticketAction(by('waiting'), { canHandle: false, canAssign: false }), null);
+  for (const status of ['closed', 'cancelled']) {
+    assert.equal(ticketAction(by(status), { canHandle: true, canAssign: true }), null);
+  }
 });
 
 test('search and section filters combine', () => {

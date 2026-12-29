@@ -394,7 +394,7 @@ export function TvRealtimeView({ report }: { report: TvReport }) {
                       <Typography title={s.name} sx={{ fontSize: 12, fontWeight: 700, ...ONE_LINE_ELLIPSIS_SX }}>
                         {s.name}
                       </Typography>
-                      <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)' }}>ปิด {s.closed}/{s.total} · เปิด {s.open}</Typography>
+                      <Typography sx={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)' }}>ปิด {s.closed}/{s.closed + s.open} · เปิด {s.open}</Typography>
                     </Box>
                     <Typography sx={{ fontSize: 18, fontWeight: 800, color: MC_COLORS.tvGreen, flexShrink: 0 }}>
                       {s.closedPercent}%

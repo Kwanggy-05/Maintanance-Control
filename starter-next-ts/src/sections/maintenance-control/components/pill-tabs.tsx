@@ -13,7 +13,7 @@ import { MC_COLORS } from '../theme';
 type PillTabsProps<T extends string> = {
   /** `null` when none of the tabs is the current view. */
   value: T | null;
-  options: readonly { key: T; label: string; icon: IconifyName }[];
+  options: readonly { key: T; label: string; icon: IconifyName; count?: number }[];
   onChange: (key: T) => void;
   'aria-label': string;
   sx?: SxProps<Theme>;
@@ -84,6 +84,23 @@ export function PillTabs<T extends string>({
           >
             <Iconify icon={item.icon} width={18} />
             {item.label}
+            {item.count !== undefined && (
+              <Box
+                component="span"
+                sx={{
+                  px: 0.75,
+                  minWidth: 24,
+                  fontSize: 12,
+                  lineHeight: '20px',
+                  borderRadius: 99,
+                  textAlign: 'center',
+                  color: MC_COLORS.greenText,
+                  bgcolor: active ? MC_COLORS.greenSoft : 'rgba(255, 255, 255, 0.7)',
+                }}
+              >
+                {item.count}
+              </Box>
+            )}
           </ButtonBase>
         );
       })}

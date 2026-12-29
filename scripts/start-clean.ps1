@@ -53,6 +53,7 @@ if (-not (Test-PortListening $backendPort)) {
   [Environment]::SetEnvironmentVariable('DB_NAME', $targetDb, 'Process')
   [Environment]::SetEnvironmentVariable('UPLOAD_DIR', $uploadsDir, 'Process')
   [Environment]::SetEnvironmentVariable('HOST', '127.0.0.1', 'Process')
+  [Environment]::SetEnvironmentVariable('SESSION_COOKIE', 'mc_session_clean', 'Process')
 
   $bun = Join-Path $env:APPDATA 'npm\node_modules\bun\bin\bun.exe'
   if (-not (Test-Path -LiteralPath $bun)) {

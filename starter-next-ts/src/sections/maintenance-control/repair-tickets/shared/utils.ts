@@ -39,12 +39,15 @@ const GROUP_BY_STATUS: Record<TicketStatus, StatusGroup> = {
   cancelled: 'cancelled',
 };
 
-/** Reads ?status=, which may hold 'open', any ticket status (old links) or a group. */
-export function parseStatusGroup(value: string | null): StatusFilterValue {
-  if (value === 'open') return 'open';
+/**
+ * Reads ?status=, which may hold 'open', 'all', any ticket status (old links) or a group.
+ * `null` when no status was picked, so the page can choose where to start.
+ */
+export function parseStatusGroup(value: string | null): StatusFilterValue | null {
+  if (value === 'open' || value === 'all') return value;
   return value && Object.hasOwn(GROUP_BY_STATUS, value)
     ? GROUP_BY_STATUS[value as TicketStatus]
-    : 'all';
+    : null;
 }
 
 export const inGroup = (ticket: RepairTicket, group: StatusFilterValue) =>
@@ -79,6 +82,23 @@ export const isOpen = (ticket: RepairTicket) =>
 /** Overdue or urgent. The backend decides; isOpen covers a ticket that was closed just now. */
 export const isCritical = (ticket: RepairTicket) =>
   isOpen(ticket) && Boolean(ticket.needsAttention);
+
+/** Why a ticket needs attention, in one word: agrees with what `isCritical` counts. */
+export function priorityLabel(ticket: RepairTicket) {
+  if (ticket.critical || ticket.urgency === 'วิกฤต') return 'วิกฤต';
+  if (ticket.urgency === 'เร่งด่วน') return 'เร่งด่วน';
+  return ticket.overdue ? 'เกินกำหนด' : 'ปกติ';
+}
+
+/** What this user can do to the ticket next; `null` when they can only look at it. */
+export function ticketAction(
+  ticket: RepairTicket,
+  { canHandle, canAssign }: { canHandle: boolean; canAssign: boolean }
+) {
+  if (!isOpen(ticket)) return null;
+  if (canHandle) return ticket.status === 'waiting' ? 'รับงาน' : 'อัปเดตงาน';
+  return canAssign ? 'มอบหมาย' : null;
+}
 
 /** Open tickets ordered for action: critical first, then waiting the longest. */
 export function prioritizePendingTickets(tickets: RepairTicket[]) {
