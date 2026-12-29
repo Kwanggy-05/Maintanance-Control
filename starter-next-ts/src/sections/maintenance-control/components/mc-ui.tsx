@@ -96,7 +96,7 @@ export function McKpiTile({
           gap: 1.75,
           ...(highlight && {
             border: `1.5px solid ${MC_COLORS.yellowPrimary}`,
-            bgcolor: '#fffdf5',
+            bgcolor: MC_COLORS.yellowTint,
           }),
           ...(onClick && {
             width: 1,
@@ -105,7 +105,7 @@ export function McKpiTile({
             cursor: 'pointer',
             transition: 'border-color 0.15s, box-shadow 0.15s',
             '&:hover': {
-              borderColor: highlight ? '#b88200' : MC_COLORS.greenPrimary,
+              borderColor: highlight ? MC_COLORS.yellowDeep : MC_COLORS.greenPrimary,
               boxShadow: '0 6px 18px rgba(16, 60, 40, 0.12)',
             },
             '&:focus-visible': {
@@ -124,7 +124,7 @@ export function McKpiTile({
           flexShrink: 0,
           borderRadius: '12px',
           bgcolor: highlight ? MC_COLORS.yellowSoft : MC_COLORS.greenSoft,
-          color: highlight ? '#b88200' : MC_COLORS.greenPrimary,
+          color: highlight ? MC_COLORS.yellowDeep : MC_COLORS.greenPrimary,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

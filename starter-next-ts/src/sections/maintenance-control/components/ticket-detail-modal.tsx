@@ -271,8 +271,8 @@ const expenseInputSx = {
     fontSize: 15,
     fontWeight: 500,
     color: MC_COLORS.textPrimary,
-    '& fieldset': { borderColor: '#cddad1' },
-    '&:hover fieldset': { borderColor: '#9fb9ac' },
+    '& fieldset': { borderColor: MC_COLORS.inputBorder },
+    '&:hover fieldset': { borderColor: MC_COLORS.inputBorderHover },
     '&.Mui-focused fieldset': { borderColor: MC_COLORS.greenPrimary },
     '& input, & textarea': { py: { xs: 1.75, md: 2.25 }, px: 1.75 },
     '&.MuiInputBase-multiline': { p: 0 },
@@ -283,10 +283,10 @@ const expenseInputSx = {
   },
 } as const;
 
-const TH_WIZARD_BORDER = '#cddad1';
-const TH_WIZARD_BG = '#f1f6f2';
-const TH_SOFT_GREEN = '#e5f1e9';
-const TH_ACTIVE_GREEN = '#1b6545';
+const TH_WIZARD_BORDER = MC_COLORS.inputBorder;
+const TH_WIZARD_BG = MC_COLORS.surfaceTint;
+const TH_SOFT_GREEN = MC_COLORS.greenSoft;
+const TH_ACTIVE_GREEN = MC_COLORS.greenMid;
 
 const repairTextAreaSx = {
   '& .MuiOutlinedInput-root': {
@@ -294,9 +294,9 @@ const repairTextAreaSx = {
     borderRadius: '10px',
     fontSize: { xs: 14.5, md: 15 },
     fontWeight: 500,
-    color: '#192e22',
-    '& fieldset': { borderColor: '#c5d3cb' },
-    '&:hover fieldset': { borderColor: '#9fb9ac' },
+    color: MC_COLORS.textPrimary,
+    '& fieldset': { borderColor: MC_COLORS.inputBorder },
+    '&:hover fieldset': { borderColor: MC_COLORS.inputBorderHover },
     '&.Mui-focused fieldset': { borderColor: MC_COLORS.greenPrimary },
     '& textarea': {
       p: { xs: 1.4, md: 1.6 },
@@ -315,9 +315,9 @@ const repairCompactInputSx = {
     borderRadius: '10px',
     fontSize: 14.5,
     fontWeight: 500,
-    color: '#192e22',
-    '& fieldset': { borderColor: '#c5d3cb' },
-    '&:hover fieldset': { borderColor: '#9fb9ac' },
+    color: MC_COLORS.textPrimary,
+    '& fieldset': { borderColor: MC_COLORS.inputBorder },
+    '&:hover fieldset': { borderColor: MC_COLORS.inputBorderHover },
     '&.Mui-focused fieldset': { borderColor: MC_COLORS.greenPrimary },
     '& input': { py: { xs: 1.2, md: 1.1 }, px: 1.5 },
     '& input::placeholder': { color: MC_COLORS.textSecondary, opacity: 1, fontWeight: 500 },
@@ -329,15 +329,15 @@ const repairSelectSx = {
   borderRadius: '10px',
   fontSize: 14.5,
   fontWeight: 500,
-  color: '#192e22',
-  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#c5d3cb' },
-  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#9fb9ac' },
+  color: MC_COLORS.textPrimary,
+  '& .MuiOutlinedInput-notchedOutline': { borderColor: MC_COLORS.inputBorder },
+  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: MC_COLORS.inputBorderHover },
   '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
     borderColor: MC_COLORS.greenPrimary,
     borderWidth: '1px',
   },
   '& .MuiSelect-select': { py: { xs: 1.2, md: 1.1 }, pl: 1.5, pr: 3.5 },
-  '& .MuiSvgIcon-root': { color: '#192e22', right: 9 },
+  '& .MuiSvgIcon-root': { color: MC_COLORS.textPrimary, right: 9 },
 } as const;
 
 const repairSkipBtnSx = {
@@ -347,12 +347,12 @@ const repairSkipBtnSx = {
   fontSize: { xs: 14, md: 14.5 },
   fontWeight: 700,
   bgcolor: '#ffffff',
-  color: '#192e22',
+  color: MC_COLORS.textPrimary,
   border: `1px solid ${TH_WIZARD_BORDER}`,
   boxShadow: 'none',
   '&:hover': {
     bgcolor: TH_SOFT_GREEN,
-    borderColor: '#9fb9ac',
+    borderColor: MC_COLORS.inputBorderHover,
     boxShadow: 'none',
   },
 } as const;
@@ -362,11 +362,11 @@ const repairOrangeBtnSx = {
   width: '100%',
   py: { xs: 1.15, md: 1.2 },
   borderRadius: '10px',
-  bgcolor: '#fdb515',
-  color: '#192e22',
+  bgcolor: MC_COLORS.yellowPrimary,
+  color: MC_COLORS.textPrimary,
   fontSize: { xs: 15.5, md: 16.5 },
   fontWeight: 700,
-  '&:hover': { bgcolor: '#eca80c' },
+  '&:hover': { bgcolor: MC_COLORS.yellowHover },
 } as const;
 
 export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
@@ -1774,7 +1774,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
                   borderRadius: '16px',
-                  bgcolor: '#f3f8f4',
+                  bgcolor: MC_COLORS.surfaceTint,
                   border: `1px solid ${MC_COLORS.cardBorder}`,
                 }}
               >
@@ -1872,10 +1872,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           py: { xs: 1.1, md: 1.375 },
                           minWidth: 0,
                           borderRadius: '12px',
-                          border: `${active ? '2px' : '1.5px'} solid ${active ? '#175537' : TH_WIZARD_BORDER}`,
-                          bgcolor: active ? '#e5f1e9' : '#ffffff',
+                          border: `${active ? '2px' : '1.5px'} solid ${active ? MC_COLORS.greenText : TH_WIZARD_BORDER}`,
+                          bgcolor: active ? MC_COLORS.greenSoft : '#ffffff',
                           transition: 'all 0.15s',
-                          ...(canGoBack && { '&:hover': { borderColor: '#9fb9ac' } }),
+                          ...(canGoBack && { '&:hover': { borderColor: MC_COLORS.inputBorderHover } }),
                         }}
                       >
                         <Box
@@ -1889,8 +1889,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             justifyContent: 'center',
                             fontSize: { xs: 11.5, md: 12.5 },
                             fontWeight: 700,
-                            bgcolor: active ? '#1b6545' : '#e5f1e9',
-                            color: active ? '#ffffff' : '#126149',
+                            bgcolor: active ? MC_COLORS.greenMid : MC_COLORS.greenSoft,
+                            color: active ? '#ffffff' : MC_COLORS.greenMid,
                           }}
                         >
                           {stepItem.step}
@@ -1901,7 +1901,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             maxWidth: '100%',
                             fontSize: { xs: 12.5, md: 15 },
                             fontWeight: active ? 700 : 600,
-                            color: active ? '#192e22' : '#486052',
+                            color: active ? MC_COLORS.textPrimary : MC_COLORS.textSecondary,
                             lineHeight: 1.25,
                             textAlign: 'left',
                             overflowWrap: 'anywhere',
@@ -1937,7 +1937,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             px: { xs: 1.25, md: 1.5 },
                             py: 0.4,
                             borderRadius: 99,
-                            bgcolor: '#126149',
+                            bgcolor: MC_COLORS.greenMid,
                             color: '#ffffff',
                             fontSize: { xs: 11.5, md: 12.5 },
                             fontWeight: 700,
@@ -1952,7 +1952,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             sx={{
                               fontSize: { xs: 17, md: 19 },
                               fontWeight: 700,
-                              color: '#192e22',
+                              color: MC_COLORS.textPrimary,
                               lineHeight: 1.35,
                             }}
                           >
@@ -1996,7 +1996,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 px: 2,
                                 borderRadius: '12px',
                                 bgcolor: '#ffffff',
-                                color: '#192e22',
+                                color: MC_COLORS.textPrimary,
                                 border: `1px solid ${TH_WIZARD_BORDER}`,
                                 fontSize: 15,
                                 fontWeight: 700,
@@ -2020,11 +2020,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 height: { xs: 48, md: 56 },
                                 px: 2,
                                 borderRadius: '12px',
-                                bgcolor: '#fdb515',
-                                color: '#192e22',
+                                bgcolor: MC_COLORS.yellowPrimary,
+                                color: MC_COLORS.textPrimary,
                                 fontSize: { xs: 15.5, md: 16.5 },
                                 fontWeight: 700,
-                                '&:hover': { bgcolor: '#eca80c' },
+                                '&:hover': { bgcolor: MC_COLORS.yellowHover },
                               }}
                             >
                               {wizardBusy ? 'กำลังบันทึก...' : 'บันทึกรายการใหม่'}
@@ -2110,11 +2110,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                               px: 2.5,
                               py: { xs: 1.15, md: 1.25 },
                               borderRadius: '12px',
-                              bgcolor: '#fdb515',
-                              color: '#192e22',
+                              bgcolor: MC_COLORS.yellowPrimary,
+                              color: MC_COLORS.textPrimary,
                               fontSize: { xs: 15, md: 15.5 },
                               fontWeight: 700,
-                              '&:hover': { bgcolor: '#eca80c' },
+                              '&:hover': { bgcolor: MC_COLORS.yellowHover },
                             }}
                           >
                             เพิ่มค่าใช้จ่ายรายการใหม่
@@ -2157,7 +2157,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             sx={{
                               fontSize: { xs: 17, md: 19 },
                               fontWeight: 700,
-                              color: '#192e22',
+                              color: MC_COLORS.textPrimary,
                               lineHeight: 1.35,
                             }}
                           >
@@ -2182,7 +2182,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             border: `1px solid ${TH_WIZARD_BORDER}`,
                             fontSize: 12,
                             fontWeight: 700,
-                            color: '#192e22',
+                            color: MC_COLORS.textPrimary,
                             whiteSpace: 'nowrap',
                             flexShrink: 0,
                           }}
@@ -2268,7 +2268,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             sx={{ color: TH_ACTIVE_GREEN, flexShrink: 0 }}
                           />
                           <Box sx={{ minWidth: 0 }}>
-                            <Typography sx={{ fontSize: { xs: 12.5, md: 13.5 }, color: '#192e22' }}>
+                            <Typography sx={{ fontSize: { xs: 12.5, md: 13.5 }, color: MC_COLORS.textPrimary }}>
                               ผู้รับผิดชอบหลัก{' '}
                               <Box component="span" sx={{ fontWeight: 700 }}>
                                 {technicianDisplay}
@@ -2323,7 +2323,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                   py: 0.75,
                                   borderRadius: '10px',
                                   bgcolor: active ? TH_ACTIVE_GREEN : TH_SOFT_GREEN,
-                                  color: active ? '#ffffff' : '#192e22',
+                                  color: active ? '#ffffff' : MC_COLORS.textPrimary,
                                   fontSize: { xs: 12.5, md: 14 },
                                   fontWeight: 700,
                                   lineHeight: 1.3,
@@ -2354,7 +2354,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             border: `1px solid ${TH_WIZARD_BORDER}`,
                           }}
                         >
-                          <Typography sx={{ fontSize: { xs: 13, md: 13.5 }, color: '#486052' }}>
+                          <Typography sx={{ fontSize: { xs: 13, md: 13.5 }, color: MC_COLORS.textSecondary }}>
                             {ticketPartsCost > 0
                               ? `ค่าอะไหล่ที่บันทึกในใบงานนี้ ${ticketPartsCost.toLocaleString(
                                   'th-TH',
@@ -2554,7 +2554,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 sx={{
                                   fontSize: { xs: 13.5, md: 14 },
                                   fontWeight: 700,
-                                  color: '#192e22',
+                                  color: MC_COLORS.textPrimary,
                                 }}
                               >
                                 เบิกอะไหล่จากคลัง
@@ -2647,7 +2647,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                         p: 1.25,
                                         borderRadius: '10px',
                                         border: `1px solid ${selectedLine ? MC_COLORS.greenBorder : TH_WIZARD_BORDER}`,
-                                        bgcolor: selectedLine ? '#f1f8f3' : '#ffffff',
+                                        bgcolor: selectedLine ? MC_COLORS.surfaceTint : '#ffffff',
                                       }}
                                     >
                                       {part.imageUrl ? (
@@ -2681,7 +2681,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                       )}
                                       <Box sx={{ minWidth: 0, flex: 1 }}>
                                         <Typography
-                                          sx={{ fontSize: 13.5, fontWeight: 700, color: '#192e22' }}
+                                          sx={{ fontSize: 13.5, fontWeight: 700, color: MC_COLORS.textPrimary }}
                                         >
                                           {part.name}
                                         </Typography>
@@ -2697,7 +2697,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                         <Typography
                                           sx={{
                                             fontSize: 12,
-                                            color: soldOut ? '#b91c1c' : MC_COLORS.textSecondary,
+                                            color: soldOut ? MC_COLORS.danger : MC_COLORS.textSecondary,
                                             mt: 0.25,
                                           }}
                                         >
@@ -2717,10 +2717,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                           fontSize: 12.5,
                                           fontWeight: 700,
                                           bgcolor: selectedLine ? MC_COLORS.greenSoft : '#ffffff',
-                                          color: selectedLine ? MC_COLORS.greenText : '#192e22',
+                                          color: selectedLine ? MC_COLORS.greenText : MC_COLORS.textPrimary,
                                           border: `1px solid ${selectedLine ? MC_COLORS.greenBorder : TH_WIZARD_BORDER}`,
                                           boxShadow: 'none',
-                                          '&:hover': { bgcolor: '#e5f1e9', boxShadow: 'none' },
+                                          '&:hover': { bgcolor: MC_COLORS.greenSoft, boxShadow: 'none' },
                                         }}
                                       >
                                         {soldOut ? 'หมด' : selectedLine ? 'เพิ่มอีก' : 'เลือก'}
@@ -2750,7 +2750,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                   sx={{
                                     fontSize: { xs: 13.5, md: 14 },
                                     fontWeight: 700,
-                                    color: '#192e22',
+                                    color: MC_COLORS.textPrimary,
                                   }}
                                 >
                                   รายการที่จะเบิก
@@ -2846,7 +2846,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                           textAlign: 'right',
                                           fontSize: 12.5,
                                           fontWeight: 700,
-                                          color: '#192e22',
+                                          color: MC_COLORS.textPrimary,
                                         }}
                                       >
                                         ฿{formatBaht(Number(part.costPerUnit) * qty)}
@@ -2856,7 +2856,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                         aria-label={`ลบ ${part.name}`}
                                         disabled={!canWorkRepair || partsBusy}
                                         onClick={() => removeDraftPart(part.id)}
-                                        sx={{ color: '#b91c1c' }}
+                                        sx={{ color: MC_COLORS.danger }}
                                       >
                                         <Iconify icon="mc:trash" width={18} />
                                       </IconButton>
@@ -2872,7 +2872,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 alignItems="center"
                               >
                                 <Typography
-                                  sx={{ fontSize: 13, fontWeight: 700, color: '#192e22' }}
+                                  sx={{ fontSize: 13, fontWeight: 700, color: MC_COLORS.textPrimary }}
                                 >
                                   ยอดอะไหล่ที่เบิกครั้งนี้
                                 </Typography>
@@ -2926,7 +2926,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             sx={{
                               fontSize: 12.5,
                               fontWeight: 800,
-                              color: '#175537',
+                              color: MC_COLORS.greenText,
                               letterSpacing: 0.1,
                             }}
                           >
@@ -2936,7 +2936,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             sx={{
                               fontSize: { xs: 20, md: 22 },
                               fontWeight: 700,
-                              color: '#192e22',
+                              color: MC_COLORS.textPrimary,
                               mt: 0.25,
                               lineHeight: 1.3,
                             }}
@@ -2968,7 +2968,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             border: `1px solid ${TH_WIZARD_BORDER}`,
                             fontSize: 12.5,
                             fontWeight: 700,
-                            color: '#192e22',
+                            color: MC_COLORS.textPrimary,
                             whiteSpace: 'nowrap',
                             flexShrink: 0,
                           }}
@@ -2993,12 +2993,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             fontSize: 15,
                             fontWeight: 700,
                             bgcolor: '#ffffff',
-                            color: '#192e22',
+                            color: MC_COLORS.textPrimary,
                             border: `1px solid ${TH_WIZARD_BORDER}`,
                             boxShadow: 'none',
                             '&:hover': {
                               bgcolor: TH_SOFT_GREEN,
-                              borderColor: '#9fb9ac',
+                              borderColor: MC_COLORS.inputBorderHover,
                               boxShadow: 'none',
                             },
                           }}
@@ -3040,8 +3040,8 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             px: 2,
                             py: 2.25,
                             borderRadius: '10px',
-                            border: '1px dashed #c5d6cb',
-                            bgcolor: '#f7faf8',
+                            border: `1px dashed ${MC_COLORS.inputBorder}`,
+                            bgcolor: MC_COLORS.surfaceSoft,
                             textAlign: 'center',
                             fontSize: 13,
                             color: '#33463a',
@@ -3095,7 +3095,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                   sx={{
                                     fontSize: 13,
                                     fontWeight: 700,
-                                    color: '#192e22',
+                                    color: MC_COLORS.textPrimary,
                                     lineHeight: 1.4,
                                     overflowWrap: 'anywhere',
                                   }}
@@ -3130,7 +3130,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 sx={{
                                   color: '#8a9c92',
                                   flexShrink: 0,
-                                  '&:hover': { color: '#b91c1c', bgcolor: '#fdeeee' },
+                                  '&:hover': { color: MC_COLORS.danger, bgcolor: MC_COLORS.overdueBg },
                                 }}
                               >
                                 <Iconify icon="mingcute:close-line" width={17} />
@@ -3141,7 +3141,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                       )}
 
                       <Box sx={{ mt: 1.75 }}>
-                        <Typography sx={{ fontSize: 13, fontWeight: 700, color: '#192e22', mb: 0.75 }}>
+                        <Typography sx={{ fontSize: 13, fontWeight: 700, color: MC_COLORS.textPrimary, mb: 0.75 }}>
                           ค้นหาและเพิ่มรายชื่อ
                         </Typography>
                         <TextField
@@ -3157,10 +3157,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                               borderRadius: '12px',
                               fontSize: 15,
                               fontWeight: 600,
-                              color: '#192e22',
+                              color: MC_COLORS.textPrimary,
                               '& fieldset': { borderColor: TH_WIZARD_BORDER },
-                              '&:hover fieldset': { borderColor: '#9fb9ac' },
-                              '&.Mui-focused fieldset': { borderColor: '#175537' },
+                              '&:hover fieldset': { borderColor: MC_COLORS.inputBorderHover },
+                              '&.Mui-focused fieldset': { borderColor: MC_COLORS.greenText },
                               '& input': { py: 1.45, px: 1.75 },
                               '& input::placeholder': {
                                 color: MC_COLORS.textSecondary,
@@ -3185,7 +3185,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             mt: 1.25,
                             py: 1.75,
                             borderRadius: '10px',
-                            bgcolor: '#f7faf8',
+                            bgcolor: MC_COLORS.surfaceSoft,
                             textAlign: 'center',
                             fontSize: 12.5,
                             color: MC_COLORS.textSecondary,
@@ -3199,7 +3199,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             mt: 1.25,
                             py: 1.75,
                             borderRadius: '10px',
-                            bgcolor: '#f7faf8',
+                            bgcolor: MC_COLORS.surfaceSoft,
                             textAlign: 'center',
                             fontSize: 12.5,
                             color: MC_COLORS.textSecondary,
@@ -3246,12 +3246,12 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                   minHeight: 76,
                                   borderRadius: '12px',
                                   border: `1px solid ${selected ? '#9fc2ad' : '#dbe6df'}`,
-                                  bgcolor: selected ? '#f2f9f4' : '#ffffff',
+                                  bgcolor: selected ? MC_COLORS.surfaceTint : '#ffffff',
                                   cursor: disabled ? 'not-allowed' : 'pointer',
                                   opacity: unavailable ? 0.6 : 1,
                                   transition: 'border-color 0.15s, background-color 0.15s',
                                   ...(!disabled && {
-                                    '&:hover': { borderColor: '#9fb9ac', bgcolor: '#f8fbf9' },
+                                    '&:hover': { borderColor: MC_COLORS.inputBorderHover, bgcolor: MC_COLORS.surfaceSoft },
                                   }),
                                 }}
                               >
@@ -3265,7 +3265,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                     ml: 0.35,
                                     flexShrink: 0,
                                     '& .MuiSvgIcon-root': { fontSize: 20, color: '#9aada2' },
-                                    '&.Mui-checked': { color: '#175537' },
+                                    '&.Mui-checked': { color: MC_COLORS.greenText },
                                     '&.Mui-disabled': { color: '#c4d1c9' },
                                   }}
                                 />
@@ -3290,7 +3290,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                     sx={{
                                       fontSize: { xs: 13, md: 13.5 },
                                       fontWeight: 800,
-                                      color: '#192e22',
+                                      color: MC_COLORS.textPrimary,
                                       lineHeight: 1.35,
                                       overflowWrap: 'anywhere',
                                     }}
@@ -3310,7 +3310,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                     {meta || '-'}
                                   </Typography>
                                   {unavailable && (
-                                    <Typography sx={{ fontSize: 11, color: '#b42318', mt: 0.15 }}>
+                                    <Typography sx={{ fontSize: 11, color: MC_COLORS.danger, mt: 0.15 }}>
                                       บัญชีถูกระงับ
                                     </Typography>
                                   )}
@@ -3347,7 +3347,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           px: 1.5,
                           py: 0.45,
                           borderRadius: 99,
-                          bgcolor: '#126149',
+                          bgcolor: MC_COLORS.greenMid,
                           color: '#ffffff',
                           fontSize: 12.5,
                           fontWeight: 700,
@@ -3361,7 +3361,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           mt: 1.25,
                           fontSize: { xs: 18, md: 20 },
                           fontWeight: 700,
-                          color: '#192e22',
+                          color: MC_COLORS.textPrimary,
                           lineHeight: 1.35,
                         }}
                       >
@@ -3403,7 +3403,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           p: { xs: 1.25, md: 1.5 },
                           borderRadius: '10px',
                           bgcolor: '#ffffff',
-                          border: `1.5px dashed ${closingErrorsShown && !hasClosingPhoto ? '#b42318' : '#b7c9be'}`,
+                          border: `1.5px dashed ${closingErrorsShown && !hasClosingPhoto ? MC_COLORS.danger : '#b7c9be'}`,
                         }}
                       >
                         <Box
@@ -3425,7 +3425,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             sx={{
                               fontSize: 14.5,
                               fontWeight: 700,
-                              color: closingErrorsShown && !hasClosingPhoto ? '#b42318' : '#192e22',
+                              color: closingErrorsShown && !hasClosingPhoto ? MC_COLORS.danger : MC_COLORS.textPrimary,
                             }}
                           >
                             {closingFiles.length > 0
@@ -3467,7 +3467,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           disabled={!canWorkRepair}
                           sx={{
                             ...mcDarkBtnSx,
-                            bgcolor: '#1b6545',
+                            bgcolor: MC_COLORS.greenMid,
                             display: 'flex',
                             justifyContent: 'flex-start',
                             alignItems: 'center',
@@ -3528,7 +3528,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           disabled={!canWorkRepair}
                           sx={{
                             bgcolor: '#ffffff',
-                            color: '#192e22',
+                            color: MC_COLORS.textPrimary,
                             display: 'flex',
                             justifyContent: 'flex-start',
                             alignItems: 'center',
@@ -3541,7 +3541,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             boxShadow: 'none',
                             '&:hover': {
                               bgcolor: TH_WIZARD_BG,
-                              borderColor: '#9fb9ac',
+                              borderColor: MC_COLORS.inputBorderHover,
                               boxShadow: 'none',
                             },
                           }}
@@ -3601,7 +3601,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           mb: 0.75,
                           fontSize: { xs: 14, md: 14.5 },
                           fontWeight: 700,
-                          color: '#192e22',
+                          color: MC_COLORS.textPrimary,
                         }}
                       >
                         รหัสผ่านบัญชีของคุณ
@@ -3625,10 +3625,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             bgcolor: '#ffffff',
                             borderRadius: '10px',
                             fontSize: 14.5,
-                            '& fieldset': { borderColor: '#c5d3cb' },
-                            '&:hover fieldset': { borderColor: '#9fb9ac' },
+                            '& fieldset': { borderColor: MC_COLORS.inputBorder },
+                            '&:hover fieldset': { borderColor: MC_COLORS.inputBorderHover },
                             '&.Mui-focused fieldset': { borderColor: MC_COLORS.greenPrimary },
-                            '&.Mui-error fieldset': { borderColor: '#b42318' },
+                            '&.Mui-error fieldset': { borderColor: MC_COLORS.danger },
                             '& input': { py: 1.25, px: 1.5 },
                           },
                         }}
@@ -3660,7 +3660,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   sx={{
                     p: { xs: 2.25, md: 2.75 },
                     borderRadius: '16px',
-                    bgcolor: '#f3f8f4',
+                    bgcolor: MC_COLORS.surfaceTint,
                     border: `1px solid ${MC_COLORS.cardBorder}`,
                   }}
                 >
@@ -3913,9 +3913,9 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           ...(inspectionChoice === 'rejected' ? mcPrimaryBtnSx : mcOutlinedBtnSx),
                           ...(inspectionChoice === 'rejected'
                             ? {
-                                bgcolor: '#b42318',
+                                bgcolor: MC_COLORS.danger,
                                 color: '#fff',
-                                '&:hover': { bgcolor: '#971b12' },
+                                '&:hover': { bgcolor: MC_COLORS.dangerDark },
                               }
                             : {}),
                           minWidth: 0,
@@ -3997,7 +3997,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
                   borderRadius: '16px',
-                  bgcolor: '#f3f8f4',
+                  bgcolor: MC_COLORS.surfaceTint,
                   border: `1px solid ${MC_COLORS.cardBorder}`,
                 }}
               >
@@ -4017,15 +4017,15 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                     fontSize: 15,
                     fontWeight: 700,
                     boxShadow: 'none',
-                    bgcolor: canAssignNow ? MC_COLORS.greenPrimary : '#e3efe7',
-                    color: canAssignNow ? '#ffffff' : '#2f5543',
+                    bgcolor: canAssignNow ? MC_COLORS.greenPrimary : MC_COLORS.disabledBg,
+                    color: canAssignNow ? '#ffffff' : MC_COLORS.disabledText,
                     '&:hover': {
-                      bgcolor: canAssignNow ? MC_COLORS.greenHover : '#e3efe7',
+                      bgcolor: canAssignNow ? MC_COLORS.greenHover : MC_COLORS.disabledBg,
                       boxShadow: 'none',
                     },
                     '&.Mui-disabled': {
-                      bgcolor: '#e3efe7',
-                      color: '#2f5543',
+                      bgcolor: MC_COLORS.disabledBg,
+                      color: MC_COLORS.disabledText,
                       opacity: 1,
                     },
                   }}
@@ -4104,7 +4104,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                                 ? MC_COLORS.greenBorder
                                 : MC_COLORS.cardBorder
                           }`,
-                          bgcolor: isActive ? '#eef5f0' : isDone ? '#f6faf7' : '#fbfcfb',
+                          bgcolor: isActive ? MC_COLORS.greenSoft : isDone ? MC_COLORS.surfaceSoft : MC_COLORS.surfaceSoft,
                           boxShadow: isActive ? '0 2px 10px rgba(11, 79, 45, 0.10)' : 'none',
                         }}
                       >
@@ -4124,7 +4124,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                               placeItems: 'center',
                               fontSize: 11.5,
                               fontWeight: 800,
-                              bgcolor: isPending ? '#e8eeea' : MC_COLORS.greenPrimary,
+                              bgcolor: isPending ? MC_COLORS.neutralSoft : MC_COLORS.greenPrimary,
                               color: isPending ? MC_COLORS.textMuted : '#ffffff',
                             }}
                           >
@@ -4183,7 +4183,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                     display: 'flex',
                     alignItems: 'stretch',
                     borderRadius: '16px',
-                    bgcolor: '#eef5f0',
+                    bgcolor: MC_COLORS.greenSoft,
                     overflow: 'hidden',
                   }}
                 >
@@ -4234,7 +4234,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   display: 'flex',
                   alignItems: 'stretch',
                   borderRadius: '16px',
-                  bgcolor: '#eef5f0',
+                  bgcolor: MC_COLORS.greenSoft,
                   overflow: 'hidden',
                 }}
               >
@@ -4339,7 +4339,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   display: 'flex',
                   alignItems: 'stretch',
                   borderRadius: '12px',
-                  bgcolor: '#eef5f0',
+                  bgcolor: MC_COLORS.greenSoft,
                   overflow: 'hidden',
                 }}
               >
@@ -4363,7 +4363,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
                   borderRadius: '16px',
-                  bgcolor: '#f3f8f4',
+                  bgcolor: MC_COLORS.surfaceTint,
                   border: `1px solid ${MC_COLORS.cardBorder}`,
                 }}
               >
@@ -4565,11 +4565,11 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                 sx={{
                   p: { xs: 2.25, md: 2.75 },
                   borderRadius: '16px',
-                  bgcolor: '#fdf3f3',
-                  border: '1px solid #f3c9c9',
+                  bgcolor: MC_COLORS.overdueBg,
+                  border: `1px solid ${MC_COLORS.overdueBorder}`,
                 }}
               >
-                <Typography sx={{ fontSize: 18, fontWeight: 700, color: '#b42318' }}>
+                <Typography sx={{ fontSize: 18, fontWeight: 700, color: MC_COLORS.danger }}>
                   {isOnHold
                     ? 'รออนุมัติยกเลิกใบงาน'
                     : canRequestCancel
@@ -4579,7 +4579,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
 
                 {isOnHold ? (
                   <>
-                    <Typography sx={{ fontSize: 12.5, color: '#b42318', mt: 0.5, mb: 1.5 }}>
+                    <Typography sx={{ fontSize: 12.5, color: MC_COLORS.danger, mt: 0.5, mb: 1.5 }}>
                       ใบงานถูกพักไว้ระหว่างรอ Admin พิจารณา อนุมัติแล้วใบงานจะเป็น
                       &quot;ยกเลิกงาน&quot; ไม่อนุมัติจะกลับไปดำเนินการซ่อมต่อในสถานะเดิม
                     </Typography>
@@ -4589,7 +4589,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                           p: 1.5,
                           borderRadius: '12px',
                           bgcolor: '#ffffff',
-                          border: '1px solid #f3c9c9',
+                          border: `1px solid ${MC_COLORS.overdueBorder}`,
                         }}
                       >
                         <Typography sx={fieldLabelSx}>เหตุผลที่ขอยกเลิก</Typography>
@@ -4621,7 +4621,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             bgcolor: MC_COLORS.greenMid,
                             color: '#ffffff',
                             '&:hover': { bgcolor: MC_COLORS.greenPrimary },
-                            '&.Mui-disabled': { bgcolor: '#e3efe7', color: '#2f5543' },
+                            '&.Mui-disabled': { bgcolor: MC_COLORS.disabledBg, color: MC_COLORS.disabledText },
                           }}
                         >
                           {actionBusy === 'review' ? 'กำลังบันทึก...' : 'อนุมัติยกเลิก'}
@@ -4635,10 +4635,10 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                             borderRadius: '10px',
                             fontSize: 15,
                             fontWeight: 700,
-                            bgcolor: '#b42318',
+                            bgcolor: MC_COLORS.danger,
                             color: '#ffffff',
-                            '&:hover': { bgcolor: '#971b12' },
-                            '&.Mui-disabled': { bgcolor: '#e3efe7', color: '#2f5543' },
+                            '&:hover': { bgcolor: MC_COLORS.dangerDark },
+                            '&.Mui-disabled': { bgcolor: MC_COLORS.disabledBg, color: MC_COLORS.disabledText },
                           }}
                         >
                           ไม่อนุมัติ
@@ -4652,7 +4652,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   </>
                 ) : (
                   <>
-                    <Typography sx={{ fontSize: 12.5, color: '#b42318', mt: 0.5, mb: 1.75 }}>
+                    <Typography sx={{ fontSize: 12.5, color: MC_COLORS.danger, mt: 0.5, mb: 1.75 }}>
                       {canCancelDirect
                         ? 'Admin ยกเลิกได้ทันที ใบงานจะไม่ถูกลบ และระบบจะบันทึกผู้ยกเลิก วันเวลา และเหตุผลไว้ในประวัติ'
                         : canRequestCancel
@@ -4694,15 +4694,15 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                         fontSize: 15,
                         fontWeight: 700,
                         boxShadow: 'none',
-                        bgcolor: canCancelNow ? '#b42318' : '#e3efe7',
-                        color: canCancelNow ? '#ffffff' : '#2f5543',
+                        bgcolor: canCancelNow ? MC_COLORS.danger : MC_COLORS.disabledBg,
+                        color: canCancelNow ? '#ffffff' : MC_COLORS.disabledText,
                         '&:hover': {
-                          bgcolor: canCancelNow ? '#971b12' : '#e3efe7',
+                          bgcolor: canCancelNow ? MC_COLORS.dangerDark : MC_COLORS.disabledBg,
                           boxShadow: 'none',
                         },
                         '&.Mui-disabled': {
-                          bgcolor: '#e3efe7',
-                          color: '#2f5543',
+                          bgcolor: MC_COLORS.disabledBg,
+                          color: MC_COLORS.disabledText,
                           opacity: 1,
                         },
                       }}
@@ -4725,7 +4725,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               <Box
                 sx={{
                   borderRadius: '16px',
-                  bgcolor: '#f3f8f4',
+                  bgcolor: MC_COLORS.surfaceTint,
                   border: `1px solid ${MC_COLORS.cardBorder}`,
                   overflow: 'hidden',
                 }}
@@ -4837,7 +4837,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
                   p: { xs: 2.25, md: 2.75 },
                   mb: 1,
                   borderRadius: '16px',
-                  bgcolor: '#f3f8f4',
+                  bgcolor: MC_COLORS.surfaceTint,
                   border: `1px solid ${MC_COLORS.cardBorder}`,
                 }}
               >
@@ -4946,7 +4946,7 @@ export function TicketDetailModal({ ticket, onClose, onUpdated }: Props) {
               sx={{
                 p: { xs: 2.25, md: 2.75 },
                 borderRadius: '16px',
-                bgcolor: '#f3f8f4',
+                bgcolor: MC_COLORS.surfaceTint,
                 border: `1px solid ${MC_COLORS.cardBorder}`,
               }}
             >

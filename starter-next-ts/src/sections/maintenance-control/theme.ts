@@ -2,6 +2,11 @@ import type { Theme, SxProps } from '@mui/material/styles';
 
 // ----------------------------------------------------------------------
 
+/**
+ * Design tokens for every Maintenance Control screen. Pick a color from here instead of
+ * writing a hex value in a view. The phone stylesheet (mobile/mobile-ui.module.css) repeats
+ * the shared ones as CSS variables; tests/design-tokens.test.mts keeps the two in step.
+ */
 export const MC_COLORS = {
   greenDark: '#063d22',
   greenPrimary: '#0b4f2d',
@@ -17,6 +22,12 @@ export const MC_COLORS = {
   yellowSoft: '#fff7d6',
   yellowBorder: '#f0cf5b',
   yellowText: '#6f5100',
+  /** Barely yellow: background of a highlighted card or the active row. */
+  yellowTint: '#fffdf5',
+  /** Icons on a yellow background. */
+  yellowDeep: '#b88200',
+  /** Text on `yellowPrimary`. */
+  onYellow: '#1b1600',
 
   purpleSoft: '#f4f0fd',
   purpleBorder: '#ddd0fa',
@@ -25,13 +36,37 @@ export const MC_COLORS = {
   pageBg: '#f6f8f6',
   cardBg: '#ffffff',
   cardBorder: '#e2e8e4',
+  /** Panel nested in a white card, and row hover. */
+  surfaceSoft: '#f8fbf9',
+  /** Greenish section that groups several fields. */
+  surfaceTint: '#f3f8f4',
+  /** Neutral chips, placeholders and thin dividers. */
+  neutralSoft: '#eef2f0',
+  /** Unfilled part of a progress bar or ring. */
+  track: '#e5ebe7',
+  inputBorder: '#cddad1',
+  inputBorderHover: '#9fb9ac',
+  disabledBg: '#e3efe7',
+  disabledText: '#2f5543',
   textPrimary: '#102419',
   textSecondary: '#5b6f64',
   textMuted: '#7f9288',
 
+  // Meaning colors: text or solid fill, then the matching soft background.
+  danger: '#b91c1c',
+  dangerDark: '#991b1b',
+  dangerSoft: '#fee2e2',
+  dangerBorder: '#fecaca',
+  success: '#15803d',
+  successSoft: '#dcfce7',
+  info: '#1d4ed8',
+  infoSoft: '#dbeafe',
+  orange: '#c2410c',
+  orangeSoft: '#ffedd5',
+  warning: '#b45309',
+
   overdueBg: '#fdeeee',
   overdueBorder: '#f5cdcd',
-  overdueBadge: '#b91c1c',
 
   tvBg: '#0b1411',
   tvCard: '#121d18',
@@ -164,14 +199,14 @@ export const mcCardSx: SxProps<Theme> = {
 
 // Lighter surface nested inside a card (form groups, read-only info, sub-panels).
 export const mcPanelSx: SxProps<Theme> = {
-  bgcolor: '#f8fbf9',
+  bgcolor: MC_COLORS.surfaceSoft,
   borderRadius: '12px',
   border: `1px solid ${MC_COLORS.cardBorder}`,
 };
 
 export const mcPrimaryBtnSx: SxProps<Theme> = {
   bgcolor: MC_COLORS.yellowPrimary,
-  color: '#1b1600',
+  color: MC_COLORS.onYellow,
   fontWeight: 700,
   borderRadius: '12px',
   boxShadow: 'none',
@@ -211,13 +246,24 @@ export const mcOutlinedBtnSx: SxProps<Theme> = {
   },
 };
 
+/** Outlined text field or autocomplete in a form or filter bar. */
+export const mcInputSx: SxProps<Theme> = {
+  '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: MC_COLORS.cardBg },
+};
+
+/** The same look for a `Select`, which is its own outlined input. */
+export const mcSelectSx: SxProps<Theme> = {
+  borderRadius: '10px',
+  bgcolor: MC_COLORS.cardBg,
+};
+
 export const mcDataGridSx: SxProps<Theme> = {
   border: 0,
   borderRadius: 0,
   bgcolor: 'transparent',
   fontFamily: 'inherit',
   '& .MuiDataGrid-columnHeaders': {
-    bgcolor: '#f3f6f4',
+    bgcolor: MC_COLORS.surfaceTint,
     borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
   },
   '& .MuiDataGrid-columnHeader': {
@@ -271,7 +317,7 @@ export const mcDataGridSx: SxProps<Theme> = {
     bgcolor: '#ffffff',
   },
   '& .MuiDataGrid-row:hover': {
-    bgcolor: '#f7fbf8',
+    bgcolor: MC_COLORS.surfaceSoft,
   },
   '& .MuiDataGrid-row.mc-row-danger': {
     bgcolor: MC_COLORS.overdueBg,
@@ -285,7 +331,7 @@ export const mcDataGridSx: SxProps<Theme> = {
   '& .MuiDataGrid-footerContainer': {
     minHeight: 44,
     borderTop: `1px dashed ${MC_COLORS.cardBorder}`,
-    bgcolor: '#fcfdfc',
+    bgcolor: MC_COLORS.surfaceSoft,
     color: MC_COLORS.textSecondary,
   },
   '& .MuiTablePagination-toolbar': {

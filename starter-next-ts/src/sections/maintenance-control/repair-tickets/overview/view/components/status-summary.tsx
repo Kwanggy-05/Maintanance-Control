@@ -168,7 +168,7 @@ export function StatusSummary({ tickets, onStatusClick }: Props) {
               bgcolor: 'transparent',
               cursor: 'pointer',
               borderTop: `1px solid ${MC_COLORS.cardBorder}`,
-              '&:hover': { bgcolor: '#f8fbf9' },
+              '&:hover': { bgcolor: MC_COLORS.surfaceSoft },
             }}
           >
             <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>

@@ -54,7 +54,15 @@ import {
   downloadPdfFromRoot,
 } from './report-export/render';
 import {
+  buildExcelRows,
+  formatThaiMonth,
+  withCategoryColors,
+  formatFileTimestamp,
+  REPORT_SECTION_OPTIONS,
+} from './report-export/report-format';
+import {
   mcCardSx,
+  mcInputSx,
   MC_COLORS,
   mcDarkBtnSx,
   mcPrimaryBtnSx,
@@ -62,13 +70,6 @@ import {
   type TicketStatus,
   TICKET_STATUS_META,
 } from './theme';
-import {
-  buildExcelRows,
-  formatThaiMonth,
-  withCategoryColors,
-  formatFileTimestamp,
-  REPORT_SECTION_OPTIONS,
-} from './report-export/report-format';
 
 // ----------------------------------------------------------------------
 
@@ -212,7 +213,7 @@ export function RealtimeReportView({
       title: stat.name,
       pct: `${stat.closedPercent}%`,
       meta: `ทั้งหมด ${stat.total} งาน · ปิดแล้ว ${stat.closed} · คงค้าง ${stat.open}`,
-      bg: idx === 0 ? '#f1faf4' : MC_COLORS.purpleSoft,
+      bg: idx === 0 ? MC_COLORS.surfaceTint : MC_COLORS.purpleSoft,
       border: idx === 0 ? '#c6e6d3' : MC_COLORS.purpleBorder,
       color: idx === 0 ? MC_COLORS.greenPrimary : MC_COLORS.purpleText,
     })),
@@ -633,7 +634,7 @@ export function RealtimeReportView({
               <McDonutChart
                 size={116}
                 thickness={15}
-                trackColor="#edf1ee"
+                trackColor={MC_COLORS.neutralSoft}
                 textColor={MC_COLORS.textPrimary}
                 subTextColor={MC_COLORS.textSecondary}
                 centerLabel={topPct}
@@ -1027,7 +1028,7 @@ export function RealtimeReportView({
             size="small"
             value={month}
             onChange={setMonth}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
+            sx={mcInputSx}
           />
 
           <Typography variant="subtitle1" sx={{ fontWeight: 800, px: 1 }}>
@@ -1200,7 +1201,7 @@ export function RealtimeReportView({
                       sx={{
                         height: 10,
                         borderRadius: 99,
-                        bgcolor: '#edf1ee',
+                        bgcolor: MC_COLORS.neutralSoft,
                         '& .MuiLinearProgress-bar': { bgcolor: cat.color, borderRadius: 99 },
                       }}
                     />
@@ -1227,7 +1228,7 @@ export function RealtimeReportView({
               <McDonutChart
                 size={156}
                 thickness={22}
-                trackColor="#edf1ee"
+                trackColor={MC_COLORS.neutralSoft}
                 textColor={MC_COLORS.textPrimary}
                 subTextColor={MC_COLORS.textSecondary}
                 centerLabel={`${totalJobs}`}
@@ -1256,7 +1257,7 @@ export function RealtimeReportView({
           ...mcCardSx,
           p: 3,
           mb: 3,
-          background: 'linear-gradient(180deg, #fffdf4 0%, #f7fbf8 100%)',
+          background: `linear-gradient(180deg, #fffdf4 0%, ${MC_COLORS.surfaceSoft} 100%)`,
         }}
       >
         <Stack
@@ -1590,8 +1591,8 @@ export function RealtimeReportView({
                         px: 2,
                         py: 1.75,
                         cursor: 'pointer',
-                        bgcolor: expanded ? '#f7fbf8' : '#ffffff',
-                        '&:hover': { bgcolor: '#f7fbf8' },
+                        bgcolor: expanded ? MC_COLORS.surfaceSoft : '#ffffff',
+                        '&:hover': { bgcolor: MC_COLORS.surfaceSoft },
                       }}
                     >
                       <Box sx={{ minWidth: 0 }}>
@@ -1698,7 +1699,7 @@ export function RealtimeReportView({
                     </Box>
 
                     {expanded && (
-                      <Box sx={{ px: 2, pb: 2, bgcolor: '#fbfcfb' }}>
+                      <Box sx={{ px: 2, pb: 2, bgcolor: MC_COLORS.surfaceSoft }}>
                         <Grid container spacing={1.25}>
                           {[
                             { label: 'อาการที่พบ', value: ticket.issue },
@@ -1787,7 +1788,7 @@ export function RealtimeReportView({
                                             objectFit: 'cover',
                                             borderRadius: '12px',
                                             border: `1px solid ${MC_COLORS.cardBorder}`,
-                                            bgcolor: '#eef1ef',
+                                            bgcolor: MC_COLORS.neutralSoft,
                                             display: 'block',
                                             transition: 'transform 0.2s ease',
                                             '&:hover': { transform: 'scale(1.03)' },
@@ -1801,7 +1802,7 @@ export function RealtimeReportView({
                                     sx={{
                                       height: 150,
                                       borderRadius: '12px',
-                                      bgcolor: '#eef1ef',
+                                      bgcolor: MC_COLORS.neutralSoft,
                                       border: `1px solid ${MC_COLORS.cardBorder}`,
                                       display: 'flex',
                                       alignItems: 'center',

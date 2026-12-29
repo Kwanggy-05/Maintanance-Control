@@ -73,10 +73,10 @@ const MASTER_GROUPS: MasterDataItem['group'][] = [
 
 // Only to tell the filter chips apart; the colors carry no meaning.
 const CHIP_COLORS = [
-  { color: '#1d4ed8', bgcolor: '#dbeafe' },
-  { color: '#166534', bgcolor: '#dcfce7' },
+  { color: MC_COLORS.info, bgcolor: MC_COLORS.infoSoft },
+  { color: '#166534', bgcolor: MC_COLORS.successSoft },
   { color: '#92400e', bgcolor: '#fef3c7' },
-  { color: '#9a3412', bgcolor: '#ffedd5' },
+  { color: '#9a3412', bgcolor: MC_COLORS.orangeSoft },
   { color: '#6d28d9', bgcolor: '#ede9fe' },
   { color: '#075985', bgcolor: '#e0f2fe' },
   { color: '#9d174d', bgcolor: '#fce7f3' },
@@ -579,7 +579,7 @@ export function SettingsView({
                     ...(tab === 'audit' && {
                       borderRadius: 99,
                       borderColor: '#e2e8f0',
-                      bgcolor: '#eef2f0',
+                      bgcolor: MC_COLORS.neutralSoft,
                       color: MC_COLORS.textSecondary,
                     }),
                   }}
@@ -812,7 +812,7 @@ export function SettingsView({
                 mb: 1.25,
                 borderRadius: '15px',
                 border: `1px solid ${MC_COLORS.yellowBorder}`,
-                background: 'linear-gradient(150deg, #fff9e6, #fffdf5)',
+                background: `linear-gradient(150deg, #fff9e6, ${MC_COLORS.yellowTint})`,
               }}
             >
               <PhoneIcon icon="mc:calendar" tone="yellow" />

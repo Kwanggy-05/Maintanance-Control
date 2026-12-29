@@ -39,7 +39,7 @@ import {
 
 const DECISION_META: Record<CancelRequestStatus, { label: string; bg: string; color: string }> = {
   pending: { label: 'รอพิจารณา', bg: '#fef3c7', color: '#92400e' },
-  approved: { label: 'อนุมัติแล้ว', bg: '#fee2e2', color: '#b42318' },
+  approved: { label: 'อนุมัติแล้ว', bg: MC_COLORS.dangerSoft, color: MC_COLORS.danger },
   rejected: { label: 'ไม่อนุมัติ', bg: '#e0f2fe', color: '#0369a1' },
 };
 
@@ -159,7 +159,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
           size="small"
           disabled={Boolean(busyId)}
           onClick={() => askReview(row, 'reject')}
-          sx={{ ...buttonSx, bgcolor: '#b42318', '&:hover': { bgcolor: '#971b12' } }}
+          sx={{ ...buttonSx, bgcolor: MC_COLORS.danger, '&:hover': { bgcolor: MC_COLORS.dangerDark } }}
         >
           ไม่อนุมัติ
         </Button>
@@ -304,7 +304,7 @@ export function CancelRequestsView({ initialRequests }: { initialRequests: Cance
               </Typography>
               <StatusPill status={row.ticketStatus} />
 
-              <Box sx={{ my: 1.25, p: 1.25, borderRadius: '12px', bgcolor: '#f8fbf9' }}>
+              <Box sx={{ my: 1.25, p: 1.25, borderRadius: '12px', bgcolor: MC_COLORS.surfaceSoft }}>
                 <Typography sx={{ fontSize: 12, color: MC_COLORS.textMuted }}>เหตุผล</Typography>
                 <Typography sx={{ fontSize: 14, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
                   {row.reason}

@@ -212,7 +212,7 @@ export function BranchTransferDetailDialog({ docNo, onClose }: Props) {
             </Typography>
           </Stack>
         ) : (
-          <Box sx={{ bgcolor: '#f3f9f5', borderRadius: '14px', p: { xs: 2, sm: 2.5 } }}>
+          <Box sx={{ bgcolor: MC_COLORS.surfaceTint, borderRadius: '14px', p: { xs: 2, sm: 2.5 } }}>
             <Grid container spacing={1.5}>
               {info.map((row) => (
                 <Grid key={row.label} size={{ xs: 12, sm: 6, md: 4 }}>

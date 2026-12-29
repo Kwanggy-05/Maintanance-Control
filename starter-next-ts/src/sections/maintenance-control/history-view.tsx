@@ -361,7 +361,7 @@ export function HistoryView({
                   mode.key === 'all'
                     ? undefined
                     : rangeMode === mode.key
-                      ? { background: '#eaf2ed', color: MC_COLORS.greenText }
+                      ? { background: MC_COLORS.greenSoft, color: MC_COLORS.greenText }
                       : { background: '#fff', color: MC_COLORS.textSecondary }
                 }
                 aria-pressed={rangeMode === mode.key}
@@ -463,7 +463,7 @@ export function HistoryView({
                       <span
                         style={{
                           width: `${Math.max(4, (issue.count / issueMax) * 100)}%`,
-                          background: issue.rank === 1 ? '#0b4f2d' : '#3f8a63',
+                          background: issue.rank === 1 ? MC_COLORS.greenPrimary : '#3f8a63',
                         }}
                       />
                     </div>
@@ -500,7 +500,7 @@ export function HistoryView({
                           height: `${Math.max(8, Math.round((monthItem.total / monthMax) * 100))}%`,
                           background:
                             monthItem.month === chartMonths[chartMonths.length - 1]?.month
-                              ? 'linear-gradient(180deg, #f7be16, #dba50a)'
+                              ? `linear-gradient(180deg, ${MC_COLORS.yellowPrimary}, #dba50a)`
                               : undefined,
                         }}
                       />
@@ -619,7 +619,7 @@ export function HistoryView({
               placeholder="เลขใบงาน อาการ อุปกรณ์ ผู้แจ้ง ช่าง หรือสถานะ"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#fbfcfb' } }}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: MC_COLORS.surfaceSoft } }}
             />
           </Grid>
           <Grid size={{ xs: 12, md: 3 }}>
@@ -745,7 +745,7 @@ export function HistoryView({
                     p: 1.5,
                     borderRadius: '12px',
                     border: `1px solid ${MC_COLORS.cardBorder}`,
-                    bgcolor: item.rank === 1 ? '#f5faf6' : '#ffffff',
+                    bgcolor: item.rank === 1 ? MC_COLORS.surfaceTint : '#ffffff',
                   }}
                 >
                   <Stack direction="row" spacing={1.5} alignItems="center">
@@ -788,7 +788,7 @@ export function HistoryView({
 
             <Grid container spacing={1.5} sx={{ mt: 1.5 }}>
               <Grid size={{ xs: 7 }}>
-                <Box sx={{ p: 1.75, borderRadius: '12px', bgcolor: '#f8faf8', border: `1px solid ${MC_COLORS.cardBorder}` }}>
+                <Box sx={{ p: 1.75, borderRadius: '12px', bgcolor: MC_COLORS.surfaceSoft, border: `1px solid ${MC_COLORS.cardBorder}` }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
                     12 เดือนล่าสุด
                   </Typography>
@@ -808,7 +808,7 @@ export function HistoryView({
                 </Box>
               </Grid>
               <Grid size={{ xs: 5 }}>
-                <Box sx={{ p: 1.75, borderRadius: '12px', bgcolor: '#f8faf8', border: `1px solid ${MC_COLORS.cardBorder}` }}>
+                <Box sx={{ p: 1.75, borderRadius: '12px', bgcolor: MC_COLORS.surfaceSoft, border: `1px solid ${MC_COLORS.cardBorder}` }}>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: MC_COLORS.textSecondary }}>
                     รายปี
                   </Typography>

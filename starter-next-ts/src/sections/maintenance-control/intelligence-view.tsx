@@ -214,7 +214,7 @@ export function IntelligenceView({ data }: { data: IntelligenceData }) {
                       style={
                         machine.pmIntervalDays <= 14
                           ? undefined
-                          : { background: '#fff7ed', color: '#b45309' }
+                          : { background: '#fff7ed', color: MC_COLORS.warning }
                       }
                     >
                       แนะนำทุก {machine.pmIntervalDays} วัน
@@ -370,7 +370,7 @@ export function IntelligenceView({ data }: { data: IntelligenceData }) {
                       sx={{
                         fontSize: 11.5,
                         fontWeight: 800,
-                        color: m.pmIntervalDays <= 14 ? '#c2410c' : '#b45309',
+                        color: m.pmIntervalDays <= 14 ? MC_COLORS.orange : MC_COLORS.warning,
                       }}
                     >
                       แนะนำทุก {m.pmIntervalDays} วัน

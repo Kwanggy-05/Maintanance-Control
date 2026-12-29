@@ -31,12 +31,12 @@ const TONE_META: Record<
   warning: {
     icon: 'solar:danger-triangle-bold',
     badgeColor: MC_COLORS.yellowPrimary,
-    iconColor: '#1b1600',
+    iconColor: MC_COLORS.onYellow,
     borderColor: MC_COLORS.yellowBorder,
   },
   error: {
     icon: 'solar:danger-bold',
-    badgeColor: MC_COLORS.overdueBadge,
+    badgeColor: MC_COLORS.danger,
     iconColor: '#ffffff',
     borderColor: MC_COLORS.overdueBorder,
   },

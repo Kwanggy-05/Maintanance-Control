@@ -108,8 +108,8 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
             px: 1.25,
             py: 0.5,
             borderRadius: 99,
-            bgcolor: isDbConnected ? MC_COLORS.greenSoft : '#fee2e2',
-            color: isDbConnected ? MC_COLORS.greenText : '#b42318',
+            bgcolor: isDbConnected ? MC_COLORS.greenSoft : MC_COLORS.dangerSoft,
+            color: isDbConnected ? MC_COLORS.greenText : MC_COLORS.danger,
             fontSize: 12,
             fontWeight: 700,
             whiteSpace: 'nowrap',
@@ -151,7 +151,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
             height: 34,
             borderRadius: '10px',
             bgcolor: MC_COLORS.yellowPrimary,
-            color: '#1b1600',
+            color: MC_COLORS.onYellow,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -226,9 +226,9 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
             {visiblePendingTickets.map((t, index) => {
               const severity = t.critical ? 'วิกฤต' : (t.urgency ?? 'ปกติ');
               const severityBg =
-                severity === 'วิกฤต' ? '#fee2e2' : severity === 'เร่งด่วน' ? '#ffedd5' : '#eef2f0';
+                severity === 'วิกฤต' ? MC_COLORS.dangerSoft : severity === 'เร่งด่วน' ? MC_COLORS.orangeSoft : MC_COLORS.neutralSoft;
               const severityColor =
-                severity === 'วิกฤต' ? '#b91c1c' : severity === 'เร่งด่วน' ? '#c2410c' : MC_COLORS.textSecondary;
+                severity === 'วิกฤต' ? MC_COLORS.danger : severity === 'เร่งด่วน' ? MC_COLORS.orange : MC_COLORS.textSecondary;
 
               return (
                 <Stack
@@ -245,7 +245,7 @@ export function DecisionCenter({ tickets, lowStockCount, dbConnected, onSelect }
                     flexShrink: 0,
                     bgcolor: '#ffffff',
                     border: `1px solid ${MC_COLORS.cardBorder}`,
-                    '&:hover': { bgcolor: '#f8fbf9' },
+                    '&:hover': { bgcolor: MC_COLORS.surfaceSoft },
                   }}
                 >
                   <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>

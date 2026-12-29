@@ -125,7 +125,7 @@ const ACTION_TAG_SX: Record<BranchReturnAction, object> = {
   },
   cancel: {
     bgcolor: MC_COLORS.overdueBg,
-    color: MC_COLORS.overdueBadge,
+    color: MC_COLORS.danger,
     border: `1px solid ${MC_COLORS.overdueBorder}`,
   },
 };
@@ -532,8 +532,8 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                       px: 1,
                       py: 0.25,
                       borderRadius: 99,
-                      bgcolor: '#dcfce7',
-                      color: '#15803d',
+                      bgcolor: MC_COLORS.successSoft,
+                      color: MC_COLORS.success,
                       fontSize: 10.5,
                       fontWeight: 700,
                     }}
@@ -565,7 +565,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                     value="—"
                     sx={{
                       width: 92,
-                      '& .MuiOutlinedInput-root': { borderRadius: '9px', bgcolor: '#f4f6f5' },
+                      '& .MuiOutlinedInput-root': { borderRadius: '9px', bgcolor: MC_COLORS.pageBg },
                       '& input': { textAlign: 'center', py: 0.75, fontSize: 12.5 },
                     }}
                   />
@@ -600,7 +600,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                         fontSize: 12.5,
                         fontWeight: 700,
                       },
-                      '& fieldset': { borderColor: invalid ? '#dc2626' : '#cfdad3' },
+                      '& fieldset': { borderColor: invalid ? '#dc2626' : MC_COLORS.inputBorder },
                     },
                   }}
                 />
@@ -738,7 +738,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               py: 0.55,
               px: 1.35,
               fontSize: 11.5,
-              color: MC_COLORS.overdueBadge,
+              color: MC_COLORS.danger,
               borderColor: MC_COLORS.overdueBorder,
               '&:hover': { bgcolor: MC_COLORS.overdueBg, borderColor: '#eab5b5' },
             }}
@@ -776,7 +776,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           justifyContent="space-between"
           alignItems={{ xs: 'flex-start', sm: 'center' }}
           spacing={1.25}
-          sx={{ px: 2, py: 1.75, bgcolor: '#f7faf8', borderBottom: '1px solid #eaf0ec' }}
+          sx={{ px: 2, py: 1.75, bgcolor: MC_COLORS.surfaceSoft, borderBottom: `1px solid ${MC_COLORS.neutralSoft}` }}
         >
           <Stack direction="row" spacing={1.25} alignItems="center" flexWrap="wrap" useFlexGap>
             {renderActionTag(value, true)}
@@ -796,8 +796,8 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           sx={{
             px: 2,
             py: 1.35,
-            bgcolor: '#fcfefd',
-            borderBottom: '1px solid #eef3ef',
+            bgcolor: MC_COLORS.surfaceSoft,
+            borderBottom: `1px solid ${MC_COLORS.neutralSoft}`,
             fontSize: { xs: 13, sm: 11.5 },
             color: MC_COLORS.textSecondary,
           }}
@@ -834,7 +834,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
     badge: React.ReactNode,
     input?: React.ReactNode
   ) => (
-    <Box key={item.id} sx={{ p: 1.5, borderBottom: '1px solid #eef3ef', '&:last-of-type': { borderBottom: 0 } }}>
+    <Box key={item.id} sx={{ p: 1.5, borderBottom: `1px solid ${MC_COLORS.neutralSoft}`, '&:last-of-type': { borderBottom: 0 } }}>
       <Stack direction="row" justifyContent="space-between" spacing={1.5}>
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>{item.partName}</Typography>
@@ -874,7 +874,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             onChange={(value) => setDraft(item.id, value)}
           />
           {invalid && (
-            <Typography sx={{ mt: 0.5, fontSize: 12.5, fontWeight: 700, color: MC_COLORS.overdueBadge }}>
+            <Typography sx={{ mt: 0.5, fontSize: 12.5, fontWeight: 700, color: MC_COLORS.danger }}>
               กรอกได้ไม่เกิน {remaining} {item.unit}
             </Typography>
           )}
@@ -923,7 +923,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                   flexDirection: 'column',
                   alignItems: 'flex-start',
                   justifyContent: 'flex-start',
-                  bgcolor: active ? '#fffdf5' : '#ffffff',
+                  bgcolor: active ? MC_COLORS.yellowTint : '#ffffff',
                   border: active
                     ? `2px solid ${MC_COLORS.yellowPrimary}`
                     : `1px solid ${MC_COLORS.cardBorder}`,
@@ -961,7 +961,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         p: 2.25,
         borderRadius: '14px',
         border: `1px dashed ${MC_COLORS.greenBorder}`,
-        background: 'linear-gradient(180deg, #f8fbf9 0%, #fbfdfc 100%)',
+        background: `linear-gradient(180deg, ${MC_COLORS.surfaceSoft} 0%, ${MC_COLORS.surfaceSoft} 100%)`,
       }}
     >
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.75} alignItems={{ sm: 'center' }}>
@@ -994,7 +994,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
         spacing={1}
         flexWrap="wrap"
         useFlexGap
-        sx={{ mt: 1.75, pt: 1.5, borderTop: '1px solid #eaf1ec', alignItems: 'center' }}
+        sx={{ mt: 1.75, pt: 1.5, borderTop: `1px solid ${MC_COLORS.neutralSoft}`, alignItems: 'center' }}
       >
         <Typography
           variant="caption"
@@ -1050,7 +1050,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               justifyContent="space-between"
               alignItems={{ xs: 'flex-start', sm: 'center' }}
               spacing={1}
-              sx={{ px: 1.75, py: 1.25, borderBottom: '1px solid #eef3ef', bgcolor: '#fcfefd' }}
+              sx={{ px: 1.75, py: 1.25, borderBottom: `1px solid ${MC_COLORS.neutralSoft}`, bgcolor: MC_COLORS.surfaceSoft }}
             >
               <Typography sx={{ fontSize: { xs: 13, sm: 12 }, color: MC_COLORS.textSecondary }}>
                 <Box component="span" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>
@@ -1140,7 +1140,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                 variant="caption"
                 sx={{
                   color: summary.invalid
-                    ? MC_COLORS.overdueBadge
+                    ? MC_COLORS.danger
                     : summary.total > 0
                       ? MC_COLORS.greenText
                       : MC_COLORS.textMuted,
@@ -1196,7 +1196,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               borderRadius: '11px',
               bgcolor: cancelled ? MC_COLORS.overdueBg : MC_COLORS.greenSoft,
               border: `1px solid ${cancelled ? MC_COLORS.overdueBorder : MC_COLORS.greenBorder}`,
-              color: cancelled ? '#8f1616' : MC_COLORS.greenText,
+              color: cancelled ? MC_COLORS.dangerDark : MC_COLORS.greenText,
             }}
           >
             <Iconify
@@ -1223,7 +1223,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               justifyContent="space-between"
               alignItems="center"
               spacing={1.5}
-              sx={{ px: 1.75, py: 1.25, borderBottom: '1px solid #eef3ef', bgcolor: '#fcfefd' }}
+              sx={{ px: 1.75, py: 1.25, borderBottom: `1px solid ${MC_COLORS.neutralSoft}`, bgcolor: MC_COLORS.surfaceSoft }}
             >
               <Typography sx={{ fontSize: 12, fontWeight: 800, color: MC_COLORS.textPrimary }}>
                 รายการอะไหล่ในเอกสาร
@@ -1276,13 +1276,13 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             borderRadius: '11px',
             bgcolor: MC_COLORS.overdueBg,
             border: `1px solid ${MC_COLORS.overdueBorder}`,
-            color: '#8f1616',
+            color: MC_COLORS.dangerDark,
           }}
         >
           <Iconify
             icon={isPhone ? 'mc:alert' : 'solar:danger-triangle-bold'}
             width={18}
-            sx={{ color: MC_COLORS.overdueBadge, mt: 0.1 }}
+            sx={{ color: MC_COLORS.danger, mt: 0.1 }}
           />
           <Typography sx={{ fontSize: { xs: 13.5, sm: 12 }, lineHeight: 1.55 }}>
             ระบบจะคืนอะไหล่ทั้งหมด{' '}
@@ -1309,7 +1309,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             justifyContent="space-between"
             alignItems="center"
             spacing={1.5}
-            sx={{ px: 1.75, py: 1.25, borderBottom: '1px solid #eef3ef', bgcolor: '#fcfefd' }}
+            sx={{ px: 1.75, py: 1.25, borderBottom: `1px solid ${MC_COLORS.neutralSoft}`, bgcolor: MC_COLORS.surfaceSoft }}
           >
             <Typography sx={{ fontSize: 12, fontWeight: 800, color: MC_COLORS.textPrimary }}>
               รายการที่จะคืนเข้าสต๊อก
@@ -1384,7 +1384,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
             disabled={!canSubmit}
             onClick={handleSubmit}
             sx={{
-              bgcolor: MC_COLORS.overdueBadge,
+              bgcolor: MC_COLORS.danger,
               color: '#fff',
               fontWeight: 700,
               borderRadius: '12px',
@@ -1392,7 +1392,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
               px: 2.5,
               py: 1,
               whiteSpace: 'nowrap',
-              '&:hover': { bgcolor: '#991b1b', boxShadow: 'none' },
+              '&:hover': { bgcolor: MC_COLORS.dangerDark, boxShadow: 'none' },
             }}
           >
             {submitting ? submittingLabel : 'ยืนยันยกเลิกใบเบิก'}
@@ -1448,7 +1448,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
           px: { xs: 2, sm: 2.75 },
           py: 1.9,
           borderRadius: '17px 17px 0 0',
-          background: 'linear-gradient(120deg, #063d22 0%, #0b4f2d 72%, #10603a 100%)',
+          background: `linear-gradient(120deg, ${MC_COLORS.greenDark} 0%, ${MC_COLORS.greenPrimary} 72%, #10603a 100%)`,
           color: '#fff',
           flexWrap: 'wrap',
           rowGap: 1.25,
@@ -1594,7 +1594,7 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                       onClick={() => clearSelection(true)}
                       sx={{
                         mr: 0.25,
-                        bgcolor: '#eef3ef',
+                        bgcolor: MC_COLORS.neutralSoft,
                         color: MC_COLORS.textSecondary,
                         '&:hover': { bgcolor: '#e1eae4' },
                       }}
@@ -1714,13 +1714,13 @@ export function BranchReturnPanel({ docs }: { docs: BranchTransferDocView[] }) {
                         py: 1.25,
                         border: 0,
                         borderRadius: '10px',
-                        bgcolor: isActive ? '#f2f8f4' : isSelected ? '#eaf4ee' : 'transparent',
+                        bgcolor: isActive ? MC_COLORS.surfaceTint : isSelected ? MC_COLORS.greenSoft : 'transparent',
                         boxShadow: isSelected ? `inset 3px 0 0 ${MC_COLORS.greenMid}` : 'none',
                         textAlign: 'left',
                         color: MC_COLORS.textPrimary,
                         cursor: 'pointer',
                         fontFamily: 'inherit',
-                        '&:hover': { bgcolor: '#f2f8f4' },
+                        '&:hover': { bgcolor: MC_COLORS.surfaceTint },
                       }}
                     >
                       <Box

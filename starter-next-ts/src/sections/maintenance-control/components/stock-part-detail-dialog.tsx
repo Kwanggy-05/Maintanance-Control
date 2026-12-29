@@ -59,7 +59,7 @@ const historyColumns: GridColDef<StockReportRow>[] = [
     renderCell: ({ row }) => (
       <Typography
         variant="body2"
-        sx={{ fontWeight: 700, color: row.change < 0 ? '#c2410c' : '#15803d' }}
+        sx={{ fontWeight: 700, color: row.change < 0 ? MC_COLORS.orange : MC_COLORS.success }}
       >
         {row.change > 0 ? `+${row.change}` : row.change}
       </Typography>
@@ -175,7 +175,7 @@ export function StockPartDetailDialog({ part, range, onClose, onOpenDoc }: Props
       </DialogTitle>
 
       <DialogContent dividers sx={{ px: { xs: 2.5, sm: 3.5 }, py: 2.5 }}>
-        <Box sx={{ bgcolor: '#f3f9f5', borderRadius: '14px', p: { xs: 2, sm: 2.5 } }}>
+        <Box sx={{ bgcolor: MC_COLORS.surfaceTint, borderRadius: '14px', p: { xs: 2, sm: 2.5 } }}>
           <Grid container spacing={1.5}>
             {info.map((row) => (
               <Grid key={row.label} size={{ xs: 12, sm: 6, md: 4 }}>

@@ -49,6 +49,7 @@ import { BranchTransferDetailDialog } from './components/branch-transfer-detail-
 import { PhoneIcon, PhonePill, PhoneEmpty, PhonePager, QtyStepper, stockLevel, PhoneSearch, PhoneSegments } from './components/phone-parts';
 import {
   mcCardSx,
+  mcInputSx,
   MC_COLORS,
   mcDarkBtnSx,
   mcDataGridSx,
@@ -87,8 +88,8 @@ const DOC_STATUS_META: Record<
   BranchTransferDocView['status'],
   { label: string; color: string; tone: 'green' | 'red' | 'neutral' }
 > = {
-  confirmed: { label: 'ยืนยันแล้ว', color: '#15803d', tone: 'green' },
-  cancelled: { label: 'ยกเลิกแล้ว', color: '#b91c1c', tone: 'red' },
+  confirmed: { label: 'ยืนยันแล้ว', color: MC_COLORS.success, tone: 'green' },
+  cancelled: { label: 'ยกเลิกแล้ว', color: MC_COLORS.danger, tone: 'red' },
   draft: { label: 'ฉบับร่าง', color: MC_COLORS.textSecondary, tone: 'neutral' },
 };
 
@@ -634,7 +635,7 @@ export function BranchIssueView({
       align: 'right',
       headerAlign: 'right',
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 700, color: '#15803d' }}>
+        <Typography sx={{ fontWeight: 700, color: MC_COLORS.success }}>
           {row.change > 0 ? row.change : '-'}
         </Typography>
       ),
@@ -648,7 +649,7 @@ export function BranchIssueView({
       align: 'right',
       headerAlign: 'right',
       renderCell: ({ row }) => (
-        <Typography sx={{ fontWeight: 700, color: '#c2410c' }}>
+        <Typography sx={{ fontWeight: 700, color: MC_COLORS.orange }}>
           {row.change < 0 ? Math.abs(row.change) : '-'}
         </Typography>
       ),
@@ -838,7 +839,7 @@ export function BranchIssueView({
 
         {/* 3 Mode selector cards */}
 {isPhone && step > 1 && (
-          <Box sx={{ mb: 2, p: 1.5, borderRadius: '14px', bgcolor: '#f5f8f6', border: `1px solid ${MC_COLORS.cardBorder}` }}>
+          <Box sx={{ mb: 2, p: 1.5, borderRadius: '14px', bgcolor: MC_COLORS.pageBg, border: `1px solid ${MC_COLORS.cardBorder}` }}>
             <PhonePill tone={MODE_TONE[issueMode]}>{MODE_LABEL[issueMode]}</PhonePill>
             <Typography sx={{ mt: 0.75, fontSize: 14, color: MC_COLORS.textSecondary }}>
               {sourceBranchName}{' '}
@@ -864,12 +865,12 @@ export function BranchIssueView({
                     p: 2,
                     borderRadius: '14px',
                     cursor: 'pointer',
-                    bgcolor: active ? '#f0f8f3' : '#ffffff',
+                    bgcolor: active ? MC_COLORS.surfaceTint : '#ffffff',
                     border: active ? `1.5px solid ${MC_COLORS.yellowPrimary}` : `1px solid ${MC_COLORS.cardBorder}`,
                     ...(isPhone && {
                       gap: 1.25,
                       display: 'flex',
-                      ...(active && { bgcolor: '#fffdf5', boxShadow: '0 0 0 3px rgba(247, 190, 22, 0.12)' }),
+                      ...(active && { bgcolor: MC_COLORS.yellowTint, boxShadow: '0 0 0 3px rgba(247, 190, 22, 0.12)' }),
                     }),
                   }}
                 >
@@ -881,11 +882,11 @@ export function BranchIssueView({
                         height: 22,
                         flexShrink: 0,
                         display: 'grid',
-                        color: '#1b1600',
+                        color: MC_COLORS.onYellow,
                         borderRadius: '50%',
                         placeItems: 'center',
                         bgcolor: active ? MC_COLORS.yellowPrimary : '#ffffff',
-                        border: `1.5px solid ${active ? MC_COLORS.yellowPrimary : '#c9d6ce'}`,
+                        border: `1.5px solid ${active ? MC_COLORS.yellowPrimary : MC_COLORS.inputBorder}`,
                       }}
                     >
                       {active && <Iconify icon="mc:check" width={14} />}
@@ -938,7 +939,7 @@ export function BranchIssueView({
                 size="small"
                 value="งานประกอบภายใน"
                 disabled
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f6f8f6' } }}
+                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: MC_COLORS.pageBg } }}
               />
             ) : (
               <Autocomplete
@@ -1051,7 +1052,7 @@ export function BranchIssueView({
         {!showStep(2) ? null : itemLines.length === 0 && isPhone ? (
           <PhoneEmpty icon="mc:scan">ยังไม่มีรายการ สแกนหรือค้นหาอะไหล่ด้านบน</PhoneEmpty>
         ) : itemLines.length === 0 ? (
-          <Box sx={{ py: 3, mb: 2.5, textAlign: 'center', borderRadius: '12px', bgcolor: '#f8faf9', border: `1px dashed ${MC_COLORS.cardBorder}`, color: MC_COLORS.textMuted, fontSize: 13 }}>
+          <Box sx={{ py: 3, mb: 2.5, textAlign: 'center', borderRadius: '12px', bgcolor: MC_COLORS.surfaceSoft, border: `1px dashed ${MC_COLORS.cardBorder}`, color: MC_COLORS.textMuted, fontSize: 13 }}>
             ยังไม่มีรายการ — สแกนหรือค้นหาอะไหล่ด้านบน
           </Box>
         ) : isPhone ? (
@@ -1059,7 +1060,7 @@ export function BranchIssueView({
             {itemLines.map(({ partId, part, qty, unitCost, amount }) => {
               const overStock = qty > (part?.stockQty ?? 0);
               return (
-                <Box key={partId} sx={{ p: 1.5, borderRadius: '14px', border: `1px solid ${overStock ? '#f5cdcd' : MC_COLORS.cardBorder}` }}>
+                <Box key={partId} sx={{ p: 1.5, borderRadius: '14px', border: `1px solid ${overStock ? MC_COLORS.overdueBorder : MC_COLORS.cardBorder}` }}>
                   <Stack direction="row" justifyContent="space-between" spacing={1}>
                     <Box sx={{ minWidth: 0 }}>
                       <Typography sx={{ fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>{part?.name ?? '-'}</Typography>
@@ -1085,7 +1086,7 @@ export function BranchIssueView({
                     <Typography sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>฿{formatBaht(amount)}</Typography>
                   </Stack>
                   {overStock && (
-                    <Typography sx={{ mt: 0.75, fontSize: 12.5, fontWeight: 700, color: '#b91c1c' }}>
+                    <Typography sx={{ mt: 0.75, fontSize: 12.5, fontWeight: 700, color: MC_COLORS.danger }}>
                       จำนวนเบิกเกินคงเหลือในคลัง
                     </Typography>
                   )}
@@ -1129,7 +1130,7 @@ export function BranchIssueView({
 
         {/* Evidence photo box */}
 {showStep(3) && (
-        <Box sx={{ p: 2, mb: 2.5, borderRadius: '14px', bgcolor: '#f8fbf9', border: `1px solid ${MC_COLORS.greenBorder}` }}>
+        <Box sx={{ p: 2, mb: 2.5, borderRadius: '14px', bgcolor: MC_COLORS.surfaceSoft, border: `1px solid ${MC_COLORS.greenBorder}` }}>
           <Grid container spacing={2} alignItems="center">
             <Grid size={{ xs: 12, md: 3.5 }}>
               {isPhone && <PhoneIcon icon="mc:camera" />}
@@ -1147,7 +1148,7 @@ export function BranchIssueView({
                 size="small"
                 value={transferAt}
                 onChange={setTransferAt}
-                sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
+                sx={mcInputSx}
               />
             </Grid>
             <Grid size={{ xs: 12, md: 5.5 }}>
@@ -1221,7 +1222,7 @@ export function BranchIssueView({
         <Grid container spacing={2} sx={{ mb: 2 }}>
           <Grid size={{ xs: 12, md: 4 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ชื่อผู้คีย์เบิก</Typography>
-            <TextField fullWidth size="small" value={user?.fullName ?? '-'} InputProps={{ readOnly: true }} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f6f8f6' } }} />
+            <TextField fullWidth size="small" value={user?.fullName ?? '-'} InputProps={{ readOnly: true }} sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: MC_COLORS.pageBg } }} />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', mb: 0.5 }}>ชื่อผู้จัดส่งออก</Typography>
@@ -1383,7 +1384,7 @@ export function BranchIssueView({
         </Grid>
 
         {filteredDocs.length === 0 ? (
-          <Box sx={{ py: 3, mt: 2, textAlign: 'center', color: MC_COLORS.textMuted, bgcolor: '#f8faf9', borderRadius: '12px' }}>
+          <Box sx={{ py: 3, mt: 2, textAlign: 'center', color: MC_COLORS.textMuted, bgcolor: MC_COLORS.surfaceSoft, borderRadius: '12px' }}>
             ยังไม่มีประวัติการเบิกอะไหล่
           </Box>
         ) : isPhone ? (
@@ -1561,7 +1562,7 @@ export function BranchIssueView({
               { label: 'มูลค่าสต๊อกปัจจุบัน', value: formatBaht(report.summary.totalStockValue), unit: 'บาท' },
             ].map((k, index) => (
               <Grid key={k.label} size={{ xs: index === 4 ? 12 : 6, md: 2.4 }}>
-                <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fcfdfc', height: '100%', ...(isPhone && index === 4 && { background: 'linear-gradient(150deg, #f3f8f4, #fbfdfc)', borderColor: MC_COLORS.greenBorder }) }}>
+                <Box sx={{ p: 1.75, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: MC_COLORS.surfaceSoft, height: '100%', ...(isPhone && index === 4 && { background: `linear-gradient(150deg, ${MC_COLORS.surfaceTint}, ${MC_COLORS.surfaceSoft})`, borderColor: MC_COLORS.greenBorder }) }}>
                   <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{k.label}</Typography>
                   <Typography variant="h6" sx={{ fontWeight: 800, color: MC_COLORS.greenDark }}>{k.value}</Typography>
                   <Typography variant="caption" sx={{ color: MC_COLORS.textMuted }}>{k.unit}</Typography>
@@ -1625,7 +1626,7 @@ export function BranchIssueView({
                           </>
                         ) : (
                           <>
-                            <Typography sx={{ fontSize: 16, fontWeight: 800, color: row.change > 0 ? '#15803d' : '#c2410c' }}>
+                            <Typography sx={{ fontSize: 16, fontWeight: 800, color: row.change > 0 ? MC_COLORS.success : MC_COLORS.orange }}>
                               {row.change > 0 ? `+${row.change}` : row.change}
                             </Typography>
                             <Typography sx={{ fontSize: 12.5, color: MC_COLORS.textSecondary }}>คงเหลือ {row.balance}</Typography>

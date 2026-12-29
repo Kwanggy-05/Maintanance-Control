@@ -75,7 +75,7 @@ export function HistoryDetailDialog({
       </DialogTitle>
 
       <DialogContent dividers sx={{ px: { xs: 2.5, sm: 3.5 }, py: 2.5 }}>
-        <Box sx={{ bgcolor: '#f3f9f5', borderRadius: '14px', p: { xs: 2, sm: 2.5 } }}>
+        <Box sx={{ bgcolor: MC_COLORS.surfaceTint, borderRadius: '14px', p: { xs: 2, sm: 2.5 } }}>
           <Grid container spacing={1.5}>
             {[
               { label: 'อาการที่พบ', value: ticket.issue },
@@ -130,7 +130,7 @@ export function HistoryDetailDialog({
                 direction="row"
                 justifyContent="space-between"
                 alignItems="center"
-                sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fbfcfb' }}
+                sx={{ px: 1.75, py: 1.25, borderRadius: '12px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: MC_COLORS.surfaceSoft }}
               >
                 <Typography variant="caption" sx={{ color: MC_COLORS.textSecondary }}>{cost.label}</Typography>
                 <Typography variant="body2" sx={{ fontWeight: 800, color: MC_COLORS.textPrimary }}>

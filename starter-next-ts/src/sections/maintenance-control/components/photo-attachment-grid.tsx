@@ -56,7 +56,7 @@ export function PhotoAttachmentGrid({
               borderRadius: '12px',
               overflow: 'hidden',
               border: `1px solid ${MC_COLORS.cardBorder}`,
-              bgcolor: '#eef3ef',
+              bgcolor: MC_COLORS.neutralSoft,
             }}
           >
             <Box

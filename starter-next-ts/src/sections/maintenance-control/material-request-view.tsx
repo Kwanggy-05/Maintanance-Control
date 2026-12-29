@@ -58,9 +58,9 @@ const STATUSES: MaterialRequestItem['status'][] = [
 ];
 const STATUS_COLORS: Record<MaterialRequestItem['status'], { color: string; bgcolor: string }> = {
   รออนุมัติ: { color: '#92400e', bgcolor: '#fef3c7' },
-  อนุมัติแล้ว: { color: '#1d4ed8', bgcolor: '#dbeafe' },
-  'เบิก ERP แล้ว': { color: '#15803d', bgcolor: '#dcfce7' },
-  ปฏิเสธ: { color: '#b91c1c', bgcolor: '#fee2e2' },
+  อนุมัติแล้ว: { color: MC_COLORS.info, bgcolor: MC_COLORS.infoSoft },
+  'เบิก ERP แล้ว': { color: MC_COLORS.success, bgcolor: MC_COLORS.successSoft },
+  ปฏิเสธ: { color: MC_COLORS.danger, bgcolor: MC_COLORS.dangerSoft },
 };
 
 type RequestAction = 'approve' | 'reject' | 'issue';
@@ -320,7 +320,7 @@ export function MaterialRequestView({
           <Button
             size="small"
             onClick={() => askAction('reject', row)}
-            sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
+            sx={{ bgcolor: MC_COLORS.dangerSoft, color: MC_COLORS.danger, fontWeight: 700, borderRadius: '8px', whiteSpace: 'nowrap' }}
           >
             ปฏิเสธ
           </Button>
@@ -456,7 +456,7 @@ export function MaterialRequestView({
         title={canApprove ? 'Material Request / ERP Approval' : 'Material Request'}
         subtitle="ขอเบิกอะไหล่ผ่าน ERP และติดตามการตัดสต๊อก"
       >
-        <Box sx={{ ...mcCardSx, p: 1.75, mb: 1.5, background: 'linear-gradient(160deg, #f3f8f4, #fcfdfc)' }}>
+        <Box sx={{ ...mcCardSx, p: 1.75, mb: 1.5, background: `linear-gradient(160deg, ${MC_COLORS.surfaceTint}, ${MC_COLORS.surfaceSoft})` }}>
           <Stack direction="row" justifyContent="space-between" spacing={1.5}>
             <Box>
               <Typography sx={{ fontSize: 11, fontWeight: 800, color: MC_COLORS.greenText, letterSpacing: '0.06em' }}>

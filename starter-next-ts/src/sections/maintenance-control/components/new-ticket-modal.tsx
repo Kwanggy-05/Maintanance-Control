@@ -28,7 +28,7 @@ import { PhotoAttachmentGrid } from './photo-attachment-grid';
 import { FileImage, ImagePreviewDialog } from './image-preview';
 import { useMcCurrentUser } from '../context/current-user-context';
 import { createTicket, getTicketFormOptions } from '../api-client';
-import { MC_COLORS, mcPanelSx, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
+import { MC_COLORS, mcInputSx, mcPanelSx, mcSelectSx, mcDarkBtnSx, mcPrimaryBtnSx, mcOutlinedBtnSx } from '../theme';
 
 // ----------------------------------------------------------------------
 
@@ -664,7 +664,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
         </IconButton>
       </Box>
 
-      <DialogContent sx={{ p: { xs: 2, sm: 2.5 }, bgcolor: '#fafbfa' }}>
+      <DialogContent sx={{ p: { xs: 2, sm: 2.5 }, bgcolor: MC_COLORS.surfaceSoft }}>
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -682,7 +682,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
               sx={{ mb: 1.25 }}
             >
               <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>
-                รูปงานที่แจ้งซ่อม <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+                รูปงานที่แจ้งซ่อม <Box component="span" sx={{ color: MC_COLORS.danger }}>*</Box>
               </Typography>
               <Typography
                 variant="caption"
@@ -782,7 +782,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
           <Grid container spacing={1.75}>
             <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-                ประเภทงาน <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+                ประเภทงาน <Box component="span" sx={{ color: MC_COLORS.danger }}>*</Box>
               </Typography>
               <Select
                 fullWidth
@@ -790,7 +790,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
                 disabled={optionsLoading || options.categories.length === 0}
-                sx={{ borderRadius: '10px', bgcolor: '#ffffff' }}
+                sx={mcSelectSx}
               >
                 {options.categories.length === 0 && (
                   <MenuItem value="">{optionsLoading ? 'กำลังโหลด...' : 'ไม่มีประเภทงาน'}</MenuItem>
@@ -805,7 +805,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
             <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-                สถานที่ (สาขา) <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+                สถานที่ (สาขา) <Box component="span" sx={{ color: MC_COLORS.danger }}>*</Box>
               </Typography>
               <Autocomplete
                 fullWidth
@@ -819,7 +819,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                     {...params}
                     size="small"
                     placeholder="พิมพ์ค้นหาหรือเลือกสาขา"
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
+                    sx={mcInputSx}
                   />
                 )}
               />
@@ -827,7 +827,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
             <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-                โซน <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+                โซน <Box component="span" sx={{ color: MC_COLORS.danger }}>*</Box>
               </Typography>
               <Autocomplete
                 fullWidth
@@ -881,7 +881,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                     {...params}
                     size="small"
                     placeholder="ค้นหาหรือพิมพ์เพิ่มโซนใหม่"
-                    sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#ffffff' } }}
+                    sx={mcInputSx}
                   />
                 )}
               />
@@ -896,7 +896,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
                 size="small"
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value)}
-                sx={{ borderRadius: '10px', bgcolor: '#ffffff' }}
+                sx={mcSelectSx}
               >
                 <MenuItem value="ปกติ">ปกติ</MenuItem>
                 <MenuItem value="เร่งด่วน">เร่งด่วน</MenuItem>
@@ -906,7 +906,7 @@ export function NewTicketModal({ open, onClose, onCreated }: NewTicketModalProps
 
           <Box>
             <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
-              ปัญหาที่พบ <Box component="span" sx={{ color: '#b91c1c' }}>*</Box>
+              ปัญหาที่พบ <Box component="span" sx={{ color: MC_COLORS.danger }}>*</Box>
             </Typography>
             <TextField
               fullWidth

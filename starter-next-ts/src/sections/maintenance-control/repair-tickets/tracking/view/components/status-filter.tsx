@@ -38,7 +38,7 @@ export function StatusFilter({ tickets, groups, value, onChange }: Props) {
               py: 0.5,
               borderRadius: 99,
               fontWeight: 700,
-              bgcolor: meta?.bgColor ?? '#eef2f0',
+              bgcolor: meta?.bgColor ?? MC_COLORS.neutralSoft,
               color: meta?.textColor ?? MC_COLORS.textPrimary,
               border: `1.5px solid ${active ? MC_COLORS.greenDark : 'transparent'}`,
             }}

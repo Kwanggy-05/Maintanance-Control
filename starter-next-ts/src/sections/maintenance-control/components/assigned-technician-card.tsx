@@ -72,7 +72,7 @@ export function AssignedTechnicianCard({ ticket }: { ticket: RepairTicket }) {
       sx={{
         p: { xs: 2.25, md: 2.75 },
         borderRadius: '16px',
-        bgcolor: '#f3f8f4',
+        bgcolor: MC_COLORS.surfaceTint,
         border: `1px solid ${MC_COLORS.cardBorder}`,
       }}
     >

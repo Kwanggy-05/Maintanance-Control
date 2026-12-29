@@ -69,7 +69,7 @@ export function TicketPhotos({ photos = [] }: { photos?: TicketPhoto[] }) {
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderRadius: '8px',
-                    bgcolor: '#eef3ef',
+                    bgcolor: MC_COLORS.neutralSoft,
                     fontSize: 13,
                     color: MC_COLORS.textSecondary,
                   }}
@@ -100,7 +100,7 @@ export function TicketPhotos({ photos = [] }: { photos?: TicketPhoto[] }) {
                         overflow: 'hidden',
                         cursor: 'zoom-in',
                         borderRadius: '8px',
-                        bgcolor: '#eef3ef',
+                        bgcolor: MC_COLORS.neutralSoft,
                         border: `1px solid ${MC_COLORS.cardBorder}`,
                       }}
                     >

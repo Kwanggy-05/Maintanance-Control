@@ -222,7 +222,7 @@ export function BackupView({
         <Grid container spacing={1.5}>
           {NAS_STEPS.map((s) => (
             <Grid key={s.num} size={{ xs: 12, sm: 6, lg: 2.4 }}>
-              <Box sx={{ p: 2, borderRadius: '14px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: '#fcfdfc', height: '100%' }}>
+              <Box sx={{ p: 2, borderRadius: '14px', border: `1px solid ${MC_COLORS.cardBorder}`, bgcolor: MC_COLORS.surfaceSoft, height: '100%' }}>
                 <Box
                   sx={{
                     width: 24,
@@ -295,7 +295,7 @@ export function BackupView({
                   {t.lastUsedIp ? ` · IP ${t.lastUsedIp}` : ''}
                 </Typography>
                 {t.revokedAt && (
-                  <Typography variant="caption" sx={{ color: '#b91c1c', display: 'block' }}>
+                  <Typography variant="caption" sx={{ color: MC_COLORS.danger, display: 'block' }}>
                     ยกเลิกเมื่อ {t.revokedAt}
                   </Typography>
                 )}
@@ -304,7 +304,7 @@ export function BackupView({
                 size="small"
                 onClick={() => handleRevokeToken(t.id)}
                 sx={{
-                  color: t.status === 'ใช้งานอยู่' ? '#b91c1c' : MC_COLORS.textMuted,
+                  color: t.status === 'ใช้งานอยู่' ? MC_COLORS.danger : MC_COLORS.textMuted,
                   fontWeight: 800,
                 }}
               >
@@ -329,7 +329,7 @@ export function BackupView({
               p: 1.5,
               borderRadius: '10px',
               border: `1px solid ${MC_COLORS.cardBorder}`,
-              bgcolor: '#f6f8f6',
+              bgcolor: MC_COLORS.pageBg,
               fontFamily: 'monospace',
               fontSize: 12.5,
               wordBreak: 'break-all',

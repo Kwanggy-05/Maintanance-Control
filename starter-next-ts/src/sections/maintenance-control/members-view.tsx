@@ -88,7 +88,7 @@ const ROLE_OPTIONS: {
 function avatarSx({ roles }: MemberAccount) {
   if (roles.admin) return { color: MC_COLORS.purpleText, bgcolor: MC_COLORS.purpleSoft };
   if (roles.supervisor) return { color: '#2a1e00', bgcolor: MC_COLORS.yellowPrimary };
-  if (roles.technician) return { color: '#1d4ed8', bgcolor: '#dbeafe' };
+  if (roles.technician) return { color: MC_COLORS.info, bgcolor: MC_COLORS.infoSoft };
   return { color: MC_COLORS.greenText, bgcolor: MC_COLORS.greenSoft };
 }
 
@@ -110,7 +110,7 @@ const memberOutlineSx = {
   bgcolor: '#ffffff',
   fontWeight: 600,
   '& .MuiOutlinedInput-notchedOutline': {
-    borderColor: '#c9d4ce',
+    borderColor: MC_COLORS.inputBorder,
     borderWidth: '1px',
   },
   '&:hover .MuiOutlinedInput-notchedOutline': {
@@ -571,7 +571,7 @@ export function MembersView({
         <Box sx={{ minWidth: 0 }}>
           <Typography
             variant="caption"
-            sx={{ fontWeight: 800, color: row.online ? '#15803d' : MC_COLORS.textMuted, whiteSpace: 'nowrap' }}
+            sx={{ fontWeight: 800, color: row.online ? MC_COLORS.success : MC_COLORS.textMuted, whiteSpace: 'nowrap' }}
           >
             ● {row.online ? 'Online' : 'Offline'}
           </Typography>
@@ -807,7 +807,7 @@ export function MembersView({
                 spacing={1}
                 sx={{ my: 1.25, py: 1, borderTop: `1px solid ${MC_COLORS.cardBorder}`, borderBottom: `1px solid ${MC_COLORS.cardBorder}` }}
               >
-                <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: member.online ? '#15803d' : MC_COLORS.textSecondary }}>
+                <Typography sx={{ fontSize: 12.5, fontWeight: 700, color: member.online ? MC_COLORS.success : MC_COLORS.textSecondary }}>
                   ● {member.online ? 'Online' : 'Offline'} · ล่าสุด {member.lastSeen}
                 </Typography>
                 <PhonePill tone={active ? 'green' : 'neutral'}>{member.accountStatus}</PhonePill>
@@ -874,7 +874,7 @@ export function MembersView({
                 <Button
                   fullWidth
                   onClick={() => askStatusChange(managed, 'ระงับชั่วคราว')}
-                  sx={{ ...mcOutlinedBtnSx, minHeight: 46, color: MC_COLORS.overdueBadge, borderColor: MC_COLORS.overdueBorder }}
+                  sx={{ ...mcOutlinedBtnSx, minHeight: 46, color: MC_COLORS.danger, borderColor: MC_COLORS.overdueBorder }}
                 >
                   ระงับบัญชีชั่วคราว
                 </Button>
@@ -916,10 +916,10 @@ export function MembersView({
             </Typography>
           </Box>
           <Stack direction="row" spacing={1.25} alignItems="center">
-            <Box sx={{ px: 1.5, py: 0.45, borderRadius: 99, bgcolor: '#e6f7ed', color: '#15803d', fontSize: 12, fontWeight: 700 }}>
+            <Box sx={{ px: 1.5, py: 0.45, borderRadius: 99, bgcolor: '#e6f7ed', color: MC_COLORS.success, fontSize: 12, fontWeight: 700 }}>
               ● Online {onlineCount}
             </Box>
-            <Box sx={{ px: 1.5, py: 0.45, borderRadius: 99, bgcolor: '#eef2f0', color: MC_COLORS.textSecondary, fontSize: 12, fontWeight: 700 }}>
+            <Box sx={{ px: 1.5, py: 0.45, borderRadius: 99, bgcolor: MC_COLORS.neutralSoft, color: MC_COLORS.textSecondary, fontSize: 12, fontWeight: 700 }}>
               {members.length} บัญชี
             </Box>
             <Button
@@ -940,7 +940,7 @@ export function MembersView({
             placeholder="ค้นหารหัสพนักงาน ชื่อ ชื่อเล่น หรือแผนก"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#fbfcfb' } }}
+            sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: MC_COLORS.surfaceSoft } }}
           />
           <Button
             variant="outlined"
@@ -1024,7 +1024,7 @@ export function MembersView({
                         p: 1.75,
                         borderRadius: '12px',
                         border: `1.5px solid ${selected ? MC_COLORS.greenMid : MC_COLORS.cardBorder}`,
-                        bgcolor: selected ? '#f0faf4' : '#ffffff',
+                        bgcolor: selected ? MC_COLORS.surfaceTint : '#ffffff',
                         '&:hover': { borderColor: MC_COLORS.greenMid },
                       }}
                     >
@@ -1172,7 +1172,7 @@ export function MembersView({
                               borderRadius: '8px',
                               fontSize: 11.5,
                               fontWeight: 700,
-                              bgcolor: met ? MC_COLORS.greenSoft : '#f1f5f3',
+                              bgcolor: met ? MC_COLORS.greenSoft : MC_COLORS.neutralSoft,
                               color: met ? MC_COLORS.greenText : MC_COLORS.textSecondary,
                             }}
                           >
@@ -1272,7 +1272,7 @@ export function MembersView({
                     borderRadius: '12px',
                     bgcolor: '#ffffff',
                     '& .MuiOutlinedInput-notchedOutline': {
-                      borderColor: '#cfd8d3',
+                      borderColor: MC_COLORS.inputBorder,
                       borderWidth: '1px',
                     },
                     '&:hover .MuiOutlinedInput-notchedOutline': {

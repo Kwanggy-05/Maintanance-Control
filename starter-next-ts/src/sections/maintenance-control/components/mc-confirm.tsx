@@ -110,7 +110,7 @@ export function useMcConfirm() {
             sx={{
               mt: 1.5,
               fontSize: 13.5,
-              color: request.noteIsWarning ? '#b91c1c' : MC_COLORS.textSecondary,
+              color: request.noteIsWarning ? MC_COLORS.danger : MC_COLORS.textSecondary,
             }}
           >
             {request.note}
@@ -138,7 +138,7 @@ export function useMcConfirm() {
             // && outranks the theme's own button colors
             '&&:not(.Mui-disabled)': {
               color: '#ffffff',
-              bgcolor: request.danger ? '#b91c1c' : MC_COLORS.greenDark,
+              bgcolor: request.danger ? MC_COLORS.danger : MC_COLORS.greenDark,
             },
           }}
         >

@@ -28,9 +28,9 @@ export const isLowStock = (part: { stockQty: number; reorderPoint: number }) =>
   part.stockQty <= part.reorderPoint;
 
 export function stockLevel(part: { stockQty: number; reorderPoint: number }) {
-  if (part.stockQty <= 0) return { label: 'หมด', tone: 'red' as const, color: '#b91c1c', border: '#fecaca', cardBg: '#fffafa' };
+  if (part.stockQty <= 0) return { label: 'หมด', tone: 'red' as const, color: MC_COLORS.danger, border: MC_COLORS.dangerBorder, cardBg: '#fffafa' };
   if (isLowStock(part))
-    return { label: 'สต๊อกต่ำ', tone: 'yellow' as const, color: '#b45309', border: MC_COLORS.yellowBorder, cardBg: '#fffdf7' };
+    return { label: 'สต๊อกต่ำ', tone: 'yellow' as const, color: MC_COLORS.warning, border: MC_COLORS.yellowBorder, cardBg: '#fffdf7' };
   return { label: 'ปกติ', tone: 'green' as const, color: MC_COLORS.greenText, border: MC_COLORS.cardBorder, cardBg: MC_COLORS.cardBg };
 }
 
@@ -204,7 +204,7 @@ export function FilterChips<T extends string>({
     >
       {options.map(({ key, label, count, colors }) => {
         const active = key === value;
-        const chipColors = colors ?? { color: MC_COLORS.textPrimary, bgcolor: '#eef2f0' };
+        const chipColors = colors ?? { color: MC_COLORS.textPrimary, bgcolor: MC_COLORS.neutralSoft };
         return (
           <Chip
             key={key ?? 'all'}
@@ -312,11 +312,11 @@ export type PhoneTone = 'green' | 'yellow' | 'blue' | 'purple' | 'red' | 'orange
 const TONES: Record<PhoneTone, { color: string; bgcolor: string; border: string }> = {
   green: { color: MC_COLORS.greenText, bgcolor: MC_COLORS.greenSoft, border: MC_COLORS.greenBorder },
   yellow: { color: MC_COLORS.yellowText, bgcolor: MC_COLORS.yellowSoft, border: MC_COLORS.yellowBorder },
-  blue: { color: '#1d4ed8', bgcolor: '#dbeafe', border: '#bfdbfe' },
+  blue: { color: MC_COLORS.info, bgcolor: MC_COLORS.infoSoft, border: '#bfdbfe' },
   purple: { color: MC_COLORS.purpleText, bgcolor: MC_COLORS.purpleSoft, border: MC_COLORS.purpleBorder },
-  red: { color: '#b91c1c', bgcolor: '#fee2e2', border: '#fecaca' },
-  orange: { color: '#c2410c', bgcolor: '#fff7ed', border: '#fed7aa' },
-  neutral: { color: MC_COLORS.textSecondary, bgcolor: '#eef2f0', border: '#e2e8f0' },
+  red: { color: MC_COLORS.danger, bgcolor: MC_COLORS.dangerSoft, border: MC_COLORS.dangerBorder },
+  orange: { color: MC_COLORS.orange, bgcolor: '#fff7ed', border: '#fed7aa' },
+  neutral: { color: MC_COLORS.textSecondary, bgcolor: MC_COLORS.neutralSoft, border: '#e2e8f0' },
 };
 
 export function PhonePill({
@@ -418,7 +418,7 @@ export function PhoneEmpty({ icon = 'mc:search', children }: { icon?: IconifyNam
         fontSize: 14,
         textAlign: 'center',
         borderRadius: '15px',
-        bgcolor: '#f8fbf9',
+        bgcolor: MC_COLORS.surfaceSoft,
         color: MC_COLORS.textSecondary,
         border: `1px dashed ${MC_COLORS.greenBorder}`,
       }}

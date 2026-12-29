@@ -41,14 +41,14 @@ function MobileSlaCard({ sla }: { sla: SlaSummary }) {
         <McDonutChart
           size={108}
           thickness={14}
-          trackColor="#e5ebe7"
+          trackColor={MC_COLORS.track}
           textColor={MC_COLORS.greenDark}
           subTextColor={MC_COLORS.textSecondary}
           centerLabel={`${sla.closedInSlaPercent}%`}
           centerSublabel="ปิดภายใน 1 วัน"
           segments={[
             { value: sla.closedInSlaPercent, color: MC_COLORS.greenDark },
-            { value: Math.max(0, 100 - sla.closedInSlaPercent), color: '#e5ebe7' },
+            { value: Math.max(0, 100 - sla.closedInSlaPercent), color: MC_COLORS.track },
           ]}
         />
         <div className={s.slaStats}>

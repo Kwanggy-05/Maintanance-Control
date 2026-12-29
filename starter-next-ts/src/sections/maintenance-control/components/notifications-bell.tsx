@@ -110,9 +110,9 @@ export function NotificationsBell() {
                     px: 2,
                     py: 1.5,
                     cursor: canClick ? 'pointer' : 'default',
-                    bgcolor: n.read ? '#ffffff' : '#f3faf5',
+                    bgcolor: n.read ? '#ffffff' : MC_COLORS.surfaceTint,
                     borderBottom: `1px solid ${MC_COLORS.cardBorder}`,
-                    '&:hover': { bgcolor: '#f7faf8' },
+                    '&:hover': { bgcolor: MC_COLORS.surfaceSoft },
                   }}
                 >
                   <Stack direction="row" justifyContent="space-between" spacing={1}>

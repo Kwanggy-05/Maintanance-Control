@@ -86,7 +86,7 @@ const EMPTY_PART_FORM: SparePartForm = {
   isExternalPurchase: false,
 };
 
-const INPUT_SX = { '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#f8faf9' } };
+const INPUT_SX = { '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: MC_COLORS.surfaceSoft } };
 
 const CARDS_PER_PAGE = 10;
 const MOVES_PER_PAGE = 5;
@@ -476,8 +476,8 @@ export function SparePartsView({
             borderRadius: 99,
             fontWeight: 800,
             fontSize: 12,
-            bgcolor: row.stockQty <= row.reorderPoint ? '#fee2e2' : '#dcfce7',
-            color: row.stockQty <= row.reorderPoint ? '#b91c1c' : '#15803d',
+            bgcolor: row.stockQty <= row.reorderPoint ? MC_COLORS.dangerSoft : MC_COLORS.successSoft,
+            color: row.stockQty <= row.reorderPoint ? MC_COLORS.danger : MC_COLORS.success,
           }}
         >
           {row.stockQty}
@@ -526,7 +526,7 @@ export function SparePartsView({
           sx={{
             fontWeight: 800,
             fontSize: 13.5,
-            color: row.change > 0 ? '#15803d' : '#c2410c',
+            color: row.change > 0 ? MC_COLORS.success : MC_COLORS.orange,
           }}
         >
           {row.change > 0 ? `+${row.change}` : row.change}
@@ -584,7 +584,7 @@ export function SparePartsView({
                     fontWeight: 800,
                     lineHeight: 1.4,
                     overflowWrap: 'anywhere',
-                    color: item.warn ? '#b45309' : MC_COLORS.greenDark,
+                    color: item.warn ? MC_COLORS.warning : MC_COLORS.greenDark,
                   }}
                 >
                   {item.value}
@@ -692,7 +692,7 @@ export function SparePartsView({
                     minHeight: 96,
                     borderRadius: '12px',
                     border: `1px solid ${MC_COLORS.greenBorder}`,
-                    bgcolor: '#f3faf5',
+                    bgcolor: MC_COLORS.surfaceTint,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -943,7 +943,7 @@ export function SparePartsView({
                   onChange={(e) =>
                     setPartForm((p) => ({ ...p, priceMode: e.target.value as SparePartPriceMode }))
                   }
-                  sx={{ borderRadius: '10px', bgcolor: '#f8faf9' }}
+                  sx={{ borderRadius: '10px', bgcolor: MC_COLORS.surfaceSoft }}
                 >
                   <MenuItem value="excl">ราคาก่อน VAT</MenuItem>
                   <MenuItem value="incl">ราคารวม VAT</MenuItem>
@@ -1049,12 +1049,12 @@ export function SparePartsView({
                   sx={{
                     border: `1.5px dashed ${MC_COLORS.greenBorder}`,
                     borderRadius: '12px',
-                    bgcolor: '#f8fbf9',
+                    bgcolor: MC_COLORS.surfaceSoft,
                     py: imagePreview ? 1.5 : 2.25,
                     px: 2,
                     textAlign: 'center',
                     cursor: 'pointer',
-                    '&:hover': { bgcolor: '#f3faf5' },
+                    '&:hover': { bgcolor: MC_COLORS.surfaceTint },
                   }}
                 >
                   {imagePreview ? (
@@ -1132,7 +1132,7 @@ export function SparePartsView({
                               e.stopPropagation();
                               clearImage();
                             }}
-                            sx={{ mt: 0.5, color: '#b91c1c', fontWeight: 700 }}
+                            sx={{ mt: 0.5, color: MC_COLORS.danger, fontWeight: 700 }}
                           >
                             ลบรูปภาพ
                           </Button>
@@ -1218,7 +1218,7 @@ export function SparePartsView({
                 width: 1,
                 textAlign: 'left',
                 borderRadius: '14px',
-                color: onlyLow ? '#1b1600' : MC_COLORS.yellowText,
+                color: onlyLow ? MC_COLORS.onYellow : MC_COLORS.yellowText,
                 bgcolor: onlyLow ? MC_COLORS.yellowPrimary : '#fff8ec',
                 border: `1px solid ${onlyLow ? MC_COLORS.yellowPrimary : MC_COLORS.yellowBorder}`,
               }}
@@ -1230,7 +1230,7 @@ export function SparePartsView({
                   height: 34,
                   flexShrink: 0,
                   display: 'grid',
-                  color: '#b45309',
+                  color: MC_COLORS.warning,
                   bgcolor: '#ffffff',
                   placeItems: 'center',
                   borderRadius: '10px',
@@ -1289,7 +1289,7 @@ export function SparePartsView({
                   display: 'flex',
                   alignItems: 'center',
                   borderRadius: '13px',
-                  bgcolor: '#f7faf8',
+                  bgcolor: MC_COLORS.surfaceSoft,
                   border: `1px solid ${MC_COLORS.greenBorder}`,
                 }}
               >
@@ -1310,7 +1310,7 @@ export function SparePartsView({
               </Box>
             ) : (
               batchBarcode.trim() && (
-                <Typography sx={{ mt: 0.75, fontSize: 12.5, color: '#b45309' }}>
+                <Typography sx={{ mt: 0.75, fontSize: 12.5, color: MC_COLORS.warning }}>
                   ยังไม่พบอะไหล่จากบาร์โค้ดหรือรหัสนี้
                 </Typography>
               )
@@ -1454,7 +1454,7 @@ export function SparePartsView({
                   </Typography>
                 </Box>
                 <Box sx={{ flexShrink: 0, textAlign: 'right' }}>
-                  <Typography sx={{ fontSize: 16, fontWeight: 800, color: row.change > 0 ? '#15803d' : '#c2410c' }}>
+                  <Typography sx={{ fontSize: 16, fontWeight: 800, color: row.change > 0 ? MC_COLORS.success : MC_COLORS.orange }}>
                     {row.change > 0 ? `+${row.change}` : row.change}
                   </Typography>
                   <Typography sx={{ fontSize: 12, color: MC_COLORS.textSecondary }}>คงเหลือ {row.balance}</Typography>
@@ -1563,7 +1563,7 @@ export function SparePartsView({
             placeholder="ค้นหาชื่อ รหัส หรือบาร์โค้ด"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#fbfcfb' } }}
+            sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: MC_COLORS.surfaceSoft } }}
           />
           <Typography variant="caption" sx={{ whiteSpace: 'nowrap', fontWeight: 700, color: MC_COLORS.textSecondary }}>
             ทั้งหมด {filteredParts.length} รายการ
